@@ -321,3 +321,58 @@ it.each(['linked', 'legacy'])(
     });
   },
 );
+
+function SuggestionPane(props: SpreadsheetEditorProps) {
+  const editor = useSpreadsheetEditor(props);
+  return (
+    <UiProvider>
+      <button onClick={() => editor.proposeCells([['proposed']], 0, 0)}>Propose</button>
+      <button onClick={() => editor.undo()}>Undo</button>
+      <SuggestionWorkspace editor={editor} />
+    </UiProvider>
+  );
+}
+
+describe('SE-REVIEW-7.2: deleting a suggestion from its menu', () => {
+  it('lets the reviewer delete their own suggestion and its discussion, and Undo restores it', async () => {
+    const identity = createMemoryHost({ reader: { id: 'reviewer', name: 'Reviewer' } }).identity;
+    const onChange = vi.fn();
+    render(
+      <SuggestionPane
+        defaultValue={createWorkbook([['first']])}
+        identity={identity}
+        mode="review"
+        onChange={onChange}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Propose' }));
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Delete suggestion' }));
+    const [deleted, context] = requireDefined(onChange.mock.lastCall);
+    expect(deleted.suggestions).toBeUndefined();
+    expect(deleted.comments).toBeUndefined();
+    expect(context.deletedSuggestion).toBeTruthy();
+    expect(screen.queryByRole('article', { name: /^Suggestion:/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(onChange.mock.lastCall?.[0].suggestions).toHaveLength(1);
+    expect(onChange.mock.lastCall?.[0].comments).toHaveLength(1);
+  });
+
+  it('offers no delete action to another reviewer', async () => {
+    const { result, unmount } = renderHook(() =>
+      useSpreadsheetEditor({
+        defaultValue: createWorkbook([['first']]),
+        identity: createMemoryHost({ reader: { id: 'reviewer', name: 'Reviewer' } }).identity,
+        mode: 'review',
+      }),
+    );
+    act(() => void result.current.proposeCells([['proposed']], 0, 0));
+    const workbook = structuredClone(result.current.workbook);
+    unmount();
+    const other = createMemoryHost({ reader: { id: 'other', name: 'Other' } }).identity;
+    render(<SuggestionPane defaultValue={workbook} identity={other} mode="review" />);
+    expect(screen.getByRole('article', { name: /^Suggestion:/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+  });
+});

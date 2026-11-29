@@ -54,17 +54,11 @@ export function creationUndoPatch(operations: readonly WorkbookOperation[]) {
   return posting && operations.every((op) => op === posting || companion(op)) ? posting : undefined;
 }
 
-/** Rebase the creation inverse only over the posting reviewer's own subsequent discussion activity. */
-export function prepareProposalUndo(current: Workbook, op: Annotation) {
-  const original = removedProposal(op);
-  if (!original || proposalWithdrawalLocked(op.before, original)) return;
+/** Rebase a removal over the proposal's current discussion, so concurrent replies go with it. */
+function rebasedRemoval(current: Workbook, op: Annotation, original: SpreadsheetSuggestion) {
   const latest = current.suggestions?.find((item) => item.id === original.id);
-  if (
-    !latest ||
-    proposalWithdrawalLocked(current, latest) ||
-    !equal(authoredProposal(original), authoredProposal(latest))
-  )
-    return;
+  if (!latest || latest.status !== 'pending') return;
+  if (!equal(authoredProposal(original), authoredProposal(latest))) return;
   const recorded = op.before.comments?.filter((thread) => !belongsToSuggestion(thread, original));
   const discussion =
     current.comments?.filter((thread) => belongsToSuggestion(thread, latest)) ?? [];
@@ -79,4 +73,19 @@ export function prepareProposalUndo(current: Workbook, op: Annotation) {
       },
     },
   };
+}
+
+/** Rebase the creation inverse only over the posting reviewer's own subsequent discussion activity. */
+export function prepareProposalUndo(current: Workbook, op: Annotation) {
+  const original = removedProposal(op);
+  if (!original || proposalWithdrawalLocked(op.before, original)) return;
+  const latest = current.suggestions?.find((item) => item.id === original.id);
+  if (!latest || proposalWithdrawalLocked(current, latest)) return;
+  return rebasedRemoval(current, op, original);
+}
+
+/** An explicit deletion of a pending proposal also removes its discussion, replies included. */
+export function prepareProposalDeletion(current: Workbook, op: Annotation, id: string) {
+  const original = removedProposal(op);
+  return original?.id === id ? rebasedRemoval(current, op, original) : undefined;
 }

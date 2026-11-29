@@ -18,7 +18,7 @@ import {
   type SpreadsheetSuggestion,
   toggleCommentReaction,
 } from '../model/review.js';
-import { SuggestionDecisionButtons } from './suggestions-panel.js';
+import { SuggestionDecisionButtons, suggestionMenu } from './suggestions-panel.js';
 import type { SpreadsheetEditorController } from './use-editor.js';
 
 type ThreadProps = { editor: SpreadsheetEditorController; thread: SpreadsheetComment };
@@ -185,6 +185,11 @@ export function ThreadCard(props: ThreadProps & { threadId: string; showProposal
         quote={threadQuote(props, sheet?.name)}
         isResolved={thread.state === 'resolved'}
         isReadOnly={!e.canComment}
+        menu={
+          proposal && props.showProposal !== false && e.canDeleteSuggestion(proposal)
+            ? suggestionMenu(e, proposal)
+            : undefined
+        }
         onResolvedChange={(resolved) =>
           e.attempt(() =>
             e.commit(

@@ -164,6 +164,9 @@ function useEditorReview(
     canComment: core.canComment,
     reviewing: core.mode === 'review',
     canDecide: core.canDecide,
+    canWithdraw:
+      core.mode !== 'read' && core.capabilities.suggest && props.features?.suggestions !== false,
+    actorId: actor.id,
     focusSuggestion: core.focusSuggestion,
     grid: core.grid,
     select: navigation.select,

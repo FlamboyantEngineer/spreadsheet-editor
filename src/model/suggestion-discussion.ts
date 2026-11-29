@@ -1,4 +1,4 @@
-import { retainProposalWithdrawalLocks } from './proposal-withdrawal.js';
+import { belongsToSuggestion, retainProposalWithdrawalLocks } from './proposal-withdrawal.js';
 import { requireDefined } from './require-defined.js';
 import type {
   ReviewStamp,
@@ -98,4 +98,23 @@ export function replyToSuggestion(
   requireDefined(next.suggestions?.find((item) => item.id === id)).commentThreadId = thread.id;
   assertWorkbook(next);
   return retainProposalWithdrawalLocks(workbook, next);
+}
+
+/**
+ * Delete a pending suggestion its own reviewer made, with its discussion and every reply in it.
+ * The cells it reserved become available again. Hosts authorize the change as for any other edit.
+ */
+export function deleteSuggestion(workbook: Workbook, id: string, actorId: string): Workbook {
+  const suggestion = workbook.suggestions?.find((item) => item.id === id);
+  if (!suggestion || suggestion.status !== 'pending')
+    throw new Error('The suggestion is no longer pending.');
+  if (suggestion.author.id !== actorId)
+    throw new Error('Only the reviewer who made this suggestion can delete it.');
+  const next = copyWorkbook(workbook);
+  next.suggestions = requireDefined(next.suggestions).filter((item) => item.id !== id);
+  if (!next.suggestions.length) delete next.suggestions;
+  next.comments = next.comments?.filter((thread) => !belongsToSuggestion(thread, suggestion));
+  if (!next.comments?.length) delete next.comments;
+  assertWorkbook(next);
+  return next;
 }

@@ -109,6 +109,11 @@ export type WorkbookOperation =
 export interface WorkbookChangeContext {
   transactionId: string;
   source: 'user' | 'undo' | 'redo' | 'host-command';
+  /**
+   * The pending suggestion this command deletes on purpose, with its discussion (SE-REVIEW-7.2).
+   * Without it a submission cannot remove a pending suggestion.
+   */
+  deletedSuggestion?: string | undefined;
   baseline: Workbook;
   operations: WorkbookOperation[];
 }
