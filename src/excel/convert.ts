@@ -13,56 +13,10 @@ import { inspectXlsx, type XlsxLimits } from './guard.js';
 import { importCell, type ImportContext } from './import-cell.js';
 import { createNumberFormatReader } from './styles.js';
 import { createWarnings } from './warnings.js';
+import { workbookParts } from './workbook-parts.js';
 import type { WorksheetXml } from './worksheet-xml.js';
-import { readXlsxXml } from './xlsx-xml.js';
 
 type Parts = Record<string, Uint8Array>;
-
-/** ExcelJS omits chart tabs. Match each retained sheet to its XML by workbook sheet ID. */
-function worksheetPaths(parts: Parts, warn: ImportContext['warn']) {
-  const relationships = new Map<string, { type: string; target: string }>();
-  const paths = new Map<number, string>();
-  readXlsxXml(parts['xl/_rels/workbook.xml.rels'], {
-    open(name, attributes, depth) {
-      if (depth === 2 && name === 'Relationship')
-        relationships.set(attributes.Id, { type: attributes.Type, target: attributes.Target });
-    },
-  });
-  readXlsxXml(parts['xl/workbook.xml'], {
-    open(name, attributes, depth) {
-      if (depth !== 3) return;
-      if (name === 'sheet') {
-        const part = relationships.get(attributes['r:id']);
-        if (part?.type.endsWith('/chartsheet'))
-          warn({
-            code: 'chart-sheet',
-            message: 'Chart sheets are omitted.',
-            location: attributes.name,
-          });
-        else if (part) paths.set(Number(attributes.sheetId), part.target);
-      }
-      if (name === 'definedName')
-        warn({
-          code: 'defined-name',
-          message: 'Excel defined names are omitted. Formulas using them need a host-defined name.',
-          location: attributes.name,
-        });
-    },
-  });
-  return paths;
-}
-
-/** The XML of a worksheet part; only `xl/worksheets/sheetN.xml` parts are read. */
-function worksheetXml(parts: ReadonlyMap<string, WorksheetXml>, target: string | undefined) {
-  const part = target?.startsWith('/xl/')
-    ? target.slice(1)
-    : target?.startsWith('xl/')
-      ? target
-      : `xl/${target}`;
-  const worksheet = parts.get(part);
-  if (!worksheet) throw new TypeError('Unsupported workbook part layout.');
-  return worksheet;
-}
 
 const emptySheet = (index: number, name: string): Worksheet => ({
   id: `sheet-${index + 1}`,
@@ -148,9 +102,17 @@ const SHEET_FEATURES = [
 function featureWarnings(
   context: ImportContext,
   source: ExcelJS.Worksheet,
-  { features, hyperlinks }: WorksheetXml,
+  { features, hyperlinks, phoneticCells }: WorksheetXml,
 ) {
   const location = source.name;
+  if (phoneticCells.count)
+    context.warn({
+      code: 'phonetic-text',
+      message: 'Phonetic guides are omitted. The cell retains its base text.',
+      count: phoneticCells.count,
+      locations: phoneticCells.locations.map((ref) => location + '!' + ref),
+      disposition: 'not-imported',
+    });
   if (hyperlinks.count)
     context.warn({
       code: 'hyperlink',
@@ -227,9 +189,10 @@ export async function convertXlsx(
   const external = hostFunctionMap(validateFormulaCapabilities(formulaCapabilities));
   const { parts, worksheets, colors } = inspectXlsx(bytes, limits),
     warnings = createWarnings('not-imported');
+  const { paths, bytes: readerBytes } = workbookParts(bytes, { parts, worksheets }, warnings.warn);
   const document = new ExcelJS.Workbook();
   // ExcelJS otherwise replaces a hyperlinked formula with its cached display value.
-  await document.xlsx.load(bytes as never, { ignoreNodes: ['hyperlinks'] });
+  await document.xlsx.load(readerBytes as never, { ignoreNodes: ['hyperlinks'] });
   const workbook: Workbook = { schemaVersion: 1, worksheets: [] };
   const report: XlsxReport = {
     worksheets: 0,
@@ -247,13 +210,15 @@ export async function convertXlsx(
     date1904: Boolean(document.properties.date1904),
     external,
   };
-  const paths = worksheetPaths(parts, context.warn),
-    maxCells = limits.maxCells ?? 250000;
-  document.worksheets.forEach((source, index) => {
-    const xml = worksheetXml(worksheets, paths.get(source.id));
+  const maxCells = limits.maxCells ?? 250000;
+  for (const [id, path] of paths) {
+    const source = document.getWorksheet(id),
+      xml = worksheets.get(path);
+    if (!source || !xml) throw new TypeError('Unsupported workbook part layout.');
+    const index = workbook.worksheets.length;
     workbook.worksheets.push(importWorksheet(context, source, { index, xml, maxCells }));
     report.worksheets++;
-  });
+  }
   partWarnings(context, parts);
   assertWorkbook(workbook, { maxCells, maxWorksheets: limits.maxWorksheets ?? 200 });
   report.warnings = warnings.list();

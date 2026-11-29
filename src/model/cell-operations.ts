@@ -100,7 +100,7 @@ function changedInMap(
  * position, then each metadata map by key. Nothing is copied or serialized for an unchanged
  * cell, so an untargeted diff stays cheap on a large sheet (SE-PERF-2.1).
  */
-function changedAddresses(sheet: Worksheet, next: Worksheet): Set<string> {
+export function changedAddresses(sheet: Worksheet, next: Worksheet): Set<string> {
   const addresses = new Set<string>();
   if (sheet.data !== next.data)
     for (let y = 0; y < Math.max(sheet.data.length, next.data.length); y++)

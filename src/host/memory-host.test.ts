@@ -10,6 +10,90 @@ import type { SpreadsheetPeer } from './presence-adapters.js';
 const at = '2026-11-15T12:00:00.000Z';
 
 describe('SE-ADAPTERS-1: host contract', () => {
+  it.each(['save', 'create'] as const)(
+    'SE-ADAPTERS-1.3: preserves a nested save when the host clock runs during %s',
+    async (method) => {
+      let onTime = () => {};
+      const memory = createMemoryHost({
+        workbooks: { book: createWorkbook() },
+        now: () => {
+          onTime();
+          return at;
+        },
+      });
+      const nestedContent = createWorkbook([['inner']]);
+      let nested: ReturnType<typeof memory.workbooks.save> | undefined;
+      onTime = () => {
+        onTime = () => {};
+        nested = memory.workbooks.save('book', { baseRevision: 'r1', content: nestedContent });
+      };
+      const content = createWorkbook([['outer']]);
+      const outer =
+        method === 'save'
+          ? await memory.workbooks.save('book', { content, baseRevision: 'r1' })
+          : await requireDefined(memory.versions.create)('book', { content, label: 'outer' });
+      expect(await nested).toMatchObject({ ok: true, value: { revision: 'r2' } });
+      expect(outer).toMatchObject(
+        method === 'save'
+          ? { ok: false, error: { kind: 'conflict', current: { revision: 'r2' } } }
+          : { ok: true, value: { revision: 'r3' } },
+      );
+      expect(await memory.versions.load('book', 'r2')).toEqual({ ok: true, value: nestedContent });
+    },
+  );
+
+  it('SE-ADAPTERS-1.3: unsubscribing one registration keeps a second use of the same callback', async () => {
+    const memory = createMemoryHost({ workbooks: { book: createWorkbook() } });
+    const saved = vi.fn();
+    const subscribe = requireDefined(memory.workbooks.subscribe);
+    const first = subscribe('book', saved);
+    const second = subscribe('book', saved);
+    first();
+    await memory.workbooks.save('book', { baseRevision: 'r1', content: createWorkbook() });
+    second();
+    expect(saved).toHaveBeenCalledExactlyOnceWith({ revision: 'r2', sequence: 2 });
+  });
+
+  it('SE-ADAPTERS-4.2: a peer subscribing during a publication receives one initial snapshot', () => {
+    const room = createMemoryPresenceRoom();
+    const observer = room.join({ id: 'observer', name: 'Observer' });
+    const later = vi.fn();
+    observer.subscribe('book', (peers) => {
+      if (peers.length) observer.subscribe('book', later);
+    });
+    room.join({ id: 'author', name: 'Author' }).publish('book', { status: 'active', at: null });
+    expect(later).toHaveBeenCalledTimes(1);
+  });
+
+  it('SE-ADAPTERS-4.2: a peer observer failure cannot hide an edit lock from later observers', () => {
+    const room = createMemoryPresenceRoom();
+    const reader = room.join({ id: 'reader', name: 'Reader' });
+    const editor = room.join({ id: 'editor', name: 'Editor' });
+    const failure = new Error('observer failed');
+    reader.subscribe('book', (peers) => {
+      if (peers.length) throw failure;
+    });
+    const healthy = vi.fn();
+    reader.subscribe('book', healthy);
+    const editLock = { sheetId: 's', range: 'A1' };
+    expect(() => editor.publish('book', { status: 'active', at: editLock, editLock })).toThrow(
+      failure,
+    );
+    expect(healthy).toHaveBeenLastCalledWith([expect.objectContaining({ editLock })]);
+  });
+
+  it('SE-ADAPTERS-4.2: a failing initial presence subscription does not leave a listener behind', () => {
+    const room = createMemoryPresenceRoom();
+    const reader = room.join({ id: 'reader', name: 'Reader' });
+    const broken = vi.fn(() => {
+      throw new Error('closed panel');
+    });
+    expect(() => reader.subscribe('book', broken)).toThrow('closed panel');
+    const editor = room.join({ id: 'editor', name: 'Editor' });
+    expect(() => editor.publish('book', { status: 'active', at: null })).not.toThrow();
+    expect(broken).toHaveBeenCalledOnce();
+  });
+
   it('SE-ADAPTERS-1.1: a host needs only identity and permissions', () => {
     const memory = createMemoryHost();
     const host: SpreadsheetHost = { identity: memory.identity, permissions: memory.permissions };

@@ -3,6 +3,7 @@ import { checkDeletedLines } from './line-conflicts.js';
 import { applyWorkbookOperations } from './operation-apply.js';
 import { equal, WorkbookOperationConflict } from './operation-delta.js';
 import type { WorkbookChangeContext, WorkbookOperation } from './operations.js';
+import { checkSubmittedSuggestions } from './pending-suggestions.js';
 import { requireDefined } from './require-defined.js';
 import { checkSheetDeletions } from './sheet-delete-conflicts.js';
 import { assertWorkbook, copyWorkbook, type Workbook } from './workbook.js';
@@ -88,6 +89,7 @@ export function applyWorkbookTransaction(
   checkSheetDeletions(current, transaction);
   checkReferences(current, transaction);
   checkStructure(current, transaction);
+  checkSubmittedSuggestions(transaction);
   return applyWorkbookOperations(current, transaction.operations);
 }
 

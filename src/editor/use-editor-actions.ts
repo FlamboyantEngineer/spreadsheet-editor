@@ -97,6 +97,8 @@ export function useEditorEditActions(core: EditorCore) {
     updateSheet: (next: Worksheet, change?: WorksheetEdit) => updateSheet(core, next, change),
     proposeCells: (values: CellInput[][], x: number, y: number) =>
       proposeCells(core, values, { x, y }),
+    proposeGridCells: (values: CellInput[][], x: number, y: number) =>
+      proposeCells(core, values, { x, y, native: true }),
     format: (properties: Record<string, string | null>, format?: CellFormat | null) =>
       formatSelection(core, properties, format),
     toggleFormat: (property: string, value: string) =>

@@ -1,6 +1,7 @@
 import { requireDefined } from '../model/require-defined.js';
 import { assertWorkbook, type Workbook } from '../model/workbook.js';
 import type { HostError, SavedState, StoredWorkbook, WorkbookVersion } from './adapters.js';
+import { notifyRegistered } from './subscriptions.js';
 
 /** Requests the memory controls can make fail. */
 export type MemoryRequest = 'load' | 'save' | 'versions' | 'drafts';
@@ -19,7 +20,7 @@ export const notFound = (what: string): { ok: false; error: HostError } => ({
   error: { kind: 'not-found', message: `No ${what}.` },
 });
 
-export function copy(workbook: Workbook): Workbook {
+function copy(workbook: Workbook): Workbook {
   const next = structuredClone(workbook);
   assertWorkbook(next);
   return next;
@@ -46,8 +47,8 @@ function drainNotifications(entry: Entry): void {
   };
   // A nested save appends to the queue while the current revision is still being delivered.
   for (const state of entry.notifications) {
-    entry.changed.forEach(notify);
-    entry.saved.forEach((onSaved) => notify(() => onSaved(stateOf(state))));
+    notify(() => notifyRegistered(entry.changed, (onChange) => onChange()));
+    notify(() => notifyRegistered(entry.saved, (onSaved) => onSaved(stateOf(state))));
   }
   entry.notifications.length = 0;
   if (failure) throw failure.error;
@@ -61,15 +62,15 @@ export function createMemoryStore(
   const failures = new Map<MemoryRequest, HostError[]>();
   const entries = new Map<string, Entry>();
   const latest = (entry: Entry) => requireDefined(entry.newest);
-  const record = (entry: Entry, content: Workbook, label: string | null) => {
+  const prepare = (content: Workbook) => ({ savedAt: now(), content: copy(content) });
+  const record = (entry: Entry, prepared: ReturnType<typeof prepare>, label: string | null) => {
     const sequence = (entry.newest?.sequence ?? 0) + 1;
     const version = {
       revision: `r${sequence}`,
       sequence,
-      savedAt: now(),
+      ...prepared,
       author,
       label,
-      content: copy(content),
     };
     entry.versions.set(version.revision, version);
     entry.newest = version;
@@ -83,18 +84,20 @@ export function createMemoryStore(
     }
     return entry;
   };
-  for (const [id, workbook] of Object.entries(workbooks)) record(entryOf(id), workbook, null);
+  for (const [id, workbook] of Object.entries(workbooks))
+    record(entryOf(id), prepare(workbook), null);
   return {
     failures,
     latest,
+    prepare,
     entryOf,
     stored: (id: string, entry: Entry): StoredWorkbook => ({
       id,
       ...stateOf(latest(entry)),
-      content: copy(latest(entry).content),
+      content: structuredClone(latest(entry).content),
     }),
-    saveNew(entry: Entry, content: Workbook, label: string | null) {
-      const version = record(entry, content, label);
+    saveNew(entry: Entry, prepared: ReturnType<typeof prepare>, label: string | null) {
+      const version = record(entry, prepared, label);
       entry.notifications.push(stateOf(version));
       if (entry.notifications.length === 1) drainNotifications(entry);
       return version;

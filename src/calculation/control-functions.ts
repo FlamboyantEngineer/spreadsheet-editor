@@ -1,5 +1,6 @@
 import { type LazyCall, type LazyFunction, requireArity } from './builtin-call.js';
 import type { Value } from './function-call.js';
+import { scalar as isScalarNumber } from './quantity-core.js';
 import { referenceBounds } from './reference-evaluation.js';
 import { CalculationError, type FormulaErrorCode, isError } from './values.js';
 
@@ -44,7 +45,7 @@ function switchCase(call: LazyCall): Value {
   requireArity(call, 3, 255);
   const { run, evaluation } = call;
   const count = call.node.args.length;
-  const target = evaluation.values.scalar(run(0));
+  const target = evaluation.values.checked(evaluation.values.scalar(run(0)));
   for (let i = 1; i + 1 < count; i += 2)
     if (evaluation.values.compare(target, evaluation.values.scalar(run(i))) === 0)
       return run(i + 1);
@@ -64,7 +65,7 @@ function ifs(call: LazyCall): Value {
 function chooseIndex(call: LazyCall): Value {
   requireArity(call, 2, 255);
   const index = call.evaluation.values.numeric(call.run(0));
-  if (index.dimension || index.quantityKind) throw new CalculationError('#VALUE!');
+  if (!isScalarNumber(index)) throw new CalculationError('#VALUE!');
   const choice = Number(BigInt(index.numerator) / BigInt(index.denominator));
   if (choice < 1 || choice >= call.node.args.length) throw new CalculationError('#VALUE!');
   return call.run(choice);

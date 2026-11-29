@@ -241,3 +241,104 @@ test('SE-LABS-3.1: dark grid uses the active theme and compact controls show the
       .evaluate((element) => element.clientWidth),
   ).toBeGreaterThan(14);
 });
+
+test('SE-LABS-3.1: a failed replacement export retires the earlier download', async ({ page }) => {
+  await page.goto('/full.html');
+  const source = page.getByRole('region', { name: 'Spreadsheet editor', exact: true });
+  const chooseExport = async () => {
+    await source.getByRole('menuitem', { name: 'File', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Export to Excel', exact: true }).click();
+  };
+  await chooseExport();
+  const download = page.getByRole('link', { name: 'Download workbook.xlsx', exact: true });
+  await expect(download).toBeVisible();
+  const previous = await download.getAttribute('href');
+  await page.route('**/api/xlsx/export', (route) =>
+    route.fulfill({ status: 503, json: { error: 'Conversion unavailable' } }),
+  );
+  await chooseExport();
+  await expect(source).toContainText('Conversion unavailable');
+  await expect(download).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      async (url) =>
+        url &&
+        fetch(url).then(
+          () => true,
+          () => false,
+        ),
+      previous,
+    ),
+  ).toBe(false);
+});
+
+test('SE-LABS-3.1: the simulated lock follows the other reader while switching identities', async ({
+  page,
+}) => {
+  await page.goto('/full.html');
+  const source = page.getByRole('region', { name: 'Spreadsheet editor', exact: true });
+  await page.getByRole('button', { name: 'Show collaborator lock', exact: true }).click();
+  const select = page.getByRole('button', { name: /Acting as/ });
+  const peers = source.getByRole('group', { name: 'Active collaborators', exact: true });
+  await expect(peers.getByRole('button', { name: /Morgan/ })).toBeVisible();
+  await select.click();
+  await page.getByRole('option', { name: 'Morgan', exact: true }).click();
+  await expect(peers.getByRole('button', { name: /Alex/ })).toBeVisible();
+  await select.click();
+  await page.getByRole('option', { name: 'Alex', exact: true }).click();
+  await expect(peers.getByRole('button', { name: /Morgan/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Show collaborator lock', exact: true }).click();
+  await expect(peers).toHaveCount(0);
+});
+
+test('SE-LABS-3.1: import and export report the HTTP status when an upstream returns plain text', async ({
+  page,
+}) => {
+  await page.goto('/full.html');
+  const editor = page.getByRole('region', { name: 'Spreadsheet editor', exact: true });
+  await page.route('**/api/xlsx/*', (route) =>
+    route.fulfill({ status: 503, contentType: 'text/plain', body: 'Temporarily unavailable' }),
+  );
+  await editor.getByRole('menuitem', { name: 'File', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Export to Excel', exact: true }).click();
+  await expect(editor).toContainText('Excel export failed (HTTP 503).');
+  await editor.getByRole('menuitem', { name: 'File', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Import Excel…', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Import Excel workbook' });
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: 'sample.xlsx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from('fixture'),
+  });
+  await expect(dialog.getByRole('alert')).toHaveText('Excel import failed (HTTP 503).');
+  await expect(dialog.getByRole('button', { name: 'Replace workbook' })).toBeDisabled();
+});
+
+test('SE-DOC-2.1, SE-LABS-3.1: a wide table preview stays scrollable inside a mobile page', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/full.html');
+  const source = page.getByRole('region', { name: 'Spreadsheet editor', exact: true });
+  const address = source.getByRole('textbox', { name: 'Selected cell or range' });
+  await source.locator('td[data-x="0"][data-y="0"]').first().waitFor();
+  await address.fill('Z1');
+  await address.press('Enter');
+  const formula = source.getByRole('textbox', { name: 'Cell value or formula' });
+  await formula.fill('Right edge');
+  await formula.press('Control+Enter');
+  await page.getByRole('button', { name: 'Preview full table' }).click();
+  const table = page.getByRole('table', { name: 'Inserted document table' });
+  await expect(table.getByRole('cell', { name: 'Right edge' })).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  const visible = await table.evaluate((el) => {
+    const parent = el.parentElement;
+    if (!parent) return false;
+    parent.scrollLeft = parent.scrollWidth;
+    return (
+      parent.scrollLeft > 0 &&
+      el.getBoundingClientRect().right <= parent.getBoundingClientRect().right + 1
+    );
+  });
+  expect(visible).toBe(true);
+});

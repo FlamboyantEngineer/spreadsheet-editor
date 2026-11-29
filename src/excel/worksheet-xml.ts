@@ -13,6 +13,8 @@ export interface WorksheetXml {
   merges: string[];
   cells: Map<string, XmlCellValue | undefined>;
   features: Set<string>;
+  normalized?: Uint8Array;
+  phoneticCells: { count: number; locations: string[] };
   hyperlinks: { count: number; locations: string[] };
 }
 
@@ -20,6 +22,7 @@ interface CellXml {
   address: string;
   type: string;
   explicitText: boolean;
+  phonetic?: boolean;
   arrayRange?: string;
   value?: string;
 }
@@ -55,7 +58,7 @@ function openCellValue(
     if (attributes.t === 'array' && end && start !== end) cell.arrayRange = attributes.ref;
   }
   if (name === 'is' && cell.type === 'inlineStr') cell.explicitText = true;
-  if (name !== 'v' || !['n', 'd', 'str'].includes(cell.type)) return false;
+  if (name !== 'v' || !['n', 'd', 'str', 's'].includes(cell.type)) return false;
   cell.value = '';
   return true;
 }
@@ -70,12 +73,48 @@ function xmlValue(cell: CellXml): XmlCellValue | undefined {
   return cell.type === 'n' && lexeme ? { kind: 'number', lexeme } : undefined;
 }
 
+export function readPhoneticStringIndices(bytes?: Uint8Array) {
+  const indices = new Set<number>();
+  if (!bytes) return indices;
+  let index = -1;
+  readXlsxXml(bytes, {
+    open(name, _, depth) {
+      if (depth === 2 && name === 'si') index++;
+      if (depth === 3 && (name === 'rPh' || name === 'phoneticPr')) indices.add(index);
+    },
+  });
+  return indices;
+}
+
+function markPhonetic(cell: CellXml, warnings: WorksheetXml['phoneticCells']) {
+  if (cell.phonetic) return;
+  warnings.count++;
+  addWarningLocation(warnings.locations, cell.address);
+  cell.phonetic = true;
+}
+
+/** ExcelJS loses subsequent cell data when its inline-string reader encounters a phonetic guide. */
+function omitPhonetic(
+  name: string,
+  cell: CellXml | undefined,
+  warnings: WorksheetXml['phoneticCells'],
+) {
+  if (!cell?.explicitText || (name !== 'rPh' && name !== 'phoneticPr')) return;
+  markPhonetic(cell, warnings);
+  return false as const;
+}
+
 /** Track explicit cells and geometry and retain authored number and ISO date lexemes. */
-export function readWorksheetXml(bytes: Uint8Array, cellLimit: number): WorksheetXml {
+export function readWorksheetXml(
+  bytes: Uint8Array,
+  cellLimit: number,
+  phoneticStrings: ReadonlySet<number>,
+): WorksheetXml {
   const rows: number[] = [],
     merges: string[] = [],
     cells: WorksheetXml['cells'] = new Map(),
     features = new Set<string>(),
+    phoneticCells: WorksheetXml['phoneticCells'] = { count: 0, locations: [] },
     hyperlinks: WorksheetXml['hyperlinks'] = { count: 0, locations: [] };
   let section: string | undefined;
   let cell: CellXml | undefined;
@@ -87,7 +126,7 @@ export function readWorksheetXml(bytes: Uint8Array, cellLimit: number): Workshee
       addWarningLocation(hyperlinks.locations, ref);
     }
   };
-  readXlsxXml(bytes, {
+  const normalized = readXlsxXml(bytes, {
     open(name, attributes, depth) {
       if (depth === 2) {
         features.add(name);
@@ -105,11 +144,14 @@ export function readWorksheetXml(bytes: Uint8Array, cellLimit: number): Workshee
         if (cells.size >= cellLimit) throw new RangeError('XLSX exceeds the stored cell limit.');
         cell = readCell(attributes.r, attributes.t, cells);
       }
+      if (depth === 6) return omitPhonetic(name, cell, phoneticCells);
       if (depth === 5 && cell) readingValue = openCellValue(cell, name, attributes);
     },
     close(depth) {
       if (depth === 5) readingValue = false;
       if (depth === 4 && cell) {
+        if (cell.type === 's' && phoneticStrings.has(Number(cell.value)))
+          markPhonetic(cell, phoneticCells);
         cells.set(cell.address, xmlValue(cell));
         cell = undefined;
       }
@@ -118,5 +160,13 @@ export function readWorksheetXml(bytes: Uint8Array, cellLimit: number): Workshee
       if (readingValue && cell) cell.value = (cell.value ?? '') + value;
     },
   });
-  return { rows, merges, cells, features, hyperlinks };
+  return {
+    rows,
+    merges,
+    cells,
+    features,
+    hyperlinks,
+    phoneticCells,
+    ...(normalized && { normalized }),
+  };
 }

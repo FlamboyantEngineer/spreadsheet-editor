@@ -55,8 +55,8 @@ export function FullLab() {
   const [autosave, setAutosave] = useState(false);
   const [actorId, setActorId] = useState('alex');
   const [readOnly, setReadOnly] = useState(false);
+  const room = useMemo(() => createMemoryPresenceRoom(), []);
   const hosts = useMemo(() => {
-    const room = createMemoryPresenceRoom();
     return {
       alex: createMemoryHost({
         reader: alex,
@@ -66,13 +66,14 @@ export function FullLab() {
       }),
       morgan: createMemoryHost({ reader: morgan, people: [alex], presence: room }),
     };
-  }, []);
+  }, [room]);
   useEffect(() => {
     if (!presence) return;
+    const collaborator = room.join(actorId === 'alex' ? morgan : alex);
     const place = { sheetId: 'calculations', range: 'B2' };
-    hosts.morgan.presence?.publish(LAB_WORKBOOK, { at: place, editLock: place, status: 'active' });
-    return () => hosts.morgan.presence?.publish(LAB_WORKBOOK, null);
-  }, [presence, hosts]);
+    collaborator.publish(LAB_WORKBOOK, { at: place, editLock: place, status: 'active' });
+    return () => collaborator.publish(LAB_WORKBOOK, null);
+  }, [presence, actorId, room]);
   // Both readers save to the first host's store, as two people would to one server.
   const store = hosts.alex;
   const session = useWorkbookSession({
@@ -274,7 +275,11 @@ export function FullLab() {
           Preview live spreadsheet
         </Button>
         {previewError && <p role="alert">{previewError}</p>}
-        {insertion?.kind === 'table' && <TablePreview insertion={insertion} />}
+        {insertion?.kind === 'table' && (
+          <div className="lab-table-scroll">
+            <TablePreview insertion={insertion} />
+          </div>
+        )}
         {insertion?.kind === 'spreadsheet' && (
           <SpreadsheetEditor
             chrome="embedded"

@@ -20,6 +20,7 @@ export {
   decideSuggestionWithOperations,
   previewSuggestions,
   proposeWorkbookChange,
+  replyToSuggestion,
   type SuggestionDecision,
   type WorkbookProposal,
 } from './review-suggestions.js';

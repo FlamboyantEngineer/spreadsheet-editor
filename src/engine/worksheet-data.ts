@@ -1,3 +1,4 @@
+import type { NumericValue } from '../calculation/values.js';
 import {
   extendWorksheetIdentities,
   gridWorksheetExtent,
@@ -5,11 +6,19 @@ import {
   type WorksheetExtent,
   worksheetExtent,
 } from '../model/extent.js';
+import { equal } from '../model/operation-delta.js';
 import { formatSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
 import { type CellInput, DEFAULT_WORKBOOK_LIMITS, type Worksheet } from '../model/workbook.js';
 import { gridDataCellAt } from './grid-cell.js';
 import type { JSpreadsheetWorksheetInstance } from './jspreadsheet-types.js';
 import { withLazyRebuild } from './row-window.js';
+
+export interface GridCellChange {
+  x: number;
+  y: number;
+  value: CellInput | undefined;
+  inputValue?: NumericValue | undefined;
+}
 
 function copyCellStorage(sheet: Worksheet): Worksheet {
   return {
@@ -21,15 +30,25 @@ function copyCellStorage(sheet: Worksheet): Worksheet {
   };
 }
 
+const empty = (input: CellInput | undefined) => input == null || input === '';
+
+function matchesCapturedCell(sheet: Worksheet, change: GridCellChange, address: string): boolean {
+  const previous = sheet.data[change.y]?.[change.x];
+  const sameInput =
+    !('inputValue' in change) || equal(sheet.inputValues?.[address], change.inputValue);
+  return (
+    sameInput && (Object.is(previous, change.value) || (empty(previous) && empty(change.value)))
+  );
+}
+
 /** Capture a vendor batch without turning its padded blank viewport into authored data. */
 export function captureWorksheetCellChanges(
   sheet: Worksheet,
-  changes: readonly { x: number; y: number; value: CellInput | undefined }[],
+  changes: readonly GridCellChange[],
   idFactory?: WorkbookIdFactory,
 ): Worksheet {
   if (changes.length > DEFAULT_WORKBOOK_LIMITS.maxCells)
     throw new RangeError('Grid changes exceed the cell limit.');
-  const empty = (input: CellInput | undefined) => input == null || input === '';
   const extent = worksheetExtent(sheet);
   const normalized = changes.map((change) => {
     const x = Number(change.x),
@@ -47,19 +66,20 @@ export function captureWorksheetCellChanges(
     if (typeof value === 'string' && value.length > DEFAULT_WORKBOOK_LIMITS.maxCellLength)
       throw new RangeError('Grid input exceeds the cell length limit.');
     const previous = sheet.data[y]?.[x];
-    if (value !== previous && !(empty(value) && empty(previous))) {
+    if (change.inputValue || (value !== previous && !(empty(value) && empty(previous)))) {
       extent.columns = Math.max(extent.columns, x + 1);
       extent.rows = Math.max(extent.rows, y + 1);
     }
     if (extent.columns * extent.rows > DEFAULT_WORKBOOK_LIMITS.maxCells)
       throw new RangeError('Grid changes exceed the cell limit.');
-    return { x, y, value };
+    return { ...change, x, y, value };
   });
   let next = sheet;
   const edits = new Set<number>();
-  for (const { x, y, value } of normalized) {
-    const previous = next.data[y]?.[x];
-    if (Object.is(previous, value) || (empty(previous) && empty(value))) continue;
+  for (const change of normalized) {
+    const { x, y, value } = change;
+    const address = formatSpreadsheetAddress(x, y);
+    if (matchesCapturedCell(next, change, address)) continue;
     if (next === sheet) next = copyCellStorage(sheet);
     while (next.data.length <= y) next.data.push([]);
     if (!edits.has(y)) {
@@ -68,7 +88,8 @@ export function captureWorksheetCellChanges(
     }
     while (next.data[y].length <= x) next.data[y].push(null);
     next.data[y][x] = value ?? null;
-    if (next.inputValues) delete next.inputValues[formatSpreadsheetAddress(x, y)];
+    if (change.inputValue) (next.inputValues ??= {})[address] = structuredClone(change.inputValue);
+    else if (next.inputValues) delete next.inputValues[address];
   }
   if (next !== sheet) extendWorksheetIdentities(next, idFactory);
   return next;

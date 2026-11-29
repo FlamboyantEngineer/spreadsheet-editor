@@ -22,7 +22,7 @@ Verification: `src/host/memory-host.test.ts`
 
 ### SE-ADAPTERS-1.3 - Revisions guard saves
 
-A stored workbook shall come with its saved state: `revision`, the host's own identifier, which the editor only compares for equality, and `sequence`, an integer that orders saved states. A save shall name the revision its content was edited from (`baseRevision`). The workbook store shall refuse a save whose base revision is not the stored revision with a `conflict` error, which may carry the workbook as it is stored now (`error.current`), and return the new saved state when it accepts one. It may tell a subscriber each new saved state, by anyone, until it unsubscribes (`subscribe`). In the memory store every subscriber receives saves in revision order, including saves initiated during another notification.
+A stored workbook shall come with its saved state: `revision`, the host's own identifier, which the editor only compares for equality, and `sequence`, an integer that orders saved states. A save shall name the revision its content was edited from (`baseRevision`). The workbook store shall refuse a save whose base revision is not the stored revision with a `conflict` error, which may carry the workbook as it is stored now (`error.current`), and return the new saved state when it accepts one. It may tell a subscriber each new saved state, by anyone, until it unsubscribes (`subscribe`). In the memory store every subscriber receives saves in revision order, including saves initiated during another notification. A conditional save rechecks its base if obtaining the host timestamp caused another save. A named version added in the same situation receives the next sequence.
 
 When a memory-store observer throws during a save, the other observers still receive every committed revision, including nested saves. The publishing call then propagates the first observer failure.
 
@@ -79,7 +79,7 @@ Verification: `src/host/memory-host.test.ts`
 
 ### SE-ADAPTERS-3.2 - Isolated values
 
-The in-memory stores shall keep and return copies, so a caller that mutates a workbook it passed in or loaded does not change what is stored, and two hosts shall share nothing but a presence room they are given.
+The in-memory stores shall keep and return copies, so a caller that mutates a workbook it passed in or loaded does not change what is stored, and two hosts shall share nothing but a presence room they are given. Saved content is validated before entering the private version store and each read returns a detached copy.
 
 Implementation: `src/host/memory-host.ts`
 Verification: `src/host/memory-host.test.ts`
@@ -125,6 +125,8 @@ Verification: `src/host/memory-host.test.ts`
 
 `createMemoryPresenceRoom()` shall keep presence in memory for everyone who joins it (`join(person)`), each seeing the others sorted by name, and the subscriber shall be told the current peers when it subscribes. Each subscriber receives an isolated copy of the peer data. A joined adapter keeps its identity even if the caller reuses or edits the original person object. A superseded adapter for the same reader cannot withdraw the newer adapter’s publication. Publishing another peer’s place keeps the joined adapter’s own identity. A memory host joins the room `options.presence` names, or a room of its own.
 
+Each subscription has an independent lifetime. A peer joining during a publication receives one initial snapshot. A failure delivering one callback reaches the publisher after the remaining subscribers receive the update. A callback that throws during initial delivery is removed.
+
 Implementation: `src/host/memory-presence.ts`, `src/host/memory-host.ts`
 Verification: `src/host/memory-host.test.ts`
 
@@ -145,7 +147,7 @@ Given a `versions` adapter, a `workbookId` and the `history` capability, the his
 
 Viewing a version (its context menu) shall commit the active draft and flush the session first, and stay on the current workbook when that fails or a newer change is unsaved. The editor then loads the version's content and shows it in place of the workbook, read-only whatever the capabilities, with a `.se-editor__historical` banner naming the version and a button back to the current workbook. A failed load is shown as a notice. A failure from a superseded open request does not replace the notice for the current version. Changing the version store or the workbook id, or removing history access, closes an already open version; restoring the earlier store, id or access does not reopen it. A delayed rename only updates a view of the same store, workbook and revision. An immediately thrown list error is reported in the history pane just like a rejected list request. Version actions recheck the relevant capability after a pending flush, and a version load that finishes after history access is removed leaves the current workbook open. The handle's `getSnapshot` returns the workbook shown.
 
-Where the store allows it: with `saveVersion` and `create`, the pane saves the workbook as a version under an optional name, after flushing the session; with `saveVersion` and `rename`, a version's context menu names it again, and an empty name takes its name away; with `edit` and `restore`, a version's context menu and the banner make it the current content, after which the editor takes the stored workbook from the session and returns to it. If the reader opens a different version while a restore is pending, completion preserves the newer view.
+Where the store allows it: with `saveVersion` and `create`, the pane saves the workbook as a version under an optional name, after flushing the session; with `saveVersion` and `rename`, a version's context menu names it again, and an empty name takes its name away; with `edit` and `restore`, a version's context menu and the banner make it the current content, after which the editor takes the stored workbook from the session and returns to it. If the reader opens a different version while a restore is pending, completion preserves the newer view. Version actions stay with the reader and store that started them, including the handoff after draft settlement.
 
 Implementation: `src/editor/use-workbook-versions.ts`, `src/editor/use-editor.ts`, `src/editor/review-panels.tsx`, `src/editor/spreadsheet-editor.tsx`
 Verification: `src/editor/editor-versions.test.ts`, `src/editor/editor-lifecycle.test.tsx`, `src/editor/use-editor.test.ts`, `e2e/full-editor.spec.ts` (SE-CHROME-1.1), `e2e/interaction-parity.spec.ts` (SE-ADAPTERS-5.1)

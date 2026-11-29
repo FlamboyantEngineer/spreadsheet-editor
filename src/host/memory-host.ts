@@ -17,7 +17,6 @@ import type {
 import { type EditorCapabilities, FULL_CAPABILITIES } from './capabilities.js';
 import { createMemoryPresenceRoom, type MemoryPresenceRoom } from './memory-presence.js';
 import {
-  copy,
   createMemoryStore,
   type MemoryRequest,
   type MemoryStore,
@@ -25,6 +24,7 @@ import {
   stateOf,
   versionOf,
 } from './memory-store.js';
+import { notifyRegistered, subscribe } from './subscriptions.js';
 
 export type { MemoryRequest } from './memory-store.js';
 
@@ -103,21 +103,24 @@ function workbookAdapter(store: MemoryStore): WorkbookStoreAdapter {
       if (failure) return failure;
       const entry = store.existing(id);
       if (!entry) return notFound(`workbook ${id}`);
-      if (save.baseRevision !== store.latest(entry).revision)
-        return {
-          ok: false,
-          error: {
-            kind: 'conflict',
-            message: 'The workbook changed.',
-            current: store.stored(id, entry),
-          },
-        };
-      return { ok: true, value: stateOf(store.saveNew(entry, save.content, null)) };
+      if (save.baseRevision === store.latest(entry).revision) {
+        const prepared = store.prepare(save.content);
+        // The host clock can save synchronously. Check the base again before the atomic append.
+        if (save.baseRevision === store.latest(entry).revision)
+          return { ok: true, value: stateOf(store.saveNew(entry, prepared, null)) };
+      }
+      return {
+        ok: false,
+        error: {
+          kind: 'conflict',
+          message: 'The workbook changed.',
+          current: store.stored(id, entry),
+        },
+      };
     },
     subscribe(id, onSaved) {
       const entry = store.entryOf(id);
-      entry.saved.add(onSaved);
-      return () => entry.saved.delete(onSaved);
+      return subscribe(entry.saved, onSaved);
     },
   };
 }
@@ -141,14 +144,16 @@ function versionAdapter(store: MemoryStore): VersionStoreAdapter {
       const failure = store.failed('versions');
       if (failure) return failure;
       const version = store.existing(id)?.versions.get(revision);
-      return version ? { ok: true, value: copy(version.content) } : notFound(`version ${revision}`);
+      return version
+        ? { ok: true, value: structuredClone(version.content) }
+        : notFound(`version ${revision}`);
     },
     async create(id, { content, label }) {
       const failure = store.failed('versions');
       if (failure) return failure;
       const entry = store.existing(id);
       if (!entry) return notFound(`workbook ${id}`);
-      return { ok: true, value: versionOf(store.saveNew(entry, content, label)) };
+      return { ok: true, value: versionOf(store.saveNew(entry, store.prepare(content), label)) };
     },
     async rename(id, revision, label) {
       const failure = store.failed('versions');
@@ -156,7 +161,7 @@ function versionAdapter(store: MemoryStore): VersionStoreAdapter {
       const found = versionIn(id, revision);
       if (!found) return notFound(`version ${revision}`);
       found.version.label = label;
-      found.entry.changed.forEach((onChange) => onChange());
+      notifyRegistered(found.entry.changed, (onChange) => onChange());
       return { ok: true, value: versionOf(found.version) };
     },
     async restore(id, revision) {
@@ -164,12 +169,14 @@ function versionAdapter(store: MemoryStore): VersionStoreAdapter {
       if (failure) return failure;
       const found = versionIn(id, revision);
       if (!found) return notFound(`version ${revision}`);
-      return { ok: true, value: stateOf(store.saveNew(found.entry, found.version.content, null)) };
+      return {
+        ok: true,
+        value: stateOf(store.saveNew(found.entry, store.prepare(found.version.content), null)),
+      };
     },
     subscribe(id, onChange) {
       const entry = store.entryOf(id);
-      entry.changed.add(onChange);
-      return () => entry.changed.delete(onChange);
+      return subscribe(entry.changed, onChange);
     },
   };
 }
@@ -212,8 +219,7 @@ export function createMemoryHost(options: MemoryHostOptions = {}): MemoryHost {
     permissions: {
       capabilities: async () => ({ ...capabilities }),
       subscribe(_workbookId, onCapabilities) {
-        capabilityListeners.add(onCapabilities);
-        return () => capabilityListeners.delete(onCapabilities);
+        return subscribe(capabilityListeners, onCapabilities);
       },
     },
     workbooks: workbookAdapter(store),
@@ -222,8 +228,7 @@ export function createMemoryHost(options: MemoryHostOptions = {}): MemoryHost {
     drafts: draftsAdapter(store),
     lifecycle: {
       subscribe(onEvent) {
-        lifecycleListeners.add(onEvent);
-        return () => lifecycleListeners.delete(onEvent);
+        return subscribe(lifecycleListeners, onEvent);
       },
     },
     memory: {
@@ -235,10 +240,12 @@ export function createMemoryHost(options: MemoryHostOptions = {}): MemoryHost {
       },
       setCapabilities(next) {
         capabilities = { ...next };
-        capabilityListeners.forEach((onCapabilities) => onCapabilities({ ...capabilities }));
+        notifyRegistered(capabilityListeners, (onCapabilities) =>
+          onCapabilities({ ...capabilities }),
+        );
       },
       emitLifecycle(event) {
-        lifecycleListeners.forEach((onEvent) => onEvent(event));
+        notifyRegistered(lifecycleListeners, (onEvent) => onEvent(event));
       },
     },
   };

@@ -5,6 +5,7 @@ import type {
   WorkbookCommandResult,
   WorkbookOperation,
 } from '../model/operations.js';
+import { PendingSuggestionConflict } from '../model/pending-suggestions.js';
 import { lockedChange } from '../model/presence.js';
 import { attributeCellChanges } from '../model/provenance.js';
 import { proposeWorkbookChange, type ReviewStamp } from '../model/review.js';
@@ -15,6 +16,7 @@ import { changedDraft, draftAt } from './cell-draft.js';
 import { commandOperations } from './command-operations.js';
 import { type CellTargets, immutableBaseline, mergeTargets } from './edit-targets.js';
 import type { DraftText, EditorCore } from './editor-core.js';
+import { proposalConflict, showSuggestionConflict } from './editor-suggestion-conflict.js';
 import { historyEntry, type HistoryPermission } from './history.js';
 
 /** A structure command's line change, which a review proposal records. */
@@ -161,6 +163,25 @@ export function mutateChange(
     return false;
   }
   if (!core.alive.current || refusedChange(core, next)) return false;
+  const conflict = proposalConflict(core, targets);
+  if (conflict) {
+    showSuggestionConflict(core, conflict);
+    return false;
+  }
+  try {
+    return publishMutation(core, next, { label, operation, operations, targets });
+  } catch (error) {
+    if (!(error instanceof PendingSuggestionConflict)) throw error;
+    showSuggestionConflict(core, error);
+    return false;
+  }
+}
+
+function publishMutation(
+  core: EditorCore,
+  next: Workbook,
+  { label, operation, operations, targets }: MutateOptions & { label: string },
+) {
   const { workbook, canSuggest, actor } = core;
   const accepted = canSuggest
     ? proposeWorkbookChange(workbook, { proposed: next, summary: label, operation }, stampOf(core))
@@ -179,6 +200,7 @@ export function mutateChange(
     targets,
   });
   if (canSuggest) {
+    core.setSuggestionDiscussion(null);
     core.setPanel('suggestions');
     core.setPanelOpen(true);
   }
@@ -228,6 +250,13 @@ export function mutateWithDraftChange(
   const prepared = withPendingDraft(core, pending, operation);
   if (!prepared) return false;
   const { base, draftTargets } = prepared;
+  const conflict =
+    core.canSuggest &&
+    proposalConflict(core, written ? mergeTargets(written, draftTargets) : draftTargets);
+  if (conflict) {
+    showSuggestionConflict(core, conflict);
+    return false;
+  }
   const transformed = transform(base);
   if (!transformed) return false;
   const result =

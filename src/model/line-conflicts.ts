@@ -1,8 +1,8 @@
-import { authoredAddresses, authoredCellState } from './cell-operations.js';
+import { authoredCellState } from './cell-operations.js';
 import { equal, sheetOf, WorkbookOperationConflict } from './operation-delta.js';
 import type { AuthoredCellState, WorkbookChangeContext, WorkbookOperation } from './operations.js';
 import { requireDefined } from './require-defined.js';
-import { parseSpreadsheetAddress } from './spreadsheet-addressing.js';
+import { formatSpreadsheetAddress, parseSpreadsheetAddress } from './spreadsheet-addressing.js';
 import type { Workbook, Worksheet } from './workbook.js';
 
 type Axis = 'row' | 'column';
@@ -15,7 +15,12 @@ interface LineContent {
 }
 
 /** Index targeted lines once, then visit their authored values and merge coverage. */
-function lineContents(sheet: Worksheet, { axis, ids }: LineOperation) {
+function lineContents(source: Worksheet, { axis, ids, preparation }: LineOperation) {
+  const sheet = {
+    ...source,
+    rowIds: source.rowIds ?? preparation?.after.rowIds,
+    columnIds: source.columnIds ?? preparation?.after.columnIds,
+  };
   const wanted = new Set(ids);
   const lines = axis === 'row' ? sheet.rowIds : sheet.columnIds;
   const byId = new Map<string, LineContent>();
@@ -33,25 +38,52 @@ function lineContents(sheet: Worksheet, { axis, ids }: LineOperation) {
 }
 
 function collectCells(sheet: Worksheet, axis: Axis, lines: ReadonlyMap<number, LineContent>) {
-  for (const address of authoredAddresses(sheet)) {
+  const addresses = new Set<string>();
+  sheet.data.forEach((row, y) => {
+    if (axis === 'row' && !lines.has(y)) return;
+    row.forEach((value, x) => {
+      if (value !== null && (axis === 'row' || lines.has(x)))
+        addresses.add(formatSpreadsheetAddress(x, y));
+    });
+  });
+  for (const map of [sheet.style, sheet.formats, sheet.inputValues, sheet.cellProvenance])
+    for (const address of Object.keys(map ?? {})) addresses.add(address);
+  for (const address of addresses) {
     const { x, y } = requireDefined(parseSpreadsheetAddress(address));
     const content = lines.get(axis === 'row' ? y : x);
     if (!content) continue;
-    const row = sheet.rowIds?.[y],
-      column = sheet.columnIds?.[x];
-    if (!row || !column) throw new WorkbookOperationConflict('line-content-identities');
+    const row = sheet.rowIds?.[y] ?? y,
+      column = sheet.columnIds?.[x] ?? x;
     content.cells[JSON.stringify([row, column])] = authoredCellState(sheet, address);
   }
 }
 
+/** Find the first targeted line at or beyond a merge's leading edge. */
+function firstCoveredLine(positions: number[], start: number) {
+  let lower = 0,
+    upper = positions.length;
+  while (lower < upper) {
+    const middle = Math.floor((lower + upper) / 2);
+    if (positions[middle] < start) lower = middle + 1;
+    else upper = middle;
+  }
+  return lower;
+}
+
 function collectMerges(sheet: Worksheet, axis: Axis, lines: ReadonlyMap<number, LineContent>) {
+  const positions = [...lines.keys()]; // lineContents inserts entries in worksheet order.
   for (const [address, [width, height]] of Object.entries(sheet.mergeCells ?? {})) {
     const { x, y } = requireDefined(parseSpreadsheetAddress(address));
     const begin = axis === 'row' ? y : x;
     const end = begin + (axis === 'row' ? height : width);
-    const coverage = [sheet.rowIds?.slice(y, y + height), sheet.columnIds?.slice(x, x + width)];
-    for (const [position, content] of lines)
-      if (position >= begin && position < end) content.merges.push(coverage);
+    const first = firstCoveredLine(positions, begin);
+    if (first === positions.length || positions[first] >= end) continue;
+    const coverage = [
+      sheet.rowIds?.slice(y, y + height) ?? [y, height],
+      sheet.columnIds?.slice(x, x + width) ?? [x, width],
+    ];
+    for (let i = first; i < positions.length && positions[i] < end; i++)
+      requireDefined(lines.get(positions[i])).merges.push(coverage);
   }
   for (const content of lines.values())
     content.merges.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));

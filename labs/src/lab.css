@@ -147,6 +147,9 @@ a {
 .lab-document > .ui-button {
   margin: 0 8px 8px 0;
 }
+.lab-table-scroll {
+  overflow-x: auto;
+}
 .lab-document-table {
   width: 100%;
   border-collapse: collapse;

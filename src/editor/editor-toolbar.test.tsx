@@ -12,6 +12,7 @@ import type { WorkbookCommandResult } from '../model/operations.js';
 import { requireDefined } from '../model/require-defined.js';
 import { createWorkbook, type Workbook } from '../model/workbook.js';
 import type { SpreadsheetEditorProps } from './contracts.js';
+import { editorAccess } from './editor-access.js';
 import { editorCommandMetadata } from './editor-commands.js';
 import { editorMenus } from './editor-menus.js';
 import { EditorToolbar } from './editor-toolbar.js';
@@ -459,4 +460,18 @@ describe('SE-CHROME-7.1: public text formatting controls', () => {
     expect(screen.getByRole('button', { name: 'Cell fill' }).hasAttribute('disabled')).toBe(true);
     expect(editor.format).not.toHaveBeenCalled();
   });
+});
+
+it('SE-ADAPTERS-2.3 makes mode controls match the modes available to commenters', () => {
+  const capabilities = { ...FULL_CAPABILITIES, suggest: false, comment: true };
+  const { editor } = fixture({}, { capabilities });
+  expect(action(editorMenus(editor).review, 'review').isDisabled).toBe(false);
+  const limited = {
+    ...editor,
+    ...editorAccess(
+      { capabilities: { ...capabilities, edit: false } },
+      { historical: false, requestedMode: 'author' },
+    ),
+  };
+  expect(action(editorMenus(limited).review, 'read').isDisabled).toBe(true);
 });

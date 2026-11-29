@@ -7,9 +7,10 @@ import { selectionLock } from '../model/presence.js';
 import { formatSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
 import { type CellInput, createWorkbook } from '../model/workbook.js';
 import type { GridContext, WorkbookGridProps } from './grid-context.js';
-import { captureWorksheetCellChanges } from './worksheet-data.js';
+import type { JSpreadsheetWorksheetInstance } from './jspreadsheet-types.js';
+import { nativeFillChanges } from './native-fill.js';
+import { captureWorksheetCellChanges, type GridCellChange } from './worksheet-data.js';
 
-type CellChange = { x: number; y: number; value: CellInput | undefined };
 type ConfigContext = Pick<
   GridContext,
   'latest' | 'handledNativeChange' | 'suppress' | 'inCell' | 'applied' | 'setRevision'
@@ -30,7 +31,11 @@ function reportCaptureError(current: WorkbookGridProps, error: unknown) {
     );
 }
 
-function capture(context: ConfigContext, changes: readonly CellChange[]) {
+function capture(
+  context: ConfigContext,
+  engine: JSpreadsheetWorksheetInstance,
+  changes: readonly GridCellChange[],
+) {
   if (context.handledNativeChange.current) {
     context.handledNativeChange.current = false;
     return;
@@ -38,13 +43,18 @@ function capture(context: ConfigContext, changes: readonly CellChange[]) {
   if (!capturing(context)) return;
   const current = context.latest.current;
   try {
-    const next = captureWorksheetCellChanges(current.worksheet, changes, current.idFactory);
-    if (next === current.worksheet) return;
-    const accepted = current.onChange(next, {
-      kind: 'cells',
-      addresses: changes.map(({ x, y }) => formatSpreadsheetAddress(Number(x), Number(y))),
-    });
-    if (accepted !== false) return;
+    const authored = nativeFillChanges(engine, current.worksheet, changes);
+    const next = captureWorksheetCellChanges(current.worksheet, authored, current.idFactory);
+    if (next === current.worksheet) {
+      // A destination can already equal its source while CE paints a lossy copy.
+      if (!authored.some((change, i) => change.value !== changes[i].value)) return;
+    } else {
+      const accepted = current.onChange(next, {
+        kind: 'cells',
+        addresses: changes.map(({ x, y }) => formatSpreadsheetAddress(Number(x), Number(y))),
+      });
+      if (accepted !== false) return;
+    }
   } catch (error) {
     reportCaptureError(current, error);
   }
@@ -173,7 +183,8 @@ export function useGridConfig(context: ConfigContext, props: WorkbookGridProps) 
       onbeforechange: (...args: unknown[]) => beforeChange(context, args),
       onbeforepaste: () => false,
       worksheets: [mountedWorksheet(props)],
-      onafterchanges: (_worksheet: unknown, changes: CellChange[]) => capture(context, changes),
+      onafterchanges: (engine: JSpreadsheetWorksheetInstance, changes: GridCellChange[]) =>
+        capture(context, engine, changes),
       // Canonical React history includes cell data, formatting and review state.
       onundo: () => false,
       onredo: () => false,

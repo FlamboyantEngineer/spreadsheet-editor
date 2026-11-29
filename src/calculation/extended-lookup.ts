@@ -13,6 +13,7 @@ import {
   type Value,
   zeroOf,
 } from './function-call.js';
+import { scalar as isScalarNumber } from './quantity-core.js';
 import { type CellValue, isError } from './values.js';
 import { compileWildcard, hasWildcard } from './wildcard.js';
 
@@ -24,7 +25,7 @@ function transpose(call: FunctionCall) {
 
 function position(call: FunctionCall, value: Value, minimum = 0): number {
   const numeric = number(call, value);
-  if (numeric.dimension || numeric.quantityKind) fail();
+  if (!isScalarNumber(numeric)) fail();
   const whole = BigInt(numeric.numerator) / BigInt(numeric.denominator);
   if (whole < BigInt(minimum)) fail(minimum === 0 ? '#REF!' : '#VALUE!');
   if (whole > 1048576n) fail('#REF!');
@@ -80,16 +81,18 @@ function lookupMode(call: FunctionCall): number {
 }
 
 function lookupMatcher(call: FunctionCall, target: CellValue, mode: number) {
-  if (mode === 1) return (entry: CellValue) => call.compare(entry, target) <= 0;
-  if (mode === -1) return (entry: CellValue) => call.compare(entry, target) >= 0;
-  if (typeof target !== 'string') return (entry: CellValue) => call.compare(entry, target) === 0;
-  const pattern = hasWildcard(target) ? compileWildcard(target) : null;
+  const pattern =
+    mode === 0 && typeof target === 'string' && hasWildcard(target)
+      ? compileWildcard(target)
+      : null;
   return (entry: CellValue) => {
+    if (call.name === 'LOOKUP' && isError(entry)) return false;
     const value = checked(entry);
-    return (
-      typeof value === 'string' &&
-      (pattern ? pattern(value) >= 0 : call.compare(value, target) === 0)
-    );
+    if (value === null || typeof value !== typeof target) return false;
+    if (pattern && typeof value === 'string') return pattern(value) >= 0;
+    const order = call.compare(value, target);
+    if (mode === 0) return order === 0;
+    return mode === 1 ? order <= 0 : order >= 0;
   };
 }
 
@@ -105,7 +108,7 @@ function lookupOutput(call: FunctionCall, rows: CellValue[][], found: number): C
 function lookup(call: FunctionCall) {
   const { name, args } = call;
   arity(call, ...LOOKUP_ARITY[name]);
-  const target = checked(scalar(args[0])),
+  const target = checked(scalar(args[0])) ?? zeroOf(call),
     rows = matrix(args[1]);
   const [entries, results] =
     name === 'LOOKUP' ? lookupVectors(call, rows) : [lookupEntries(call, rows)];
@@ -113,15 +116,7 @@ function lookup(call: FunctionCall) {
   const matches = lookupMatcher(call, target, mode);
   let found = -1;
   for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i];
-    if (
-      name === 'LOOKUP' &&
-      (entry === null ||
-        isError(entry) ||
-        (typeof target === 'string' && typeof entry !== 'string'))
-    )
-      continue;
-    if (!matches(entry)) continue;
+    if (!matches(entries[i])) continue;
     found = i;
     if (mode === 0) break;
   }

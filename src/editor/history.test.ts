@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FULL_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost } from '../host/memory-host.js';
+import { writeCells } from '../model/editing.js';
+import { requireDefined } from '../model/require-defined.js';
+import { proposeWorkbookChange, replyToSuggestion } from '../model/review.js';
 import { createWorkbook, type Workbook } from '../model/workbook.js';
 import type { SpreadsheetEditorProps } from './contracts.js';
 import { useSpreadsheetEditor } from './use-editor.js';
@@ -132,4 +135,54 @@ it('SE-REVIEW-7.1 lets a comment-only reader undo and redo a comment beyond the 
   expect(result.current.canRedo).toBe(true);
   act(() => result.current.redo());
   expect(result.current.workbook).toStrictEqual(posted);
+});
+
+it('SE-REVIEW-2.1 preserves a remote reply and competing proposal across local Undo and Redo', () => {
+  const props = {
+    value: createWorkbook([['10']]),
+    mode: 'review' as const,
+    identity,
+    onChange: vi.fn<NonNullable<SpreadsheetEditorProps['onChange']>>(),
+  };
+  const { result, rerender } = renderHook(
+    (current: SpreadsheetEditorProps) => useSpreadsheetEditor(current),
+    { initialProps: props as SpreadsheetEditorProps },
+  );
+  act(() => void result.current.proposeCells([['12']], 0, 0));
+  const proposed = requireDefined(props.onChange.mock.lastCall)[0];
+  rerender({ ...props, value: proposed });
+  const peer = { id: 'other', name: 'Other reviewer' };
+  const proposal = requireDefined(proposed.suggestions)[0];
+  const replied = replyToSuggestion(
+    proposed,
+    { id: proposal.id, text: 'Please discuss' },
+    {
+      id: 'other-reply',
+      actor: peer,
+      time: '2026-01-02T00:00:00Z',
+    },
+  );
+  rerender({ ...props, value: replied });
+  expect(result.current.canUndo).toBe(false);
+  act(() => result.current.undo());
+  expect(result.current.workbook.comments?.[0].entries.at(-1)?.text).toBe('Please discuss');
+  // A fresh local creation can be undone until someone else changes its baseline.
+  act(() => void result.current.proposeCells([['20']], 1, 0));
+  rerender({ ...props, value: requireDefined(props.onChange.mock.lastCall)[0] });
+  act(() => result.current.undo());
+  const undone = requireDefined(props.onChange.mock.lastCall)[0];
+  rerender({ ...props, value: undone });
+  expect(result.current.canRedo).toBe(true);
+  const external = proposeWorkbookChange(
+    undone,
+    {
+      proposed: writeCells(undone, [['other']], { sheetId: 'sheet-1', x: 1, y: 0 }),
+      summary: 'Peer proposal',
+    },
+    { id: 'peer-proposal', actor: peer, time: '2026-01-02T00:00:00Z' },
+  );
+  rerender({ ...props, value: external });
+  expect(result.current.canRedo).toBe(false);
+  act(() => result.current.redo());
+  expect(result.current.workbook.suggestions).toEqual(external.suggestions);
 });

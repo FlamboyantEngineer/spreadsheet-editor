@@ -20,7 +20,10 @@ import { useSpreadsheetEditor } from './use-editor.js';
 import { useWorkbookSession } from './use-workbook-session.js';
 
 // The lifecycle tests exercise the public handle. Grid behavior is covered in Chromium.
-vi.mock('../engine/workbook-grid.js', () => ({ WorkbookGrid: () => null }));
+const gridProbe = vi.hoisted(() =>
+  vi.fn((_props: { logicalExtent: { columns: number; rows: number } }) => null),
+);
+vi.mock('../engine/workbook-grid.js', () => ({ WorkbookGrid: gridProbe }));
 
 const version: WorkbookVersion = {
   revision: 'r0',
@@ -475,4 +478,23 @@ it('SE-SESSION-1.4 protects the stored workbook from recovery actions in Reading
   expect(session.workbook()?.worksheets[0].data).toEqual([['recovered']]);
   editor.unmount();
   session.close();
+});
+
+it('SE-PERF-2.1 reuses grid geometry on chrome rerenders and follows a sparse workbook change', async () => {
+  const value = createWorkbook([['one']]);
+  gridProbe.mockClear();
+  const { rerender } = render(<SpreadsheetEditor value={value} chrome="minimal" />);
+  await waitFor(() => expect(gridProbe).toHaveBeenCalled());
+  const first = requireDefined(gridProbe.mock.lastCall)[0].logicalExtent;
+  const calls = gridProbe.mock.calls.length;
+  rerender(<SpreadsheetEditor value={value} chrome="minimal" onPanelChange={() => {}} />);
+  expect(gridProbe.mock.calls.length).toBeGreaterThan(calls);
+  expect(requireDefined(gridProbe.mock.lastCall)[0].logicalExtent).toBe(first);
+  const expanded = structuredClone(value);
+  expanded.worksheets[0].style = { Z25: 'font-weight: bold;' };
+  rerender(<SpreadsheetEditor value={expanded} chrome="minimal" />);
+  expect(requireDefined(gridProbe.mock.lastCall)[0].logicalExtent).toEqual({
+    columns: 26,
+    rows: 25,
+  });
 });

@@ -8,11 +8,11 @@ import {
   DEFAULT_AUTOSAVE_DELAY,
   DEFAULT_DRAFT_DELAY,
   HostRequestError,
-  readStored,
   requestSessionSave,
 } from './session-requests.js';
 import { watchStoredWorkbook } from './session-store-updates.js';
 import { createSessionTimer } from './session-timer.js';
+import { notifyRegistered, subscribe } from './subscriptions.js';
 import { createTransactionReceiptTracker } from './transaction-receipts.js';
 import type {
   WorkbookSession,
@@ -72,10 +72,7 @@ export class StoredWorkbookSession implements WorkbookSession {
   readonly status = () => this.state;
   readonly getSnapshot = () => this.snapshot;
   readonly draft = () => this.snapshot.draft;
-  readonly subscribe = (listener: () => void) => {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
-  };
+  readonly subscribe = (listener: () => void) => subscribe(this.listeners, listener);
 
   readonly change = (next: Workbook, context: WorkbookChangeContext) => {
     if (this.lifetime.signal.aborted) throw closedError();
@@ -119,9 +116,8 @@ export class StoredWorkbookSession implements WorkbookSession {
     if (this.state.phase !== 'conflict' || !this.stored) return;
     const conflict = this.state.error;
     if (conflict?.current) return this.run(false, conflict.current.revision);
-    const latest = await readStored(this.options, this.lifetime.signal);
+    const latest = await this.updates.read();
     if (!latest.ok) throw new HostRequestError(latest.error);
-    this.updates.remember(latest.value);
     if (this.state.error === conflict) await this.run(false, latest.value.revision);
   };
 
@@ -139,12 +135,13 @@ export class StoredWorkbookSession implements WorkbookSession {
   private async discardChanges(requested: number, retry = true): Promise<void> {
     if (this.lifetime.signal.aborted) return;
     await this.inFlight?.catch(() => {});
-    const result = await readStored(this.options, this.lifetime.signal);
+    const result = await this.updates.read();
     if (this.lifetime.signal.aborted) return;
     if (this.localRevision !== requested)
       throw new Error('The workbook changed while opening the stored copy. Try again.');
     if (!result.ok) {
-      this.setStatus({ phase: 'error', error: result.error });
+      if (this.state.phase !== 'conflict')
+        this.setStatus({ phase: this.stored ? 'error' : 'unavailable', error: result.error });
       throw new HostRequestError(result.error);
     }
     if (this.unsaved && this.updates.isOlder(result.value, this.stored)) {
@@ -199,7 +196,7 @@ export class StoredWorkbookSession implements WorkbookSession {
   }
   private emit() {
     this.snapshot = this.makeSnapshot();
-    for (const listener of [...this.listeners]) if (this.listeners.has(listener)) listener();
+    notifyRegistered(this.listeners, (listener) => listener());
   }
   private setStatus(next: Partial<WorkbookSessionStatus>) {
     this.state = { ...this.state, dirty: this.unsaved, ...next };
@@ -294,7 +291,7 @@ export class StoredWorkbookSession implements WorkbookSession {
   }
 
   private async load(): Promise<boolean> {
-    const result = await readStored(this.options, this.lifetime.signal);
+    const result = await this.updates.read();
     if (this.lifetime.signal.aborted) return false;
     if (!result.ok && !this.stored) {
       this.updates.stop();

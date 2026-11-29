@@ -27,8 +27,8 @@ export function editorAccess(
 ) {
   const hostCapabilities = props.capabilities ?? FULL_CAPABILITIES;
   const capabilities = view.historical ? READ_ONLY_CAPABILITIES : hostCapabilities;
-  /** Nothing is allowed: no mode can be chosen. */
-  const locked = resolveSpreadsheetMode(capabilities, { historical: view.historical }) === 'read';
+  // Readers with only review access also have one fixed mode.
+  const locked = !capabilities.edit;
   const mode = effectiveMode(props, capabilities, view);
   const suggestions = props.features?.suggestions !== false;
   const canEdit = mode === 'author' && capabilities.edit;

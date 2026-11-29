@@ -1,6 +1,6 @@
 import { unzipSync } from 'fflate';
 import { readIndexedColors, readThemeColors, type WorkbookColors } from './colors.js';
-import { readWorksheetXml, type WorksheetXml } from './worksheet-xml.js';
+import { readPhoneticStringIndices, readWorksheetXml, type WorksheetXml } from './worksheet-xml.js';
 import { readXlsxXml } from './xlsx-xml.js';
 
 export interface XlsxLimits {
@@ -133,13 +133,16 @@ export function inspectXlsx(input: Uint8Array, limits: XlsxLimits = {}) {
     worksheetPaths = new Set(worksheetNames);
   const worksheets = new Map<string, WorksheetXml>();
   const colors: WorkbookColors = { theme: [], indexed: [] };
+  const sharedStrings = 'xl/sharedStrings.xml';
+  const files = Object.entries(parts);
+  if (files.some(([name, bytes]) => entries.get(name) !== bytes.length)) reject();
+  const phoneticStrings = readPhoneticStringIndices(parts[sharedStrings]);
   let cells = 0;
-  for (const [name, bytes] of Object.entries(parts)) {
-    if (entries.get(name) !== bytes.length) reject();
-    if (!/\.(xml|rels)$/.test(name)) continue;
+  for (const [name, bytes] of files) {
+    if (name === sharedStrings || !/\.(xml|rels)$/.test(name)) continue;
     if (name === '[Content_Types].xml') checkContentTypes(bytes);
     if (worksheetPaths.has(name)) {
-      const worksheet = readWorksheetXml(bytes, bounds.maxCells - cells);
+      const worksheet = readWorksheetXml(bytes, bounds.maxCells - cells, phoneticStrings);
       worksheets.set(name, worksheet);
       cells += worksheet.cells.size;
     } else if (name === 'xl/styles.xml') colors.indexed = readIndexedColors(bytes);

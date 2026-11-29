@@ -26,26 +26,72 @@ class BodyTooLargeError extends RangeError {}
 async function readJson(
   body: ReadableStream<Uint8Array> | null,
   maxBytes: number,
+  signal?: AbortSignal,
 ): Promise<unknown> {
-  if (!body) throw new TypeError('Missing JSON body.');
+  if (!body) {
+    signal?.throwIfAborted();
+    throw new TypeError('Missing JSON body.');
+  }
   const reader = body.getReader(),
     decoder = new TextDecoder();
+  const cancel = () => {
+    void reader.cancel().catch(() => {});
+  };
+  signal?.addEventListener('abort', cancel, { once: true });
   let size = 0,
     text = '';
   try {
+    if (signal?.aborted) {
+      cancel();
+      signal.throwIfAborted();
+    }
     for (;;) {
       const { value, done } = await reader.read();
+      signal?.throwIfAborted();
       if (done) break;
       size += value.byteLength;
       if (size > maxBytes) {
-        await reader.cancel();
+        cancel();
         throw new BodyTooLargeError('JSON body exceeds the byte limit.');
       }
       text += decoder.decode(value, { stream: true });
     }
     return JSON.parse(text + decoder.decode()) as unknown;
+  } catch (error) {
+    signal?.throwIfAborted();
+    throw error;
   } finally {
+    signal?.removeEventListener('abort', cancel);
     reader.releaseLock();
+  }
+}
+
+function releaseResponse(response: Response) {
+  void response.body?.cancel().catch(() => {});
+}
+
+/** A host fetch may ignore the signal. Release its eventual response if the caller already left. */
+async function waitForResponse(request: Promise<Response>, signal?: AbortSignal) {
+  if (!signal) return request;
+  let cancel = () => {};
+  const aborted = new Promise<never>((_resolve, reject) => {
+    cancel = () => reject(signal.reason);
+  });
+  signal.addEventListener('abort', cancel, { once: true });
+  if (signal.aborted) cancel();
+  try {
+    return await Promise.race([
+      aborted,
+      request.then((response) => {
+        if (signal.aborted) {
+          releaseResponse(response);
+          signal.throwIfAborted();
+        }
+        return response;
+      }),
+    ]);
+  } finally {
+    signal.removeEventListener('abort', cancel);
   }
 }
 
@@ -69,7 +115,7 @@ export function createHttpCalculator(
       const requestId = String(++sequence);
       const headers = new Headers(options.headers);
       headers.set('content-type', 'application/json');
-      const response = await (options.fetch ?? globalThis.fetch)(endpoint, {
+      const request = (options.fetch ?? globalThis.fetch)(endpoint, {
         method: 'POST',
         headers,
         credentials: options.credentials ?? 'same-origin',
@@ -81,11 +127,17 @@ export function createHttpCalculator(
           options: calculationOptions,
         } satisfies CalculationRequest),
       });
-      if (!response.ok) throw new Error(`Calculation server returned HTTP ${response.status}.`);
+      const response = await waitForResponse(request, signal);
+      if (!response.ok) {
+        releaseResponse(response);
+        signal?.throwIfAborted();
+        throw new Error(`Calculation server returned HTTP ${response.status}.`);
+      }
       const body = await readJson(
         response.body,
         options.maxResponseBytes ??
           defaultBodyLimit(calculationOptions?.maxCells, RESPONSE_BYTES_PER_CELL),
+        signal,
       );
       if (
         !body ||

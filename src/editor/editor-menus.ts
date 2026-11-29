@@ -240,11 +240,11 @@ function reviewMenu({ e, item }: MenuContext): MenuEntry[] {
   return [
     item('author', 'Authoring mode', {
       action: () => e.setMode('author'),
-      isDisabled: e.locked || !e.capabilities.edit,
+      isDisabled: e.locked,
     }),
     item('review', 'Reviewing mode', {
       action: () => e.setMode('review'),
-      isDisabled: e.locked || !e.capabilities.suggest || e.props.features?.suggestions === false,
+      isDisabled: e.locked,
     }),
     item('read', 'Reading mode', { action: () => e.setMode('read'), isDisabled: e.locked }),
     { id: 'review-separator', type: 'separator' },

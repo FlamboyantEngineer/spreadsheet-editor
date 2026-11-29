@@ -30,8 +30,7 @@ async function settleChanges({ capture, commitDraft, flush, props }: VersionCont
     if (current.status().dirty)
       throw new Error('Changes are not saved. Save or discard them first.');
   }
-  assertCurrent();
-  return content;
+  return { content, assertCurrent };
 }
 
 /** Runs a version action, showing its failure as a notice. Resolves whether it succeeded. */
@@ -67,7 +66,7 @@ function unwrap<T>(result: HostResult<T>, fallback: string): T {
 
 /** Saves pending changes unless a version is shown, then loads `version`'s content. */
 async function loadVersion(context: VersionContext, version: WorkbookVersion, viewing: boolean) {
-  if (!viewing) await settleChanges(context);
+  if (!viewing) (await settleChanges(context)).assertCurrent();
   const { versions, workbookId } = versionStore(context.props, 'history');
   const assertCurrent = context.capture();
   const content = unwrap(
@@ -81,7 +80,8 @@ async function loadVersion(context: VersionContext, version: WorkbookVersion, vi
 
 /** Saves pending changes, then saves the workbook as a new version named `label`. */
 async function createVersion(context: VersionContext, label: string | null) {
-  const content = await settleChanges(context);
+  const { content, assertCurrent } = await settleChanges(context);
+  assertCurrent();
   const { versions, workbookId } = versionStore(context.props, 'saveVersion');
   if (!versions.create) throw new Error('This workbook cannot save versions.');
   unwrap(await versions.create(workbookId, { content, label }), 'Could not save the version.');
@@ -107,7 +107,7 @@ async function restoreStoredVersion(
   version: WorkbookVersion,
   viewing: boolean,
 ) {
-  if (!viewing) await settleChanges(context);
+  if (!viewing) (await settleChanges(context)).assertCurrent();
   const { versions, workbookId } = versionStore(context.props, 'edit');
   if (!versions.restore) throw new Error('This workbook cannot restore versions.');
   const assertCurrent = context.capture();

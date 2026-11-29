@@ -30,6 +30,8 @@ Reordering the keys of a cell’s JSON metadata produces no cell operation. Grow
 
 A cell's displayed input and canonical numeric override form one authored value. Concurrent incompatible changes to either part conflict. An independent presentation edit can still rebase onto the new value.
 
+A structural change preserves the exact text of a formula when none of its reference coordinates moves. A column edit outside a formula's references therefore emits no case-only cell patch.
+
 Implementation: `src/model/operations.ts`.
 
 Verification: `src/model/host-model.test.ts` and `src/model/operation-roundtrip.test.ts` (SE-HOST-MODEL-2.1).

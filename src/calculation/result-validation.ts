@@ -1,6 +1,6 @@
 import type { Workbook } from '../model/workbook.js';
 import { calculationCellKey, parseCalculationCellKey } from './calculation-cell-key.js';
-import { isFormula } from './cell-evaluation.js';
+import { CAPTURE_LIMITS, isFormula } from './cell-evaluation.js';
 import type {
   CalculationContext,
   CalculationDependencies,
@@ -52,9 +52,9 @@ function assertOperand(operand: CalculationContext['operands'][string]): void {
     !operand ||
     typeof operand !== 'object' ||
     typeof operand.formula !== 'string' ||
-    operand.formula.length > 200000 ||
+    operand.formula.length > CAPTURE_LIMITS.formulaLength ||
     typeof operand.name !== 'string' ||
-    operand.name.length > 256
+    operand.name.length > CAPTURE_LIMITS.nameLength
   )
     throw new TypeError('Invalid captured operand.');
   validateCell(operand.value);
@@ -65,7 +65,7 @@ function assertContext(context: CalculationContext): void {
   if (
     !isRecord(context) ||
     !isRecord(context.operands) ||
-    Object.keys(context.operands).length > 100000
+    Object.keys(context.operands).length > CAPTURE_LIMITS.operands
   )
     throw new TypeError('Invalid calculation context.');
   if (context.hostContext !== undefined) assertJsonValue(context.hostContext);

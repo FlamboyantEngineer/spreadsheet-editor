@@ -1,8 +1,13 @@
 import { formatWorksheetCell } from '../calculation/cell-format.js';
 import { calculationCellKey } from '../calculation/publication.js';
-import { createSpreadsheetCopy, pasteSpreadsheetCopy } from '../model/clipboard.js';
+import {
+  createSpreadsheetCopy,
+  pasteSpreadsheetCopy,
+  type SpreadsheetCopy,
+} from '../model/clipboard.js';
+import { pasteSize } from '../model/clipboard-size.js';
 import { parseDelimited, serializeDelimited } from '../model/delimited.js';
-import { writeCells } from '../model/editing.js';
+import { selectionCells, writeCells } from '../model/editing.js';
 import { equal } from '../model/operation-delta.js';
 import { authoredCellState } from '../model/operations.js';
 import { formatSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
@@ -16,7 +21,7 @@ import {
   writeBrowserClipboard,
   writeClipboardEvent,
 } from './clipboard-payload.js';
-import { blockTargets } from './edit-targets.js';
+import { blockTargets, mergeTargets } from './edit-targets.js';
 import type { EditorCore, NativeDraft } from './editor-core.js';
 import { mutateWithDraftChange } from './editor-transactions.js';
 
@@ -172,6 +177,21 @@ export function pasteValues(
   );
 }
 
+/** A reviewed rich paste touches every tiled destination and, for a cut, its source. */
+function reviewPasteTargets(core: EditorCore, copy: SpreadsheetCopy) {
+  if (!core.canSuggest || !core.workbook.suggestions?.length) return;
+  const { x1, y1 } = core.selection;
+  const { width, height } = pasteSize(copy, core.selection);
+  const range = { x1, y1, x2: x1 + width - 1, y2: y1 + height - 1 };
+  const targets = new Map([[core.sheet.id, selectionCells(range).map((cell) => cell.address)]]);
+  return copy.cut
+    ? mergeTargets(
+        targets,
+        new Map([[copy.sheetId, selectionCells(copy.selection).map((cell) => cell.address)]]),
+      )
+    : targets;
+}
+
 function pasteData(core: EditorCore, data: SpreadsheetClipboardData, drafts: CellDraft[] = []) {
   if (!mayFinishWrite(core)) return;
   const { sheet, selection, props, copied } = core;
@@ -195,7 +215,7 @@ function pasteData(core: EditorCore, data: SpreadsheetClipboardData, drafts: Cel
         idFactory: props.idFactory,
       }),
     ),
-    { label: 'Paste cells' },
+    { label: 'Paste cells', written: reviewPasteTargets(core, cached.copy) },
   );
   if (changed && cached.copy.cut) copied.current = null;
 }

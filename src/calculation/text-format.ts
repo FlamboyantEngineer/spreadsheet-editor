@@ -1,5 +1,6 @@
 import { Decimal } from 'decimal.js';
 import { calendarParts } from './calendar.js';
+import { scalar as isScalarNumber } from './quantity-core.js';
 import { CalculationError, type NumericValue } from './values.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -40,8 +41,7 @@ function numberMaskText(value: NumericValue, match: RegExpExecArray): string {
 
 /** Deliberately bounded Excel TEXT subset; unsupported masks fail explicitly. */
 export function formatTextMask(value: NumericValue, mask: string): string {
-  if (value.dimension || value.quantityKind || mask.length > 128)
-    throw new CalculationError('#VALUE!');
+  if (!isScalarNumber(value) || mask.length > 128) throw new CalculationError('#VALUE!');
   const normalized = mask.toLowerCase();
   if (TIME_MASKS.has(normalized)) return timeText(calendarParts(value), normalized);
   if (Object.hasOwn(DATE_MASKS, normalized)) return DATE_MASKS[normalized](calendarParts(value));

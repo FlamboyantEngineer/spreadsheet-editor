@@ -51,7 +51,7 @@ const valueKind: EagerFunction = (call) => {
 
 const concat: EagerFunction = (call) => {
   requireArity(call, 1, 255);
-  return call.flat.map(call.evaluation.values.text).join('');
+  return call.evaluation.values.flattened(call.args).map(call.evaluation.values.text).join('');
 };
 
 /** A function of one text argument. */

@@ -74,6 +74,6 @@ export function evaluateCall(evaluation: WorkbookEvaluation, node: CallNode, fra
       options: evaluation.options,
     });
   const builtin = BUILTIN_FUNCTIONS[name];
-  if (builtin) return builtin({ ...call, args, flat: evaluation.values.flattened(args) });
+  if (builtin) return builtin({ ...call, args });
   return hostFunction(call, args);
 }

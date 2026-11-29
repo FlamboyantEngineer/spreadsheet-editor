@@ -128,6 +128,11 @@ export function deleteCommentEntry(
       throw new Error('Only the author can delete this comment.');
     thread.entries = thread.entries.filter((post) => post.id !== postId);
   });
+  const empty = next.comments?.find((thread) => thread.id === threadId && !thread.entries.length);
+  if (empty?.suggestion) {
+    const owner = next.suggestions?.find((item) => item.id === empty.suggestion);
+    if (owner) owner.commentThreadId ??= threadId;
+  }
   next.comments = next.comments?.filter((thread) => thread.entries.length);
   return next;
 }

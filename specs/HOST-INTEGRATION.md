@@ -70,6 +70,8 @@ The session captures the local transaction coverage when submitting a save, asso
 
 The host binding reserves each transaction ID before invoking synchronous host callbacks. A nested attempt to apply the same ID raises a conflict. A failed attempt releases the reservation so the host can retry.
 
+A row or column deletion also checks targeted cells when the command first assigns line IDs. On an untracked opposite axis it compares cell and merge positions. Undo consumes each line's geometry and merge correction once, and restores already-outdated suggestion addresses when successive deletions cover them. For submitted transactions, overlapping active cell proposals and amendments to a pending proposal are rejected. Concurrent proposals for separate cells can rebase together.
+
 Implementation: `src/model/apply-operations.ts`, `src/host/transaction-receipts.ts`.
 
 Verification: `src/model/apply-operations.test.ts`, `src/model/operation-roundtrip.test.ts`, `src/host/transaction-receipts.test.ts`, and the packed public consumers that the package check imports.

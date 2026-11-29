@@ -16,6 +16,7 @@ import type { StructureChange } from '../model/structure.js';
 import type { CellInput, Worksheet } from '../model/workbook.js';
 import { blockTargets } from './edit-targets.js';
 import type { EditorCore } from './editor-core.js';
+import { proposalConflict, showSuggestionConflict } from './editor-suggestion-conflict.js';
 import {
   attemptAction,
   mutateChange,
@@ -79,13 +80,20 @@ export function updateSheet(core: EditorCore, next: Worksheet, change?: Workshee
 export function proposeCells(
   core: EditorCore,
   values: CellInput[][],
-  { x, y }: { x: number; y: number },
+  { x, y, native = false }: { x: number; y: number; native?: boolean },
 ) {
   const { workbook, sheet, props } = core;
+  const targets = blockTargets(sheet.id, { x, y }, values);
+  const conflict = native && proposalConflict(core, targets);
+  if (conflict) {
+    showSuggestionConflict(core, conflict);
+    // The grid's synchronous preflight must throw to retain the active native editor.
+    throw conflict;
+  }
   const changed = mutateChange(
     core,
     writeCells(workbook, values, { sheetId: sheet.id, x, y, idFactory: props.idFactory }),
-    { label: 'Edit cells', targets: blockTargets(sheet.id, { x, y }, values) },
+    { label: 'Edit cells', targets },
   );
   if (changed) core.setDraft(null);
   return changed;
@@ -125,8 +133,14 @@ export function borderSelection(core: EditorCore, kind: BorderKind) {
     core,
     (base) =>
       borderCells(base, { sheetId: sheet.id, range: selection, idFactory: props.idFactory }, kind),
-    { label: `Set ${kind} borders` },
+    { label: `Set ${kind} borders`, written: selectedReviewTargets(core) },
   );
+}
+
+function selectedReviewTargets(core: EditorCore) {
+  return core.canSuggest
+    ? new Map([[core.sheet.id, selectionCells(core.selection).map((cell) => cell.address)]])
+    : undefined;
 }
 
 export function clearCells(core: EditorCore, formatting = false) {
@@ -134,7 +148,10 @@ export function clearCells(core: EditorCore, formatting = false) {
   return mutateWithDraftChange(
     core,
     (base) => clearSelection(base, { sheetId: sheet.id, range: selection }, formatting),
-    { label: formatting ? 'Clear formatting' : 'Clear cells' },
+    {
+      label: formatting ? 'Clear formatting' : 'Clear cells',
+      written: selectedReviewTargets(core),
+    },
   );
 }
 

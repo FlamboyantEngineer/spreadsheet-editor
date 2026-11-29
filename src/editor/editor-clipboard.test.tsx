@@ -235,3 +235,18 @@ it.each(['formula bar', 'grid'])(
     expect(result.current.notice).toContain('destination');
   },
 );
+
+it('SE-REVIEW-2.1 directs a rich paste that matches canonical values to its existing discussion', async () => {
+  const clipboard = richClipboard();
+  const workbook = createWorkbook([['base', 'base', 'base']]);
+  const { result } = renderHook(() =>
+    useSpreadsheetEditor({ defaultValue: workbook, mode: 'review', clipboard }),
+  );
+  act(() => void result.current.proposeCells([['proposed']], 2, 0));
+  await act(() => result.current.copy());
+  act(() => void result.current.select({ x1: 1, x2: 2, y1: 0, y2: 0 }));
+  await act(() => result.current.paste());
+  expect(result.current.suggestionDiscussion).toBe(result.current.workbook.suggestions?.[0].id);
+  expect(result.current.workbook.suggestions).toHaveLength(1);
+  expect(result.current.previewSheet.data[0]).toEqual(['base', 'base', 'proposed']);
+});

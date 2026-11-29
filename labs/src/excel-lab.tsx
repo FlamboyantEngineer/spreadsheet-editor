@@ -31,6 +31,15 @@ function Warnings({ warnings }: Pick<XlsxReport, 'warnings'>) {
     <p>No conversion warnings.</p>
   );
 }
+async function conversionError(response: Response, operation: 'import' | 'export') {
+  const body = await response.json().catch(() => null);
+  return new Error(
+    typeof body?.error === 'string' && body.error
+      ? body.error
+      : `Excel ${operation} failed (HTTP ${response.status}).`,
+  );
+}
+
 async function requestExport(workbook: Workbook, result: CalculationResult, signal: AbortSignal) {
   const response = await fetch('/api/xlsx/export', {
     method: 'POST',
@@ -38,10 +47,7 @@ async function requestExport(workbook: Workbook, result: CalculationResult, sign
     body: JSON.stringify({ workbook, result }),
     signal,
   });
-  if (!response.ok) {
-    const body = (await response.json()) as { error: string };
-    throw new Error(body.error);
-  }
+  if (!response.ok) throw await conversionError(response, 'export');
   const data = await response.formData();
   const file = data.get('workbook');
   const report = data.get('report');
@@ -99,8 +105,8 @@ export function useExcelLab() {
         body: file,
         signal: current.signal,
       });
-      const result = (await response.json()) as Prepared & { error?: string };
-      if (!response.ok) throw new Error(result.error ?? 'Excel import failed.');
+      if (!response.ok) throw await conversionError(response, 'import');
+      const result = (await response.json()) as Prepared;
       if (!current.signal.aborted) setPrepared(result);
     } catch (error) {
       if (!current.signal.aborted)
@@ -120,6 +126,7 @@ export function useExcelLab() {
       }),
     exportWorkbook: async (workbook: Workbook, result: CalculationResult) => {
       exporting.current?.abort();
+      setDownload(null);
       const current = new AbortController();
       exporting.current = current;
       try {

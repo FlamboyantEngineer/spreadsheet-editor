@@ -66,17 +66,17 @@ export async function requestSessionSave<T>(
   mayRetry: () => boolean,
   signal: AbortSignal,
 ): Promise<HostResult<T>> {
-  const started = Date.now();
+  const started = performance.now();
   let delay = 500;
   while (true) {
     if (signal.aborted) throw closedError();
     const result = await answer(request, signal);
     if (signal.aborted) throw closedError();
-    const remaining = started + RETRY_WINDOW - Date.now();
+    const remaining = started + RETRY_WINDOW - performance.now();
     if (result.ok || !mayRetry() || result.error.kind !== 'unavailable' || remaining <= 0)
       return result;
     await waitForRetry(Math.min(delay, remaining), signal);
-    if (!mayRetry() || Date.now() > started + RETRY_WINDOW) return result;
+    if (!mayRetry() || performance.now() > started + RETRY_WINDOW) return result;
     delay = Math.min(4000, delay * 2);
   }
 }

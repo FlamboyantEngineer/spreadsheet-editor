@@ -2,13 +2,14 @@
 
 import { Tabs, TabsContent } from '@flamboyantengineer/ui-components/tabs';
 import { ZoomControl } from '@flamboyantengineer/ui-components/zoom-control';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import type {
   JSpreadsheetAnchorRect,
   JSpreadsheetCellCoords,
 } from '../engine/jspreadsheet-types.js';
 import { worksheetExtent } from '../model/extent.js';
 import type { FormulaReferenceHighlight } from '../model/formula-reference-parser.js';
+import { PendingSuggestionConflict } from '../model/pending-suggestions.js';
 import { openCellComment } from './editor-comment-bubble.js';
 import { SheetBar } from './sheet-bar.js';
 import type { SpreadsheetEditorController } from './use-editor.js';
@@ -34,7 +35,8 @@ interface GridProps {
 
 /** The active worksheet's grid, wired to the editor. Grids mounted after the first take focus. */
 function EditorGrid({ editor: e, picking, onContextMenu, onViewportChange }: GridProps) {
-  const { props } = e;
+  const { props, previewSheet, workbook } = e;
+  const extent = useMemo(() => worksheetExtent(previewSheet, workbook), [previewSheet, workbook]);
   // Grids mounted after the first one may take focus (SE-UI-3.1).
   const [gridMounted, setGridMounted] = useState(false);
   return (
@@ -42,7 +44,7 @@ function EditorGrid({ editor: e, picking, onContextMenu, onViewportChange }: Gri
       key={e.sheet.id}
       subscribeWindowBlur={props.events?.subscribeWindowBlur}
       worksheet={e.previewSheet}
-      logicalExtent={worksheetExtent(e.previewSheet, e.workbook)}
+      logicalExtent={extent}
       zoom={e.zoom}
       values={e.output}
       draft={e.draftCell ?? undefined}
@@ -56,11 +58,12 @@ function EditorGrid({ editor: e, picking, onContextMenu, onViewportChange }: Gri
       initialViewport={e.initialViewport}
       focusOnMount={gridMounted}
       onNativeDraft={e.setNativeDraft}
-      onError={(error) =>
-        e.attempt(() => {
-          throw error;
-        })
-      }
+      onError={(error) => {
+        if (!(error instanceof PendingSuggestionConflict))
+          e.attempt(() => {
+            throw error;
+          });
+      }}
       formulaReferences={picking.references}
       pickingFormula={picking.picking}
       onFormulaReference={picking.onFormulaReference}
@@ -73,7 +76,7 @@ function EditorGrid({ editor: e, picking, onContextMenu, onViewportChange }: Gri
       display={props.display}
       readOnly={!e.canWrite}
       reviewMode={e.canSuggest}
-      onReviewChange={e.proposeCells}
+      onReviewChange={e.proposeGridCells}
       onClipboardCopy={e.transferCopy}
       onClipboardPaste={e.transferPaste}
       onBlockedAction={e.warn}
