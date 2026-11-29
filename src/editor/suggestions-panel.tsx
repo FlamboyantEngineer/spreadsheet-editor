@@ -70,10 +70,11 @@ function SuggestionChange({
   );
 }
 
-function SuggestionCard({
+export function SuggestionCard({
   editor: e,
   suggestion,
-}: EditorProps & { suggestion: SpreadsheetSuggestion }) {
+  showDiscussion = true,
+}: EditorProps & { suggestion: SpreadsheetSuggestion; showDiscussion?: boolean }) {
   return (
     <article
       className="se-suggestion"
@@ -95,8 +96,8 @@ function SuggestionCard({
           change={change}
         />
       ))}
-      {suggestion.commentThreadId && (
-        <Button size="sm" onPress={() => e.openSuggestion(suggestion.id)}>
+      {showDiscussion && (suggestion.commentThreadId || suggestion.status === 'pending') && (
+        <Button size="sm" onPress={() => e.focusSuggestion(suggestion.id)}>
           Open discussion
         </Button>
       )}

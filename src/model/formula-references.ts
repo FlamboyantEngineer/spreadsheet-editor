@@ -116,12 +116,16 @@ export function rewriteStructureReferences(
   change: StructureChange,
   { currentSheet, targetSheet }: StructureSheets,
 ): string {
-  return mapReferences(formula, (reference, sheet, prefix) => {
+  let moved = false;
+  const result = mapReferences(formula, (reference, sheet, prefix) => {
     if (worksheetNameKey(sheet ?? currentSheet) !== worksheetNameKey(targetSheet))
       return prefix + reference;
     const rewritten = rewriteReference(reference, change);
+    if (reference !== rewritten && reference.toUpperCase() !== rewritten.toUpperCase())
+      moved = true;
     return rewritten === '#REF!' ? rewritten : prefix + rewritten;
   });
+  return moved ? result : formula;
 }
 
 export function moveAddress(address: string, change: StructureChange): string | null {

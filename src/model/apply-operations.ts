@@ -3,6 +3,8 @@ import { checkDeletedLines } from './line-conflicts.js';
 import { applyWorkbookOperations } from './operation-apply.js';
 import { equal, WorkbookOperationConflict } from './operation-delta.js';
 import type { WorkbookChangeContext, WorkbookOperation } from './operations.js';
+import { submittedSuggestionOperations } from './pending-suggestions.js';
+import { retainProposalWithdrawalLocks } from './proposal-withdrawal.js';
 import { requireDefined } from './require-defined.js';
 import { checkSheetDeletions } from './sheet-delete-conflicts.js';
 import { assertWorkbook, copyWorkbook, type Workbook } from './workbook.js';
@@ -88,7 +90,11 @@ export function applyWorkbookTransaction(
   checkSheetDeletions(current, transaction);
   checkReferences(current, transaction);
   checkStructure(current, transaction);
-  return applyWorkbookOperations(current, transaction.operations);
+  const operations = submittedSuggestionOperations(current, transaction);
+  const next = applyWorkbookOperations(current, operations);
+  return operations.some((op) => op.kind === 'annotations' || op.kind === 'replace')
+    ? retainProposalWithdrawalLocks(current, next)
+    : next;
 }
 
 /** Persist this initialized snapshot once before opening concurrent editing sessions. */

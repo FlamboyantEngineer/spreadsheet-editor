@@ -78,7 +78,7 @@ function character(call: FunctionCall) {
 function code(call: FunctionCall) {
   arity(call, 1);
   const value = text(call.args[0]);
-  if (!value) fail();
+  if (!value || (call.name === 'UNICODE' && /[\uD800-\uDFFF]/u.test(value))) fail();
   return call.math.parse(String(call.name === 'CODE' ? code1252(value) : value.codePointAt(0)));
 }
 

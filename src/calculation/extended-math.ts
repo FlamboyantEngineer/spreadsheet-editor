@@ -12,6 +12,7 @@ import {
   text,
   zeroOf,
 } from './function-call.js';
+import { scalar as isScalarNumber } from './quantity-core.js';
 import { makeQuantity, quantityInUnit } from './units.js';
 import { mergeNumericProvenance, type NumericValue } from './values.js';
 
@@ -35,7 +36,7 @@ const CONVERT_CODES: Readonly<Record<string, string>> = {
 
 function scalarNumber(call: FunctionCall, index: number): NumericValue {
   const value = number(call, call.args[index]);
-  if (value.dimension || value.quantityKind) fail();
+  if (!isScalarNumber(value)) fail();
   return value;
 }
 
@@ -81,7 +82,7 @@ function evenOdd(call: FunctionCall) {
   arity(call, 1);
   const { math } = call;
   const value = number(call, call.args[0]);
-  if (value.dimension) fail();
+  if (!isScalarNumber(value)) fail();
   const negative = math.compare(value, zeroOf(call)) < 0,
     abs = negative ? math.negate(value) : value;
   let rounded = math.round(abs, 0, 'up');

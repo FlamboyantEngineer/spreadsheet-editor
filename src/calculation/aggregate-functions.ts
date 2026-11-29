@@ -42,7 +42,7 @@ const numbers = (call: EagerCall) => call.args.flatMap((_, index) => argumentNum
 /** Requires one argument or more (SUM takes none), with no error values. */
 function prepare(call: EagerCall): NumericValue[] {
   requireArity(call, call.name === 'SUM' ? 0 : 1, 255);
-  call.flat.forEach(call.evaluation.values.checked);
+  call.evaluation.values.flattened(call.args).forEach(call.evaluation.values.checked);
   return numbers(call);
 }
 
@@ -52,7 +52,7 @@ const count: EagerFunction = (call) => {
   if (call.name === 'COUNT') return math.parse(String(numbers(call).length));
   const nonEmpty = call.name === 'COUNTA';
   let count = 0;
-  for (const value of call.flat) {
+  for (const value of call.evaluation.values.flattened(call.args)) {
     if (nonEmpty ? value !== null : value === null || value === '') count++;
   }
   return math.parse(String(count));
@@ -76,6 +76,14 @@ const sumOfSquares: EagerFunction = (call) => {
 };
 const average: EagerFunction = (call) => call.evaluation.math.average(prepare(call));
 
+const median: EagerFunction = (call) => {
+  const { math } = call.evaluation;
+  const values = prepare(call).sort(math.compare);
+  if (!values.length) throw new CalculationError('#NUM!');
+  const mid = Math.floor(values.length / 2);
+  const result = values.length % 2 ? values[mid] : math.average([values[mid - 1], values[mid]]);
+  return keepProvenance(result, ...values);
+};
 const extreme: EagerFunction = (call) => {
   const { math, values } = call.evaluation;
   const list = prepare(call),
@@ -106,6 +114,7 @@ export const AGGREGATE_FUNCTIONS: Readonly<Record<string, EagerFunction>> = {
   SUM: sum,
   PRODUCT: product,
   AVERAGE: average,
+  MEDIAN: median,
   MIN: extreme,
   MAX: extreme,
   COUNT: count,

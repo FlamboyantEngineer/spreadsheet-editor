@@ -19,6 +19,11 @@ export function watchStoredWorkbook(
     if (!announced || state.sequence > announced.sequence)
       announced = { revision: state.revision, sequence: state.sequence };
   }
+  async function read() {
+    const result = await readStored({ workbooks, workbookId }, signal);
+    if (result.ok) remember(result.value);
+    return result;
+  }
   function needsLoad() {
     const stored = current();
     return (
@@ -33,7 +38,7 @@ export function watchStoredWorkbook(
     try {
       while (needsLoad()) {
         const requested = announced;
-        const result = await readStored({ workbooks, workbookId }, signal);
+        const result = await read();
         const latest = current();
         if (latest && result.ok && result.value.sequence > latest.sequence) adopt(result.value);
         // A notification may reach a replica before its content does. Allow one catch-up read per revision.
@@ -51,13 +56,21 @@ export function watchStoredWorkbook(
   }
   let stop: (() => void) | undefined;
   function start() {
-    stop ??= workbooks.subscribe?.(workbookId, (state) => {
+    if (stop || !workbooks.subscribe) return;
+    let active = true;
+    const unsubscribe = workbooks.subscribe(workbookId, (state) => {
+      if (!active) return;
       remember(state);
       void refresh();
     });
+    stop = () => {
+      active = false;
+      unsubscribe();
+    };
   }
   start();
   return {
+    read,
     refresh,
     start,
     remember,

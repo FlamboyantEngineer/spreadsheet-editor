@@ -9,7 +9,9 @@ import { formatCells, mergeSelection, writeCells } from './editing.js';
 import {
   changeWorkbookStructureWithOperations,
   collectCellOperations,
+  geometryOperation,
   invertWorkbookOperations,
+  mergeOperation,
   type WorkbookCommandResult,
   writeCellsWithOperations,
 } from './operations.js';
@@ -362,7 +364,8 @@ describe('SE-HOST-5.1: transaction conflicts and bulk structure', () => {
         stamp('reviewer'),
       );
     const baseline = proposeFormat(initial, 'blue');
-    const current = proposeFormat(baseline, 'red');
+    // Earlier clients could persist amendments under the original proposal ID.
+    const current = proposeFormat(initial, 'red');
     const deleted = deleteWorksheet(baseline, 'data');
     const transaction = {
       baseline,
@@ -431,3 +434,108 @@ it.each(['row', 'column'] as const)(
     roundtrip(saved, { workbook: decision.workbook, operations: decision.operations ?? [] });
   },
 );
+
+it('SE-HOST-5.1: undo restores the last recorded address of an already-outdated suggestion', () => {
+  const before = initializeWorkbookIdentities(
+    createWorkbook([
+      ['left', 'proposed cell'],
+      ['below', 'other'],
+    ]),
+    idFactory(),
+  );
+  const proposed = writeCellsWithOperations(before, [['new']], { sheetId, x: 1, y: 0 }).workbook;
+  const review = proposeWorkbookChange(before, { proposed, summary: 'Edit B1' }, stamp('p'));
+  const remove = (base: Workbook, axis: 'row' | 'column', index: number) =>
+    changeWorkbookStructureWithOperations(
+      base,
+      { sheetId, materialize: false },
+      { axis, kind: 'delete', index, count: 1 },
+    );
+  const first = remove(review, 'row', 0);
+  expect(first.workbook.suggestions?.[0].outdated).toBe(true);
+  const second = remove(first.workbook, 'column', 1);
+  roundtrip(review, {
+    workbook: second.workbook,
+    operations: [...first.operations, ...second.operations],
+  });
+});
+
+it('SE-HOST-MODEL-2.1: unchanged lowercase formulas create no cell patch and earlier transported patches still replay', () => {
+  const before = initializeWorkbookIdentities(createWorkbook([['=a1+b1', 'other']]), idFactory());
+  const added = changeWorkbookStructureWithOperations(
+    before,
+    { sheetId, materialize: false },
+    { axis: 'column', kind: 'insert', index: 2, count: 1 },
+  );
+  expect(added.operations.map((op) => op.kind)).toEqual(['lines']);
+  roundtrip(before, added);
+  const upper = structuredClone(added.workbook);
+  upper.worksheets[0].data[0][0] = '=A1+B1';
+  const change = {
+    kind: 'cells' as const,
+    sheetId,
+    changes: [
+      {
+        address: 'A1',
+        beforeAddress: 'A1',
+        rowId: before.worksheets[0].rowIds?.[0],
+        columnId: before.worksheets[0].columnIds?.[0],
+        before: { value: '=a1+b1' },
+        after: { value: '=A1+B1' },
+      },
+    ],
+  };
+  roundtrip(before, { workbook: upper, operations: [...added.operations, change] });
+});
+
+it('SE-HOST-5.1: a line undo consumes its own layout before undoing earlier merge commands', () => {
+  const before = initializeWorkbookIdentities(
+    createWorkbook([
+      [1, 2, 3],
+      [4, 5, 6],
+    ]),
+    idFactory(),
+  );
+  const merge = (base: Workbook, x2: number) =>
+    mergeSelection(base, { sheetId, range: { x1: 0, y1: 0, x2, y2: 1 } });
+  const narrow = merge(before, 0),
+    wide = merge(narrow, 2);
+  const removed = changeWorkbookStructureWithOperations(
+    wide,
+    { sheetId, materialize: false },
+    { axis: 'column', kind: 'delete', index: 0, count: 2 },
+  );
+  const operations = [
+    mergeOperation(before.worksheets[0], narrow.worksheets[0]),
+    mergeOperation(narrow.worksheets[0], wide.worksheets[0]),
+    ...removed.operations,
+  ];
+  roundtrip(before, { workbook: removed.workbook, operations });
+  const redo = invertWorkbookOperations(invertWorkbookOperations(operations));
+  expect(applyWorkbookOperations(before, redo)).toStrictEqual(removed.workbook);
+});
+
+it('SE-HOST-5.1: restoring a line frame leaves earlier dimension changes independently invertible', () => {
+  const before = initializeWorkbookIdentities(
+    createWorkbook([
+      [1, 2, 3],
+      [4, 5, 6],
+    ]),
+    idFactory(),
+  );
+  const narrow = structuredClone(before),
+    wide = structuredClone(before);
+  narrow.worksheets[0].minDimensions = [1, 2];
+  wide.worksheets[0].minDimensions = [3, 2];
+  const removed = changeWorkbookStructureWithOperations(
+    wide,
+    { sheetId, materialize: false },
+    { axis: 'column', kind: 'delete', index: 0, count: 2 },
+  );
+  const operations = [
+    geometryOperation(before.worksheets[0], narrow.worksheets[0]),
+    geometryOperation(narrow.worksheets[0], wide.worksheets[0]),
+    ...removed.operations,
+  ];
+  roundtrip(before, { workbook: removed.workbook, operations });
+});

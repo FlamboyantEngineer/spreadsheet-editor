@@ -241,3 +241,21 @@ it('SE-PERF-2.1 summarizes a large selection intersecting ragged output without 
   act(() => result.current.onGridSelection({ x1: 8, x2: 57, y1: 0, y2: 999 }));
   expect(result.current.summary).toEqual({ count: 0, sum: '0', average: '—' });
 });
+
+it('SE-CHROME-3.1 finds a reviewer’s visible proposal-only formula and directs Replace to its discussion', () => {
+  const workbook = createWorkbook([['base']]);
+  const { result } = renderHook(() =>
+    useSpreadsheetEditor({ defaultValue: workbook, mode: 'review' }),
+  );
+  act(() => void result.current.proposeCells([['=LEN("note")']], 1, 2));
+  act(() => {
+    result.current.setShowFind(true);
+    result.current.setQuery('note');
+  });
+  expect(result.current.matches).toMatchObject([{ authored: true, x: 1, y: 2 }]);
+  act(() => expect(result.current.replace(false, 'memo')).toBe(0));
+  expect(result.current.previewSheet.data[2][1]).toBe('=LEN("note")');
+  expect(result.current.suggestionDiscussion).toBe(result.current.workbook.suggestions?.[0].id);
+  expect(result.current.sheet.data).toEqual([['base']]);
+  expect(result.current.workbook.suggestions).toHaveLength(1);
+});

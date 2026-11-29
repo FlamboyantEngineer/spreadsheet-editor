@@ -1,4 +1,4 @@
-import { createArithmetic } from './rational.js';
+import { scalar as isScalarNumber } from './quantity-core.js';
 import { CalculationError, type NumericValue } from './values.js';
 
 const epoch = Date.UTC(1899, 11, 31),
@@ -20,10 +20,10 @@ export function calendarSerial(year: number, month: number, day: number): Numeri
     (monthStart >= Date.UTC(1900, 2, 1) ? 1 : 0);
   const days = first + day - 1;
   if (days < 0 || days > 2958465) throw new CalculationError('#NUM!');
-  return createArithmetic().parse(String(days));
+  return { kind: 'number', numerator: String(days), denominator: '1', approximate: false };
 }
 export function calendarParts(value: NumericValue) {
-  if (value.dimension || value.quantityKind) throw new CalculationError('#VALUE!');
+  if (!isScalarNumber(value)) throw new CalculationError('#VALUE!');
   const n = BigInt(value.numerator),
     d = BigInt(value.denominator);
   if (n < 0n || n / d > 2958465n) throw new CalculationError('#NUM!');

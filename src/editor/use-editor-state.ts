@@ -16,6 +16,7 @@ import type {
   SheetView,
   ViewedVersion,
 } from './editor-core.js';
+import { canSelect } from './editor-navigation.js';
 import type { EditorHistory } from './history.js';
 import { usePersonNames } from './use-person-names.js';
 import { useSessionState } from './use-session-state.js';
@@ -98,10 +99,10 @@ function useSheetCleanup(
   useEffect(() => {
     if (!workbook.worksheets.some((value) => value.id === sheetId)) {
       grid.current?.releaseKeyboard();
-      setSheetId(workbook.worksheets[0].id);
-      setSelection(
-        sheetViews.current.get(workbook.worksheets[0].id)?.selection ?? INITIAL_SELECTION,
-      );
+      const id = workbook.worksheets[0].id;
+      setSheetId(id);
+      const saved = sheetViews.current.get(id)?.selection;
+      setSelection(saved && canSelect(workbook, id, saved) ? saved : INITIAL_SELECTION);
     }
     const ids = new Set(workbook.worksheets.map((value) => value.id));
     for (const id of sheetViews.current.keys()) if (!ids.has(id)) sheetViews.current.delete(id);
@@ -165,7 +166,21 @@ export function useEditorDrafts(props: SpreadsheetEditorProps, sheetId: string) 
 export function useEditorPanels() {
   const [panel, setPanel] = useState<string | null>(null),
     [panelOpen, setPanelOpen] = useState(false);
-  return { panel, setPanel, panelOpen, setPanelOpen };
+  const [suggestionDiscussion, setSuggestionDiscussion] = useState<string | null>(null);
+  function focusSuggestion(id: string) {
+    setSuggestionDiscussion(id);
+    setPanel('suggestions');
+    setPanelOpen(true);
+  }
+  return {
+    panel,
+    setPanel,
+    panelOpen,
+    setPanelOpen,
+    suggestionDiscussion,
+    setSuggestionDiscussion,
+    focusSuggestion,
+  };
 }
 
 /**

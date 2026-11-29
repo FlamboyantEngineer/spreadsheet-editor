@@ -37,17 +37,9 @@ function ModeControl({ e, menus, embedded }: ToolbarSectionProps) {
       value={e.mode}
       isDisabled={e.locked}
       options={[
-        { id: 'author', label: 'Authoring', isDisabled: !e.capabilities.edit },
-        {
-          id: 'review',
-          label: 'Reviewing',
-          isDisabled: !e.capabilities.suggest || e.props.features?.suggestions === false,
-        },
-        {
-          id: 'read',
-          label: 'Reading',
-          isDisabled: !e.capabilities.edit && e.capabilities.suggest,
-        },
+        { id: 'author', label: 'Authoring' },
+        { id: 'review', label: 'Reviewing' },
+        { id: 'read', label: 'Reading' },
       ]}
       onChange={(value) => e.setMode(value as typeof e.mode)}
     />

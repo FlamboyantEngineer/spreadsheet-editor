@@ -1096,3 +1096,71 @@ it('SE-CHROME-2.1 expires a pending merge confirmation when the acting user chan
   act(() => result.current.applyDialog());
   expect(result.current.sheet.data[0]).toEqual(['one', 'two']);
 });
+
+it('SE-CHROME-2.1 discards an out-of-bounds saved selection when the host removes the active sheet', () => {
+  const workbook = createWorkbook([['small']]);
+  workbook.worksheets[0].minDimensions = [6, 60];
+  workbook.worksheets.push({ id: 'other', name: 'Other', data: [['x']] });
+  const { result, rerender } = renderHook((value) => useSpreadsheetEditor({ value }), {
+    initialProps: workbook,
+  });
+  act(() => void result.current.select({ x1: 4, x2: 4, y1: 55, y2: 55 }));
+  act(() => void result.current.activateSheet('other'));
+  const replacement = createWorkbook([['small']]);
+  replacement.worksheets[0].minDimensions = [1, 1];
+  rerender(replacement);
+  expect(result.current.selection).toEqual({ x1: 0, x2: 0, y1: 0, y2: 0 });
+});
+
+it('SE-REVIEW-2.1 preserves the original proposal, draft and untouched bulk cells when reviewers overlap', () => {
+  const workbook = createWorkbook([['10', '20']]);
+  const base = { defaultValue: workbook, mode: 'review' as const, identity };
+  const { result, rerender } = renderHook(
+    (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
+    { initialProps: base as SpreadsheetEditorProps },
+  );
+  act(() => void result.current.proposeCells([['12']], 0, 0));
+  const original = requireDefined(result.current.workbook.suggestions)[0];
+  const accepted = result.current.workbook;
+  act(() => result.current.setDraftValue('10'));
+  act(() => expect(result.current.applyFormula()).toBe(false));
+  expect(result.current.workbook).toBe(accepted);
+  expect(result.current.draftDirty).toBe(true);
+  expect(result.current.suggestionDiscussion).toBe(original.id);
+  act(() => result.current.cancelFormula());
+  const second = createMemoryHost({ reader: { id: 'sam', name: 'Sam' } }).identity;
+  rerender({ ...base, identity: second });
+  act(() => {
+    expect(result.current.proposeCells([['15', '25']], 0, 0)).toBe(false);
+  });
+  expect(result.current.sheet.data[0]).toEqual(['10', '20']);
+  expect(result.current.workbook.suggestions).toEqual([original]);
+  expect(result.current.notice).toContain('A1');
+  act(() => {
+    result.current.setNativeDraft({ x: 0, y: 0, text: 'native alternative' });
+    expect(() => result.current.proposeGridCells([['native alternative']], 0, 0)).toThrow('A1');
+  });
+  expect(result.current.draftCell?.text).toBe('native alternative');
+  act(() => result.current.setNativeDraft(null));
+  expect(result.current.suggestionDiscussion).toBe(original.id);
+  act(() => expect(result.current.proposeCells([['25']], 1, 0)).toBe(true));
+  expect(result.current.workbook.suggestions).toHaveLength(2);
+});
+
+it('SE-REVIEW-2.1 opens the pending suggestion when a comment-only reader chooses Add comment', () => {
+  const base = { defaultValue: createWorkbook([['base']]), mode: 'review' as const, identity };
+  const { result, rerender } = renderHook(
+    (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
+    { initialProps: base as SpreadsheetEditorProps },
+  );
+  act(() => void result.current.proposeCells([['proposal']], 0, 0));
+  const id = requireDefined(result.current.workbook.suggestions)[0].id;
+  rerender({
+    ...base,
+    capabilities: { ...FULL_CAPABILITIES, edit: false, suggest: false, comment: true },
+  });
+  act(() => result.current.beginComment());
+  expect(result.current.suggestionDiscussion).toBe(id);
+  expect(result.current.commentComposer).toBe(false);
+  expect(result.current.workbook.comments).toHaveLength(1);
+});

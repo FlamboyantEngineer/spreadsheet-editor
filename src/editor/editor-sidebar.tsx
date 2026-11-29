@@ -10,7 +10,7 @@ import { DockPanel, DockPanelPane } from '@flamboyantengineer/ui-components/dock
 import { CommentsPanel } from './comments-panel.js';
 import type { SpreadsheetEditorProps } from './contracts.js';
 import { HistoryPanel, PropertiesPanel } from './review-panels.js';
-import { SuggestionsPanel } from './suggestions-panel.js';
+import { SuggestionWorkspace } from './suggestion-discussion.js';
 import type { SpreadsheetEditorController } from './use-editor.js';
 
 const BUILT_IN_PANES = ['properties', 'history', 'comments', 'suggestions'];
@@ -70,7 +70,7 @@ export function EditorSidebar({
           icon={EditGlyph}
           count={counts.suggestions}
         >
-          <SuggestionsPanel editor={e} />
+          <SuggestionWorkspace editor={e} />
         </DockPanelPane>
         {props.panels
           ?.filter((panel) => !BUILT_IN_PANES.includes(panel.id))

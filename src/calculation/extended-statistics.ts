@@ -104,15 +104,6 @@ function sortedNumbers(call: FunctionCall, values: ReturnType<typeof flat>): Num
   return numbers;
 }
 
-function median(call: FunctionCall) {
-  arity(call, 1, 255);
-  const values = sortedNumbers(call, call.args.flatMap(flat));
-  const mid = Math.floor(values.length / 2);
-  const result =
-    values.length % 2 ? values[mid] : call.math.average([values[mid - 1], values[mid]]);
-  return keepProvenance(result, ...values);
-}
-
 function kth(call: FunctionCall) {
   arity(call, 2);
   const values = sortedNumbers(call, flat(call.args[0]));
@@ -158,7 +149,6 @@ export const STATISTICS_FUNCTIONS: Readonly<Record<string, FunctionImpl>> = {
   MAXIFS: conditional,
   MINIFS: conditional,
   SUMPRODUCT: sumProduct,
-  MEDIAN: median,
   LARGE: kth,
   SMALL: kth,
   RANK: rank,

@@ -222,6 +222,20 @@ function recordLineChange(
   };
 }
 
+/** An already-outdated target can stay in place on deletion but shift on the inverse insertion. */
+function removesOutdatedTarget(next: Workbook, sheetId: string, change: StructureChange) {
+  return (
+    change.kind === 'delete' &&
+    next.suggestions?.some(
+      (suggestion) =>
+        suggestion.outdated &&
+        suggestion.changes.some(
+          (cell) => cell.sheetId === sheetId && moveAddress(cell.address, change) === null,
+        ),
+    )
+  );
+}
+
 /** A structural operation is recorded directly, including on identical blank rows. */
 export function changeWorkbookStructureWithOperations(
   workbook: Workbook,
@@ -264,7 +278,11 @@ export function changeWorkbookStructureWithOperations(
     });
     if (changes.length) operations.push({ kind: 'cells', sheetId: previousSheet.id, changes });
   }
-  if (!equal(workbook.comments, next.comments) || !equal(workbook.suggestions, next.suggestions))
+  if (
+    !equal(workbook.comments, next.comments) ||
+    !equal(workbook.suggestions, next.suggestions) ||
+    removesOutdatedTarget(next, sheetId, actual)
+  )
     operations.push(
       annotationOperation(workbook, next, createReviewReferenceMove(next, nextSheet, inverse)),
     );

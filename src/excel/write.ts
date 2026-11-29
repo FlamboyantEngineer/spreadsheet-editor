@@ -24,7 +24,11 @@ import { excelValue, numericTextWarning } from './export-values.js';
 import { encodeSharedText } from './string-value.js';
 import { exportCellStyle, exportNumberFormat, numberFormatLoss } from './styles.js';
 import { createWarnings, type ReportedWarning } from './warnings.js';
-import { writeManualWorkbook } from './write-archive.js';
+import {
+  type FormulaTextRepairs,
+  recordFormulaText,
+  writeManualWorkbook,
+} from './write-archive.js';
 import { exportFormula } from './write-formula.js';
 
 type Sheet = Workbook['worksheets'][number];
@@ -34,6 +38,8 @@ type Warn = (warning: ReportedWarning) => void;
 interface ExportContext {
   warn: Warn;
   report: XlsxReport;
+  formulaText: FormulaTextRepairs;
+  style: ReturnType<typeof createStyleWriter>;
   result: CalculationResult;
   sheetNames: ReadonlyMap<string, string>;
   functions: ReadonlyMap<string, ExcelHostFunction>;
@@ -99,7 +105,7 @@ function writeContent(context: ExportContext, target: ExportCell, input: unknown
       location,
     });
   } else if (formula) {
-    cell.value = exportFormula(
+    const exported = exportFormula(
       formula,
       { sheetId: target.sheet.id, x: target.x, y: target.y, value },
       {
@@ -109,12 +115,26 @@ function writeContent(context: ExportContext, target: ExportCell, input: unknown
         warn: (warning) => context.warn({ ...warning, location }),
       },
     );
+    recordFormulaText(context.formulaText, cell, exported);
+    cell.value = exported;
   } else {
     const stored = excelValue(value);
     cell.value = stored;
     const numericText = numericTextWarning(value, stored);
     if (numericText) context.warn({ ...numericText, location });
   }
+}
+
+/* ExcelJS caches serialized styles by object identity. Adjacent cells often have identical styling. */
+function createStyleWriter() {
+  let previous: { css: string | undefined; style: Partial<ExcelJS.Style> } | undefined;
+  return (css: string | undefined, format: CellFormat | undefined) => {
+    const numFmt = exportNumberFormat(format);
+    if (previous && previous.css === css && previous.style.numFmt === numFmt) return previous.style;
+    const style = { ...exportCellStyle(parseCellStyle(css)), numFmt };
+    previous = { css, style };
+    return style;
+  };
 }
 
 function writeCell(
@@ -142,10 +162,7 @@ function writeCell(
     if (problem) throw new RangeError(`${location}: ${problem}`);
     cell.value = encodeSharedText(cell.value);
   }
-  cell.style = {
-    ...exportCellStyle(parseCellStyle(sheet.style?.[address])),
-    numFmt: exportNumberFormat(target.format),
-  };
+  cell.style = context.style(sheet.style?.[address], target.format);
 }
 
 const hasCellValue = (input: unknown, result: CellValue | undefined) =>
@@ -248,12 +265,21 @@ export async function exportXlsxWithReport(
   const document = new ExcelJS.Workbook(),
     names = new Set<string>();
   const sheetNames = new Map(workbook.worksheets.map(({ name }) => [worksheetNameKey(name), name]));
-  const context = { warn: warnings.warn, report, result, functions, sheetNames };
+  const formulaText: FormulaTextRepairs = new Map();
+  const context = {
+    warn: warnings.warn,
+    report,
+    result,
+    functions,
+    sheetNames,
+    formulaText,
+    style: createStyleWriter(),
+  };
   workbook.worksheets.forEach((sheet, index) => {
     checkSheetName(sheet.name, names);
     writeWorksheet(context, document, { sheet, values: result.worksheets[index].values });
   });
-  const bytes = await writeManualWorkbook(document);
+  const bytes = await writeManualWorkbook(document, formulaText);
   report.warnings = warnings.list();
   return { bytes, report };
 }

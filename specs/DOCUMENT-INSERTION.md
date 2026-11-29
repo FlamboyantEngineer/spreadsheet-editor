@@ -21,7 +21,7 @@ Verification: `src/document/insertion.test.ts`, `src/editor/document-insertion.t
 
 ### SE-DOC-2.1 - Usable embedding demonstration
 
-Labs render the normal table as document content and the live payload as a second editable SpreadsheetEditor instance. The full-table preview covers the authored extent of the displayed workbook’s first sheet. Both preview buttons capture the displayed workbook, including a historical version. Each live insertion opens a fresh editor on the captured sheet and range, including repeated insertions of the same source. Editing the embedded workbook must not mutate the original editor. Both instances can use client or server calculation independently.
+Labs render the normal table as document content and the live payload as a second editable SpreadsheetEditor instance. The full-table preview covers the authored extent of the displayed workbook’s first sheet. Wide tables scroll within the preview at narrow viewport widths. Both preview buttons capture the displayed workbook, including a historical version. Each live insertion opens a fresh editor on the captured sheet and range, including repeated insertions of the same source. Editing the embedded workbook must not mutate the original editor. Both instances can use client or server calculation independently.
 
 Implementation: `labs/src/main.tsx`.
 
@@ -31,7 +31,7 @@ Verification: `e2e/editor.spec.ts` (SE-DOC-2.1).
 
 ### SE-DOC-3.1 - Linked authoritative capture
 
-The optional `/document` `createLinkedSpreadsheetInsertion` helper captures a version-one `linked-spreadsheet`: opaque `source: { id, revision }`, selected `sheetId`/normalized `range`, detached full `workbook`, validated ready `publication`, and ordinary captured `table`. A linked capture never runs a calculator. A stale, missing or non-ready authoritative publication rejects. Captured table JSON/HTML is the deterministic read-only, historical, export and print representation.
+The optional `/document` `createLinkedSpreadsheetInsertion` helper captures a version-one `linked-spreadsheet`: opaque `source: { id, revision }`, selected `sheetId`/normalized `range`, detached full `workbook`, validated ready `publication`, and ordinary captured `table`. The captured source retains its identity and revision as plain data, including when a host supplies them through class accessors. A linked capture never runs a calculator. A stale, missing or non-ready authoritative publication rejects. Captured table JSON/HTML is the deterministic read-only, historical, export and print representation.
 
 `updateLinkedSpreadsheetInsertion(current, update)` explicitly refreshes the same source/selection using newly resolved host data: `update` carries the workbook, publication, source, `expectedRevision` and optional display options. It requires `expectedRevision` to match the current captured revision and retains the source identity. Reusing the same source revision with different captured workbook/publication data rejects. Opaque source revisions have no package-defined ordering; the host resolver supplies authoritative current data and authorization. Historical consumers retain the captured table and do not automatically refresh. The existing independent `spreadsheet` insertion remains unchanged. Consumers can adapt the neutral capture to their own embedded document node without a circular package dependency.
 

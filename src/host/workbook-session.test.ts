@@ -40,6 +40,140 @@ function host() {
 afterEach(() => vi.useRealTimers());
 
 describe('SE-SESSION-1.1: opening a stored workbook', () => {
+  it.each(['opening', 'notification', 'discard'] as const)(
+    'retains a newer %s read overtaken by a local edit before the next discard',
+    async (source) => {
+      const memory = host();
+      const replica = (sequence: number) => ({
+        ok: true as const,
+        value: {
+          id: 'book',
+          revision: 'r' + sequence,
+          sequence,
+          content: createWorkbook([[sequence]]),
+        },
+      });
+      let release = () => {};
+      const held = new Promise<ReturnType<typeof replica>>((resolve) => {
+        release = () => resolve(replica(5));
+      });
+      const load = vi.fn<WorkbookStoreAdapter['load']>().mockResolvedValue(replica(2));
+      if (source === 'opening') load.mockReturnValueOnce(held);
+      else load.mockResolvedValueOnce(replica(1)).mockReturnValueOnce(held);
+      let notify = (_state: SavedState) => {};
+      const session = createWorkbookSession({
+        workbookId: 'book',
+        autosaveDelay: Infinity,
+        workbooks: {
+          load,
+          save: memory.workbooks.save,
+          subscribe: (_id, listener) => {
+            notify = listener;
+            return () => {};
+          },
+        },
+      });
+      try {
+        let observing: Promise<unknown> = session.ready;
+        if (source === 'opening') await session.takeStored();
+        else {
+          await session.ready;
+          if (source === 'notification') notify({ revision: 'r2', sequence: 2 });
+          else observing = expect(session.takeStored()).rejects.toThrow('changed');
+          await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+        }
+        change(session, 'local');
+        release();
+        await observing;
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        await expect(session.takeStored()).rejects.toThrow('older');
+        expect(session.workbook()?.worksheets[0].data).toEqual([['local']]);
+        expect(session.status().dirty).toBe(true);
+        load.mockResolvedValue(replica(5));
+        await session.takeStored();
+        expect(session.status().revision).toBe('r5');
+      } finally {
+        release();
+        session.close();
+      }
+    },
+  );
+
+  it('keeps an unopened workbook unavailable after a failed explicit reload', async () => {
+    const memory = host();
+    const session = createWorkbookSession({ workbookId: 'missing', workbooks: memory.workbooks });
+    try {
+      expect(await session.ready).toBe(false);
+      await expect(session.takeStored()).rejects.toThrow();
+      expect(session.status()).toMatchObject({
+        phase: 'unavailable',
+        error: { kind: 'not-found' },
+      });
+    } finally {
+      session.close();
+    }
+  });
+
+  it('can still Keep Mine after the competing Take Stored read fails', async () => {
+    const memory = host();
+    const session = createWorkbookSession({
+      workbookId: 'book',
+      workbooks: memory.workbooks,
+      autosaveDelay: Infinity,
+    });
+    try {
+      await session.ready;
+      change(session, 'mine');
+      await memory.workbooks.save('book', {
+        baseRevision: 'r1',
+        content: createWorkbook([['theirs']]),
+      });
+      await expect(session.save()).rejects.toThrow();
+      memory.memory.failNext('load', { kind: 'unavailable' });
+      await expect(session.takeStored()).rejects.toThrow();
+      expect(session.status()).toMatchObject({ phase: 'conflict', dirty: true });
+      await session.keepMine();
+      expect(session.status()).toMatchObject({ phase: 'saved', revision: 'r3', dirty: false });
+      expect(await memory.workbooks.load('book')).toMatchObject({
+        value: { content: { worksheets: [{ data: [['mine']] }] } },
+      });
+    } finally {
+      session.close();
+    }
+  });
+
+  it('ignores a late callback from the store subscription retired after an opening failure', async () => {
+    const memory = host();
+    memory.memory.failNext('load', { kind: 'unavailable' });
+    const observers: ((state: SavedState) => void)[] = [];
+    const load = vi.fn(memory.workbooks.load);
+    const session = createWorkbookSession({
+      workbookId: 'book',
+      workbooks: {
+        load,
+        save: memory.workbooks.save,
+        subscribe: (_id, listener) => {
+          observers.push(listener);
+          return () => {};
+        },
+      },
+      autosaveDelay: Infinity,
+    });
+    try {
+      expect(await session.ready).toBe(false);
+      await session.takeStored();
+      expect(observers).toHaveLength(2);
+      observers[0]({ revision: 'r9', sequence: 9 });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(load).toHaveBeenCalledTimes(2);
+      change(session, 'local');
+      await session.takeStored();
+      expect(session.status().dirty).toBe(false);
+    } finally {
+      session.close();
+    }
+  });
+
   it('catches up when a notified revision is initially ahead of the store read', async () => {
     const memory = host();
     const older = await memory.workbooks.load('book');
@@ -838,6 +972,34 @@ describe('SE-SESSION-1.2: causal save coverage', () => {
     expect(await joined).toMatchObject({ message: 'The workbook session has closed.' });
     expect(save).toHaveBeenCalledTimes(1);
   });
+
+  it.each([-3600000, 3600000])(
+    'keeps the autosave retry window when the wall clock changes by %i ms',
+    async (jump) => {
+      vi.useFakeTimers();
+      const memory = host();
+      const save = vi
+        .fn<WorkbookStoreAdapter['save']>()
+        .mockResolvedValue({ ok: false, error: { kind: 'unavailable' } });
+      const session = createWorkbookSession({
+        workbookId: 'book',
+        workbooks: { ...memory.workbooks, save },
+        autosaveDelay: 0,
+      });
+      try {
+        await session.ready;
+        change(session, 'local');
+        await vi.advanceTimersByTimeAsync(1000);
+        vi.setSystemTime(Date.now() + jump);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(session.status().phase).toBe('saving');
+        await vi.advanceTimersByTimeAsync(28001);
+        expect(session.status()).toMatchObject({ phase: 'error', dirty: true });
+      } finally {
+        session.close();
+      }
+    },
+  );
 
   it('SE-SESSION-1.2: finishes unavailable autosaves within the retry window', async () => {
     vi.useFakeTimers();

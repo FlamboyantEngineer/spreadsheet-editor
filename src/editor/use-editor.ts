@@ -127,6 +127,8 @@ function useEditorCore(
     setNotice: notices.setNotice,
     warn: notices.warn,
     setPanel: panels.setPanel,
+    setSuggestionDiscussion: panels.setSuggestionDiscussion,
+    focusSuggestion: panels.focusSuggestion,
     setPanelOpen: panels.setPanelOpen,
   };
   return { core, data, place, drafts, panels, notices, liveRefs };
@@ -160,7 +162,9 @@ function useEditorReview(
     initialCommentId: props.initialCommentId,
     idFactory: props.idFactory,
     canComment: core.canComment,
+    reviewing: core.mode === 'review',
     canDecide: core.canDecide,
+    focusSuggestion: core.focusSuggestion,
     grid: core.grid,
     select: navigation.select,
     openPanel: navigation.openPanel,
@@ -174,7 +178,7 @@ function useEditorReview(
 function useEditorFind(core: EditorCore) {
   const { display } = core;
   const find = useFind(
-    core.workbook,
+    display.previewWorkbook,
     {
       result: display.shown.result,
       readyCells: display.readyCells,
@@ -194,6 +198,7 @@ function captureVersionContext(core: EditorCore) {
       workbookId,
       versions,
       session,
+      core.live.current.actorId,
       session?.getSnapshot().localRevision ?? core.latestWorkbook.current,
       core.draftRef.current,
       core.nativeDraftRef.current,

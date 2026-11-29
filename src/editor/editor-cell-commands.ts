@@ -9,6 +9,7 @@ import {
 } from '../model/editing.js';
 import { extendWorksheetIdentities } from '../model/extent.js';
 import { changeWorkbookStructureWithOperations } from '../model/operations.js';
+import { proposalWithdrawalLocked } from '../model/proposal-withdrawal.js';
 import { requireDefined } from '../model/require-defined.js';
 import type { CellFormat } from '../model/review.js';
 import { parseSpreadsheetRange } from '../model/spreadsheet-addressing.js';
@@ -16,6 +17,7 @@ import type { StructureChange } from '../model/structure.js';
 import type { CellInput, Worksheet } from '../model/workbook.js';
 import { blockTargets } from './edit-targets.js';
 import type { EditorCore } from './editor-core.js';
+import { proposalConflict, showSuggestionConflict } from './editor-suggestion-conflict.js';
 import {
   attemptAction,
   mutateChange,
@@ -23,7 +25,7 @@ import {
   publishChange,
   refusedChange,
 } from './editor-transactions.js';
-import { redoStep, undoStep } from './history.js';
+import { redoStep, undoPosting, undoStep } from './history.js';
 
 /** The grid reports the kind of change and the authored cells it knows it touched. */
 export type WorksheetEdit = { kind: 'layout' } | { kind: 'cells'; addresses?: readonly string[] };
@@ -79,13 +81,20 @@ export function updateSheet(core: EditorCore, next: Worksheet, change?: Workshee
 export function proposeCells(
   core: EditorCore,
   values: CellInput[][],
-  { x, y }: { x: number; y: number },
+  { x, y, native = false }: { x: number; y: number; native?: boolean },
 ) {
   const { workbook, sheet, props } = core;
+  const targets = blockTargets(sheet.id, { x, y }, values);
+  const conflict = native && proposalConflict(core, targets);
+  if (conflict) {
+    showSuggestionConflict(core, conflict);
+    // The grid's synchronous preflight must throw to retain the active native editor.
+    throw conflict;
+  }
   const changed = mutateChange(
     core,
     writeCells(workbook, values, { sheetId: sheet.id, x, y, idFactory: props.idFactory }),
-    { label: 'Edit cells', targets: blockTargets(sheet.id, { x, y }, values) },
+    { label: 'Edit cells', targets },
   );
   if (changed) core.setDraft(null);
   return changed;
@@ -125,8 +134,14 @@ export function borderSelection(core: EditorCore, kind: BorderKind) {
     core,
     (base) =>
       borderCells(base, { sheetId: sheet.id, range: selection, idFactory: props.idFactory }, kind),
-    { label: `Set ${kind} borders` },
+    { label: `Set ${kind} borders`, written: selectedReviewTargets(core) },
   );
+}
+
+function selectedReviewTargets(core: EditorCore) {
+  return core.canSuggest
+    ? new Map([[core.sheet.id, selectionCells(core.selection).map((cell) => cell.address)]])
+    : undefined;
 }
 
 export function clearCells(core: EditorCore, formatting = false) {
@@ -134,7 +149,10 @@ export function clearCells(core: EditorCore, formatting = false) {
   return mutateWithDraftChange(
     core,
     (base) => clearSelection(base, { sheetId: sheet.id, range: selection }, formatting),
-    { label: formatting ? 'Clear formatting' : 'Clear cells' },
+    {
+      label: formatting ? 'Clear formatting' : 'Clear cells',
+      written: selectedReviewTargets(core),
+    },
   );
 }
 
@@ -153,8 +171,24 @@ export function mergeCells(core: EditorCore, unmerge = false) {
   );
 }
 
+/** A host may still offer the last locally posted proposal after another client has replied. */
+function blocksProposalWithdrawal(core: EditorCore, direction: 'undo' | 'redo') {
+  if (direction !== 'undo') return false;
+  const history = core.props.undo ? core.acceptedHistory.current : core.currentHistory;
+  const posting = undoPosting(history, core.workbook);
+  return (
+    !!posting &&
+    (posting.author.id !== core.actor.id ||
+      posting.status !== 'pending' ||
+      !core.capabilities.suggest ||
+      core.props.features?.suggestions === false ||
+      proposalWithdrawalLocked(core.workbook, posting))
+  );
+}
+
 /** Whether the host or the reader's current capabilities permit the next history command. */
 export function canTakeHistoryStep(core: EditorCore, direction: 'undo' | 'redo'): boolean {
+  if (blocksProposalWithdrawal(core, direction)) return false;
   const host = core.props.undo;
   if (host) return core.canWrite && (direction === 'undo' ? host.canUndo : host.canRedo);
   const entry =
@@ -177,6 +211,8 @@ export function historyStep(core: EditorCore, direction: 'undo' | 'redo') {
   if (
     !canTakeHistoryStep(core, direction) ||
     !core.alive.current ||
+    core.latestWorkbook.current !== core.workbook ||
+    (!core.props.value && core.props.session && core.props.session.workbook() !== core.workbook) ||
     core.live.current.props !== core.props ||
     core.live.current.actorId !== core.actor.id ||
     core.live.current.canEdit !== core.canEdit ||

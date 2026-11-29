@@ -6,6 +6,7 @@
 
 A worksheet of 10,000 cells stays smooth to type into and edit, and one of 50,000 cells stays usable. The grid's per-edit work is limited to the cells that changed:
 
+- The editor reuses its worksheet extent during chrome rerenders. Changes to the visible worksheet or workbook refresh the extent, including sparse formatting and review anchors.
 - Typing in a cell rewrites only the draft cell and the cells whose value or readiness changed; unchanged cells keep their text, presentation and DOM nodes.
 - A row whose values, inputs, formats and presentation are the same objects as at the last paint, and that holds no draft or open cell editor, is not visited, unless the engine has rewritten one of its cells. The editor gives a values row a new identity whenever a cell in it changes value or readiness. Calculated presentation and rich content are applied as rows enter the viewport. Review markers remain valid while their original engine row is detached.
 - Committing an edit updates changed values in place. The grid rebuilds its rows only when its extent changes or more than 2,000 cells change at once.

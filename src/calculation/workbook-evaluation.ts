@@ -9,6 +9,7 @@ import { type CellInput, type Workbook, worksheetNameKey } from '../model/workbo
 import { calculationCellKey } from './calculation-cell-key.js';
 import {
   authoredValue,
+  CAPTURE_LIMITS,
   type CellContext,
   type CellPosition,
   errorValueOf,
@@ -90,6 +91,7 @@ export class WorkbookEvaluation implements CellContext {
   readonly readBudgets = new Map<string, ReadBudget>();
   readonly rangeMemos = new Map<string, WeakMap<FormulaNode, RangeState>>();
   operations = 0;
+  private capturedCount = 0;
   /** One captured clock value per pass for TODAY and NOW. */
   clock: Record<string, string> | undefined;
   private readonly cellDependencies = new Map<string, Set<string>>();
@@ -250,14 +252,24 @@ export class WorkbookEvaluation implements CellContext {
   ) {
     if (!node.span) return;
     const sheetId = this.workbook.worksheets[cell.sheet].id;
-    this.operands[formulaOperandKey({ sheetId, x: cell.x, y: cell.y }, node.span)] = {
-      formula: String(this.cellInput(cell) ?? '').trimStart(),
+    const key = formulaOperandKey({ sheetId, x: cell.x, y: cell.y }, node.span);
+    const formula = String(this.cellInput(cell) ?? '').trimStart();
+    const fresh = !Object.hasOwn(this.operands, key);
+    if (
+      operand.name.length > CAPTURE_LIMITS.nameLength ||
+      formula.length > CAPTURE_LIMITS.formulaLength ||
+      (fresh && this.capturedCount >= CAPTURE_LIMITS.operands)
+    )
+      throw new CalculationError('#LIMIT!');
+    this.operands[key] = {
+      formula,
       name: operand.name,
       value: structuredClone(operand.value),
       ...(this.host.hostContext === undefined
         ? {}
         : { hostContext: structuredClone(this.host.hostContext) }),
     };
+    if (fresh) this.capturedCount++;
   }
 
   dependencies(): CalculationDependencies {

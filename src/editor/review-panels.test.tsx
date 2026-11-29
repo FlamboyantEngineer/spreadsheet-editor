@@ -14,6 +14,7 @@ import { createWorkbook } from '../model/workbook.js';
 import type { SpreadsheetEditorHandle, SpreadsheetEditorProps } from './contracts.js';
 import { InsertionActions } from './editor-banners.js';
 import { HistoryPanel, PropertiesPanel } from './review-panels.js';
+import { SuggestionWorkspace } from './suggestion-discussion.js';
 import { useSpreadsheetEditor } from './use-editor.js';
 
 afterEach(cleanup);
@@ -255,3 +256,68 @@ describe('SE-HOST-1.1: panel commands use accepted host capabilities', () => {
     );
   });
 });
+
+function ProposalReview(props: SpreadsheetEditorProps) {
+  const editor = useSpreadsheetEditor(props);
+  return (
+    <UiProvider>
+      <button onClick={() => editor.proposeCells([['different']], 0, 0)}>
+        Propose alternative
+      </button>
+      <SuggestionWorkspace editor={editor} />
+    </UiProvider>
+  );
+}
+
+it.each(['linked', 'legacy'])(
+  'SE-REVIEW-2.1 replies in the original %s proposal discussion',
+  async (kind) => {
+    const source = createWorkbook([['first']]);
+    const identity = createMemoryHost({
+      reader: { id: 'original', name: 'Original reviewer' },
+    }).identity;
+    const { result, unmount } = renderHook(() =>
+      useSpreadsheetEditor({ defaultValue: source, identity, mode: 'review' }),
+    );
+    act(() => void result.current.proposeCells([['original proposal']], 0, 0));
+    const workbook = structuredClone(result.current.workbook);
+    const original = requireDefined(workbook.suggestions)[0];
+    if (kind === 'legacy') {
+      delete original.commentThreadId;
+      delete workbook.comments;
+    }
+    unmount();
+    const second = createMemoryHost({ reader: { id: 'other', name: 'Other reviewer' } }).identity;
+    const onChange = vi.fn();
+    render(
+      <ProposalReview
+        defaultValue={workbook}
+        identity={second}
+        mode="review"
+        onChange={onChange}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Propose alternative' }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Suggestion discussion').textContent).toContain(
+      'original proposal',
+    );
+    const input = screen.getByRole('textbox', {
+      name: kind === 'legacy' ? 'Reply to suggestion' : 'Reply to comment',
+    });
+    await user.type(input, 'I prefer a different number.');
+    await user.click(screen.getByRole('button', { name: 'Post reply' }));
+    const next = onChange.mock.lastCall?.[0];
+    expect(next.suggestions).toHaveLength(1);
+    expect(next.suggestions[0]).toMatchObject({ id: original.id, status: 'pending' });
+    expect(next.suggestions[0].changes).toEqual(original.changes);
+    expect(next.comments).toHaveLength(1);
+    expect(next.comments[0].id).toBe(next.suggestions[0].commentThreadId);
+    if (kind === 'linked') expect(next.comments[0].id).toBe(original.commentThreadId);
+    expect(next.comments[0].entries.at(-1)).toMatchObject({
+      author: 'other',
+      text: 'I prefer a different number.',
+    });
+  },
+);

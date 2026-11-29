@@ -98,3 +98,10 @@ describe('SE-CHROME-2.1, SE-CALC-2.1: formula reference tokens', () => {
     expect(translateFormulaReferences('=XFD1', 1, 0)).toBe('=#REF!');
   });
 });
+
+it('SE-HOST-MODEL-2.1: a column edit leaves a formula with no moved coordinates byte-for-byte unchanged', () => {
+  const formula = '=SUM(a1,$b:$c,a3:$D4)';
+  const sheets = { currentSheet: 'Data', targetSheet: 'Data' };
+  const insert = { axis: 'column' as const, kind: 'insert' as const, index: 5, count: 1 };
+  expect(rewriteStructureReferences(formula, insert, sheets)).toBe(formula);
+});

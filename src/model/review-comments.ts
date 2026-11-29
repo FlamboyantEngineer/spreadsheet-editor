@@ -1,4 +1,5 @@
 import type { WorkbookIdFactory } from './extent.js';
+import { retainProposalWithdrawalLocks } from './proposal-withdrawal.js';
 import { requireDefined } from './require-defined.js';
 import type { ReviewStamp, SpreadsheetComment } from './review.js';
 import { parseSpreadsheetRange } from './spreadsheet-addressing.js';
@@ -65,7 +66,7 @@ export function updateComment(
 ): Workbook {
   const next = mutateComment(workbook, id, update);
   assertWorkbook(next);
-  return next;
+  return retainProposalWithdrawalLocks(workbook, next);
 }
 
 /** Resolve or reopen a thread, recording who resolved it and when (SE-REVIEW-1.1). */
@@ -128,8 +129,13 @@ export function deleteCommentEntry(
       throw new Error('Only the author can delete this comment.');
     thread.entries = thread.entries.filter((post) => post.id !== postId);
   });
+  const empty = next.comments?.find((thread) => thread.id === threadId && !thread.entries.length);
+  if (empty?.suggestion) {
+    const owner = next.suggestions?.find((item) => item.id === empty.suggestion);
+    if (owner) owner.commentThreadId ??= threadId;
+  }
   next.comments = next.comments?.filter((thread) => thread.entries.length);
-  return next;
+  return retainProposalWithdrawalLocks(workbook, next);
 }
 
 export function toggleCommentReaction(

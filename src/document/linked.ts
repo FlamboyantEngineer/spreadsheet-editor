@@ -1,8 +1,8 @@
 import {
   assertExternalCalculationSnapshot,
   type ExternalCalculationSnapshot,
-  orderedJson,
 } from '../calculation/publication.js';
+import { equal } from '../model/operation-delta.js';
 import type { Workbook } from '../model/workbook.js';
 import type { InsertionOptions } from './insertion.js';
 import { createDocumentTable, type DocumentTableInsertion } from './table-capture.js';
@@ -30,12 +30,8 @@ export function createLinkedSpreadsheetInsertion(
   publication: ExternalCalculationSnapshot,
   options: Omit<InsertionOptions, 'mode'> & { source: SpreadsheetSourceReference },
 ): LinkedSpreadsheetInsertion {
-  if (
-    typeof options.source.id !== 'string' ||
-    !options.source.id ||
-    typeof options.source.revision !== 'string' ||
-    !options.source.revision
-  )
+  const { id, revision } = options.source;
+  if (typeof id !== 'string' || !id || typeof revision !== 'string' || !revision)
     throw new TypeError('A linked spreadsheet requires a source identity and revision.');
   assertExternalCalculationSnapshot(publication, workbook);
   if (
@@ -48,7 +44,7 @@ export function createLinkedSpreadsheetInsertion(
   return {
     kind: 'linked-spreadsheet',
     schemaVersion: 1,
-    source: structuredClone(options.source),
+    source: { ...structuredClone(options.source), id, revision },
     sheetId: table.sheetId,
     range: table.range,
     workbook: structuredClone(workbook),
@@ -79,8 +75,7 @@ export function updateLinkedSpreadsheetInsertion(
     throw new Error('The linked spreadsheet source or captured revision changed.');
   if (
     options.source.revision === current.source.revision &&
-    (orderedJson(workbook) !== orderedJson(current.workbook) ||
-      orderedJson(publication) !== orderedJson(current.publication))
+    (!equal(workbook, current.workbook) || !equal(publication, current.publication))
   )
     throw new Error('A source revision cannot identify different captured data.');
   return createLinkedSpreadsheetInsertion(workbook, publication, {

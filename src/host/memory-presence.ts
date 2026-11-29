@@ -1,5 +1,6 @@
 import type { EditorPerson } from './adapters.js';
 import type { LocalPresence, PresenceAdapter, SpreadsheetPeer } from './presence-adapters.js';
+import { notifyRegistered } from './subscriptions.js';
 
 /** People who share presence in memory, such as two editors on one lab page. */
 export interface MemoryPresenceRoom {
@@ -26,10 +27,11 @@ export function createMemoryPresenceRoom(): MemoryPresenceRoom {
     }
     return structuredClone(sorted.filter((peer) => peer.id !== person));
   }
-  const notify = (workbookId: string) =>
-    listeners.get(workbookId)?.forEach((listener) => {
-      listener.onPeers(peersFor(workbookId, listener.person));
-    });
+  function notify(workbookId: string) {
+    const set = listeners.get(workbookId);
+    if (set)
+      notifyRegistered(set, (listener) => listener.onPeers(peersFor(workbookId, listener.person)));
+  }
   return {
     join({ id, name, avatarUrl }) {
       const mine = new WeakSet<SpreadsheetPeer>();
@@ -63,10 +65,16 @@ export function createMemoryPresenceRoom(): MemoryPresenceRoom {
           const set = listeners.get(workbookId) ?? new Set<Listener>();
           listeners.set(workbookId, set);
           set.add(listener);
-          onPeers(peersFor(workbookId, id));
-          return () => {
+          const stop = () => {
             if (set.delete(listener) && !set.size) listeners.delete(workbookId);
           };
+          try {
+            onPeers(peersFor(workbookId, id));
+            return stop;
+          } catch (error) {
+            stop();
+            throw error;
+          }
         },
       };
     },

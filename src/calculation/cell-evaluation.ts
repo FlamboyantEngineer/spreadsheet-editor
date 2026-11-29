@@ -5,7 +5,7 @@ import type { CellInput, Workbook } from '../model/workbook.js';
 import type { CalculationOptions } from './evaluator.js';
 import type { Arithmetic } from './function-call.js';
 import { DEFAULT_INTEGER_DIGITS, integerDigitCount } from './integer-digits.js';
-import { sameQuantityKind } from './quantity-core.js';
+import { sameQuantityKind, scalar as isScalarNumber } from './quantity-core.js';
 import { makeQuantity, quantityInUnit, validateUnitDimension } from './units.js';
 import {
   CalculationError,
@@ -27,6 +27,13 @@ export interface CellPosition {
   x: number;
   y: number;
 }
+
+/** Bounds shared by native operand capture and transported results. */
+export const CAPTURE_LIMITS = {
+  nameLength: 256,
+  formulaLength: 200_000,
+  operands: 100_000,
+} as const;
 
 /** The key of a resolved operand in `CalculationContext.operands`: its cell and formula span. */
 export const formulaOperandKey = (
@@ -120,7 +127,7 @@ function quantityFromText(context: CellContext, text: string, unit: UnitFormat):
 function numberInUnit(context: CellContext, value: NumericValue, unit: UnitFormat): NumericValue {
   const { format } = unit;
   let result = value;
-  if (!result.dimension && !result.quantityKind && !unit.canonical)
+  if (isScalarNumber(result) && !unit.canonical)
     result = makeQuantity(result, configuredUnit(format, format.inputUnit ?? unit.unit), {
       ...context.options,
       quantityKind: format.quantityKind,

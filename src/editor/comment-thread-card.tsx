@@ -163,14 +163,18 @@ function threadQuote({ editor: e, thread }: ThreadProps, sheetName: string | und
 }
 
 /** An open thread, with the suggestion it discusses and its reply composer. */
-export function ThreadCard(props: ThreadProps & { threadId: string }) {
+export function ThreadCard(props: ThreadProps & { threadId: string; showProposal?: boolean }) {
   const { editor: e, thread } = props;
   const sheet = e.workbook.worksheets.find((sheet) => sheet.id === thread.sheetId);
-  const proposal = e.workbook.suggestions?.find((item) => item.id === thread.suggestion);
+  const proposal = e.workbook.suggestions?.find(
+    (item) => item.id === thread.suggestion || item.commentThreadId === thread.id,
+  );
   return (
     <div>
       <CopyLinkButton {...props} />
-      {proposal && <ThreadProposal editor={e} proposal={proposal} />}
+      {proposal && props.showProposal !== false && (
+        <ThreadProposal editor={e} proposal={proposal} />
+      )}
       <CommentThread
         key={thread.id}
         aria-label={

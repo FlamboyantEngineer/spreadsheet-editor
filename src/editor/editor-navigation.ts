@@ -16,7 +16,7 @@ const sameSelection = (a: CellSelection, b: CellSelection) =>
   a.x1 === b.x1 && a.x2 === b.x2 && a.y1 === b.y1 && a.y2 === b.y2;
 
 /** Go To and worksheet view restoration can only select a cell the grid can show. */
-function canSelect(workbook: Workbook, id: string, range: CellSelection) {
+export function canSelect(workbook: Workbook, id: string, range: CellSelection) {
   const target = workbook.worksheets.find((sheet) => sheet.id === id);
   if (!target || !selectionFitsCellLimit(range)) return false;
   const [columns, rows] = gridWorksheetExtent(target, worksheetExtent(target, workbook));
@@ -111,7 +111,7 @@ export function gridSelection(core: EditorCore, range: CellSelection) {
 }
 
 export function setEditorMode(core: EditorCore, next: SpreadsheetMode) {
-  if (core.locked || (!core.capabilities.edit && next !== core.mode)) return;
+  if (core.locked) return;
   if (!applyFormula(core)) return;
   core.setLocalMode(next);
   core.props.onModeChange?.(next);
@@ -147,6 +147,7 @@ export function followCollaborator(core: EditorCore, id: string) {
 }
 
 export function openPanel(core: EditorCore, id: string) {
+  core.setSuggestionDiscussion(null);
   core.setPanel(id);
   core.setPanelOpen(true);
   core.grid.current?.releaseKeyboard();

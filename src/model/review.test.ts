@@ -12,6 +12,7 @@ import {
   previewSuggestions,
   proposeWorkbookChange,
   replyToComment,
+  replyToSuggestion,
   type ReviewStamp,
   setCommentState,
   toggleCommentReaction,
@@ -271,7 +272,7 @@ describe('SE-REVIEW-7.1: conversation and reviewer overlay contracts', () => {
     expect(requireDefined(workbook.comments).at(-1)).toMatchObject({ scope: 'workbook' });
     expect(requireDefined(requireDefined(workbook.comments).at(-1)).range).toBeUndefined();
   });
-  it('coalesces exact targets by author and shares a discussion without touching canonical calculations', () => {
+  it('keeps the first proposal and shares its discussion without touching canonical calculations', () => {
     const original = createWorkbook([['1', '=A1*2']]);
     let workbook = proposeWorkbookChange(
       original,
@@ -281,23 +282,33 @@ describe('SE-REVIEW-7.1: conversation and reviewer overlay contracts', () => {
       },
       stamp('first', morgan),
     );
-    workbook = proposeWorkbookChange(
+    for (const actor of [alex, morgan]) {
+      expect(() =>
+        proposeWorkbookChange(
+          workbook,
+          {
+            proposed: writeCells(workbook, [['3']], { sheetId: 'sheet-1', x: 0, y: 0 }),
+            summary: 'Edit again',
+          },
+          stamp('second', actor),
+        ),
+      ).toThrow('Reply in its discussion');
+    }
+    workbook = replyToSuggestion(
       workbook,
-      {
-        proposed: writeCells(workbook, [['3']], { sheetId: 'sheet-1', x: 0, y: 0 }),
-        summary: 'Edit again',
-      },
-      stamp('second', morgan),
+      { id: 'first', text: 'Please consider 3.' },
+      stamp('reply', alex),
     );
+    expect(workbook.comments?.[0].entries).toHaveLength(2);
     expect(workbook.suggestions).toHaveLength(1);
     expect(workbook.comments).toHaveLength(1);
     expect(requireDefined(workbook.suggestions)[0].changes[0]).toMatchObject({
       before: '1',
-      after: '3',
+      after: '2',
     });
     expect(previewSuggestions(workbook, alex.id)).toBe(workbook);
     const preview = previewSuggestions(workbook, morgan.id);
-    expect(calculateWorkbook(preview).worksheets[0].values[0][1]).toMatchObject({ numerator: '6' });
+    expect(calculateWorkbook(preview).worksheets[0].values[0][1]).toMatchObject({ numerator: '4' });
     expect(calculateWorkbook(workbook).worksheets[0].values[0][1]).toMatchObject({
       numerator: '2',
     });
@@ -424,28 +435,30 @@ it('SE-REVIEW-1.1: rejects invalid comments at the edit that creates them', () =
   expect(thread.comments?.[0].entries).toHaveLength(1);
 });
 
-it('SE-REVIEW-2.1: updating a proposed value clears its old canonical override; formatting retains it', () => {
-  const base = createWorkbook([['0.3']]);
+it('SE-REVIEW-2.1: exact values, formatting and bulk proposals share the same per-cell reservation', () => {
+  const base = createWorkbook([['0.3', 'open']]);
   const candidate = copyWorkbook(base);
   const exact = { kind: 'number' as const, numerator: '1', denominator: '3', approximate: false };
   candidate.worksheets[0].inputValues = { A1: exact };
-  const proposal = proposeWorkbookChange(
+  const first = proposeWorkbookChange(
     base,
-    { proposed: candidate, summary: 'Exact value' },
-    stamp('s'),
+    { proposed: candidate, summary: 'Exact' },
+    stamp('first'),
   );
-  const update = (proposed: typeof base) =>
-    decideSuggestion(
-      proposeWorkbookChange(proposal, { proposed, summary: 'Update' }, stamp('update')),
-      { id: 's', decision: 'accepted' },
-      stamp('accept'),
-    ).worksheets[0];
-  const styled = copyWorkbook(proposal);
-  styled.worksheets[0].style = { A1: 'font-weight: bold' };
-  expect(update(styled).inputValues?.A1).toEqual(exact);
-  const typed = update(writeCells(proposal, [['4']], { sheetId: 'sheet-1', x: 0, y: 0 }));
-  expect(typed.data[0][0]).toBe('4');
-  expect(typed.inputValues?.A1).toBeUndefined();
+  const format = copyWorkbook(first);
+  format.worksheets[0].formats = { A1: { kind: 'percent' } };
+  const bulk = writeCells(first, [['4', 'other']], { sheetId: 'sheet-1', x: 0, y: 0 });
+  for (const next of [format, bulk])
+    expect(() =>
+      proposeWorkbookChange(first, { proposed: next, summary: 'Amend' }, stamp('second', morgan)),
+    ).toThrow('sheet-1!A1');
+  expect(first.suggestions?.[0].changes[0].afterInputValue).toEqual(exact);
+  expect(first.suggestions).toHaveLength(1);
+  const decided = decideSuggestion(first, { id: 'first', decision: 'rejected' }, stamp('decided'));
+  expect(
+    proposeWorkbookChange(decided, { proposed: bulk, summary: 'New' }, stamp('later', morgan))
+      .suggestions,
+  ).toHaveLength(2);
 });
 
 it.each(['row', 'column'] as const)(
@@ -505,4 +518,117 @@ it('SE-REVIEW-2.1: rejects a valid workbook edit that exceeds the per-proposal c
     proposeWorkbookChange(source, { proposed, summary: 'Bulk update' }, stamp('bulk')),
   ).toThrow('Invalid suggestion');
   expect(source.suggestions).toBeUndefined();
+});
+
+it('SE-REVIEW-2.1: retains proposal ordering for metadata, surviving values and removed values', () => {
+  const source = createWorkbook([
+    ['old', 'removed'],
+    ['old', 'styled'],
+    ['formatted', 'old'],
+  ]);
+  source.worksheets[0].style = { B2: 'font-weight: bold' };
+  const proposed = copyWorkbook(source);
+  proposed.worksheets[0].data = [['new'], ['new', 'new'], ['new', 'new']];
+  proposed.worksheets[0].formats = { A3: { kind: 'percent' } };
+  const change = proposeWorkbookChange(
+    source,
+    { proposed, summary: 'Values and styles' },
+    stamp('ordered'),
+  );
+  expect(change.suggestions?.[0].changes.map((c) => c.address)).toEqual([
+    'B2',
+    'A3',
+    'A1',
+    'A2',
+    'B3',
+    'B1',
+  ]);
+});
+
+it('SE-REVIEW-7.1: reserves actual cells across sheets and releases deleted anchors while reading legacy overlaps', () => {
+  const base = createWorkbook([['old', 'gap', 'old']]);
+  base.worksheets.push({ id: 'other', name: 'Other', data: [['old']] });
+  const proposed = copyWorkbook(base);
+  proposed.worksheets[0].data[0] = ['new', 'gap', 'new'];
+  proposed.worksheets[1].data[0] = ['new'];
+  const first = proposeWorkbookChange(base, { proposed, summary: 'Three cells' }, stamp('first'));
+  const add = (book: typeof base, sheetId: string, x: number) =>
+    proposeWorkbookChange(
+      book,
+      { proposed: writeCells(book, [['update']], { sheetId, x, y: 0 }), summary: 'Update' },
+      stamp('second', morgan),
+    );
+  expect(() => add(first, 'other', 0)).toThrow('other!A1');
+  expect(add(first, 'sheet-1', 1).suggestions).toHaveLength(2);
+  const legacy = copyWorkbook(first),
+    one = requireDefined(legacy.suggestions)[0];
+  one.changes[0].address = '$a$1';
+  requireDefined(legacy.suggestions).push({
+    ...structuredClone(one),
+    id: 'legacy',
+    commentThreadId: undefined,
+  });
+  expect(() => assertWorkbook(legacy)).not.toThrow();
+  const resolved = decideSuggestion(legacy, { id: 'first', decision: 'rejected' }, stamp('decide'));
+  expect(() => add(resolved, 'sheet-1', 0)).toThrow('Reply in its discussion');
+  requireDefined(resolved.suggestions)[1].outdated = true;
+  expect(add(resolved, 'sheet-1', 0).suggestions).toHaveLength(3);
+});
+
+it('SE-REVIEW-7.1: the first reply repairs a missing legacy discussion and later replies reuse it', () => {
+  const source = createWorkbook([['old']]);
+  const pending = proposeWorkbookChange(
+    source,
+    { proposed: createWorkbook([['new']]), summary: 'Edit' },
+    stamp('s'),
+  );
+  delete pending.comments;
+  const repaired = replyToSuggestion(
+    pending,
+    { id: 's', text: 'Keep this original' },
+    stamp('reply', morgan),
+  );
+  const suggestion = requireDefined(repaired.suggestions)[0];
+  expect(repaired.comments?.[0]).toMatchObject({
+    id: suggestion.commentThreadId,
+    range: 'A1',
+    suggestion: 's',
+    entries: [{ author: morgan.id, text: 'Keep this original' }],
+  });
+  delete suggestion.commentThreadId;
+  const second = replyToSuggestion(repaired, { id: 's', text: 'Acknowledged' }, stamp('reply2'));
+  expect(second.comments).toHaveLength(1);
+  expect(second.comments?.[0].entries).toHaveLength(2);
+  expect(second.suggestions?.[0].commentThreadId).toBe(second.comments?.[0].id);
+  expect(
+    decideSuggestion(second, { id: 's', decision: 'rejected' }, stamp('decision')).comments?.[0]
+      .state,
+  ).toBe('resolved');
+});
+
+it('SE-REVIEW-7.1: deleting the last post retains a legacy suggestion’s discussion ID for the next reply', () => {
+  const base = createWorkbook([['old']]);
+  const started = proposeWorkbookChange(
+    base,
+    { proposed: createWorkbook([['new']]), summary: 'Change' },
+    stamp('s'),
+  );
+  const original = requireDefined(started.comments)[0];
+  delete requireDefined(started.suggestions)[0].commentThreadId;
+  const empty = deleteCommentEntry(
+    started,
+    { threadId: original.id, postId: original.entries[0].id },
+    alex.id,
+  );
+  expect(empty.comments).toHaveLength(0);
+  const restored = replyToSuggestion(
+    empty,
+    { id: 's', text: 'Next reply' },
+    stamp('reply', morgan),
+  );
+  expect(restored.comments?.[0]).toMatchObject({
+    id: original.id,
+    suggestion: 's',
+    entries: [{ author: morgan.id }],
+  });
 });

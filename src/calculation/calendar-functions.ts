@@ -1,6 +1,7 @@
 import { type EagerCall, type EagerFunction, requireArity } from './builtin-call.js';
 import { calendarParts, calendarSerial } from './calendar.js';
 import type { Value } from './function-call.js';
+import { scalar as isScalarNumber } from './quantity-core.js';
 import { CalculationError, type NumericValue } from './values.js';
 
 const SECONDS_PER_DAY = 86400;
@@ -8,7 +9,7 @@ const SECONDS_PER_DAY = 86400;
 /** A whole number argument, such as a year or a count of seconds. */
 function whole(call: EagerCall, value: Value): number {
   const n = call.evaluation.values.numeric(value);
-  if (n.dimension || n.quantityKind) throw new CalculationError('#VALUE!');
+  if (!isScalarNumber(n)) throw new CalculationError('#VALUE!');
   const result = Number(BigInt(n.numerator) / BigInt(n.denominator));
   if (!Number.isSafeInteger(result)) throw new CalculationError('#NUM!');
   return result;
@@ -34,9 +35,13 @@ function date(call: EagerCall) {
 function time(call: EagerCall) {
   requireArity(call, 3);
   const { args } = call;
-  const seconds = whole(call, args[0]) * 3600 + whole(call, args[1]) * 60 + whole(call, args[2]);
-  if (seconds < 0 || !Number.isSafeInteger(seconds)) throw new CalculationError('#NUM!');
-  return dayFraction(call, seconds % SECONDS_PER_DAY);
+  const seconds =
+    BigInt(whole(call, args[0])) * 3600n +
+    BigInt(whole(call, args[1])) * 60n +
+    BigInt(whole(call, args[2]));
+  if (seconds < 0n || seconds > BigInt(Number.MAX_SAFE_INTEGER))
+    throw new CalculationError('#NUM!');
+  return dayFraction(call, Number(seconds % BigInt(SECONDS_PER_DAY)));
 }
 
 /** The pass's clock in the calculation's time zone, captured once for every TODAY and NOW. */

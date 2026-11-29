@@ -297,3 +297,41 @@ it('SE-ADAPTERS-5.1 preserves a newer version selection after a delayed restore'
   });
   expect(result.current.viewedVersion?.revision).toBe(newer.revision);
 });
+
+it('SE-ADAPTERS-5.1 never sends a named save to a replacement version store', async () => {
+  const { result, rerender, props, host } = await openVersions();
+  const create = vi.fn(requireDefined(host.versions.create));
+  const saving = result.current.saveVersion('Requested in the old store');
+  rerender({ ...props, versions: { ...host.versions, create } });
+  let saved = true;
+  await act(async () => {
+    saved = await saving;
+  });
+  expect(create).not.toHaveBeenCalled();
+  expect(saved).toBe(false);
+});
+
+it('SE-ADAPTERS-5.1 keeps an open-version request with the reader who started it', async () => {
+  const { result, rerender, props, host } = await openVersions();
+  let complete!: () => void;
+  const held = new Promise<void>((resolve) => {
+    complete = resolve;
+  });
+  const load = vi.fn(async (id: string, revision: string) => {
+    await held;
+    return host.versions.load(id, revision);
+  });
+  const versions = { ...host.versions, load };
+  rerender({ ...props, versions });
+  act(() => result.current.openPanel('history'));
+  await waitFor(() => expect(result.current.versionList.versions).toHaveLength(1));
+  const opening = result.current.openVersion(result.current.versionList.versions[0]);
+  await waitFor(() => expect(load).toHaveBeenCalledOnce());
+  const identity = createMemoryHost({ reader: { id: 'new', name: 'New reader' } }).identity;
+  rerender({ ...props, versions, identity });
+  await act(async () => {
+    complete();
+    await opening;
+  });
+  expect(result.current.viewedVersion).toBeNull();
+});

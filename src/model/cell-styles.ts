@@ -7,8 +7,12 @@ export function parseCellStyle(style: string | undefined): Record<string, string
   const properties: Record<string, string> = {};
   for (const declaration of style?.split(';') ?? []) {
     const colon = declaration.indexOf(':');
-    if (colon >= 0)
-      properties[declaration.slice(0, colon).trim()] = declaration.slice(colon + 1).trim();
+    if (colon >= 0) {
+      const key = declaration.slice(0, colon).trim();
+      // A repeated shorthand must still override any longhands between its two declarations.
+      if (Object.hasOwn(properties, key)) delete properties[key];
+      properties[key] = declaration.slice(colon + 1).trim();
+    }
   }
   return properties;
 }

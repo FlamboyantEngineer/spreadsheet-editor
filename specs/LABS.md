@@ -32,9 +32,11 @@ Verification: `src/tooling/labs-startup.test.ts`, existing browser labs tests.
 
 The labs index shall link to minimal, embedded, full editor, host integration and large worksheet pages. Each page uses the public ui-components lab bar and settings controls; selections follow navigation. Minimal provides the editable grid and sheet bar, embedded provides compact tools inside an application-owned workspace, full provides all menus and review commands, host integration demonstrates lifecycle and authoritative result contracts, and the large worksheet holds 10,000 cells (or `?rows=` rows of 25 columns) for the grid budgets in SE-PERF-1.1. Reference presentation must keep formula entry, address and formatting controls usable at desktop/tablet/mobile widths without horizontal page overflow. Generic field labels remain accessible while compact chrome omits visible labels and empty feedback rows.
 
-Choosing a new document insertion or resetting the full lab cancels a pending table preview. A delayed calculation must leave the newer preview visible. Excel import and export show each conversion warning with its disposition and example cells. An exported download and its report come from the same conversion. If a newer export starts while another is pending, the download and report follow the newer request.
+The index loads its navigation and settings without downloading the editor demos. When the full lab simulates a collaborator lock, switching the acting reader shows the other person’s lock.
 
-Implementation: `labs/src/main.tsx`, `labs/src/full-lab.tsx`, `labs/src/host-lab.tsx`, `labs/src/large-lab.tsx`, `labs/src/excel-lab.tsx`.
+Choosing a new document insertion or resetting the full lab cancels a pending table preview. A delayed calculation must leave the newer preview visible. Excel import and export show the HTTP status if a failed request has no usable error message. They show each conversion warning with its disposition and example cells. An exported download and its report come from the same conversion. Starting another export retires the previous download and its report, including when the replacement fails. If a newer export starts while another is pending, the download and report follow the newer request.
+
+Implementation: `labs/src/main.tsx`, `labs/src/editor-demos.tsx`, `labs/src/full-lab.tsx`, `labs/src/host-lab.tsx`, `labs/src/large-lab.tsx`, `labs/src/excel-lab.tsx`.
 
 Verification: `e2e/labs.spec.ts` at 1440, 768 and 390 pixels, plus `e2e/editor.spec.ts`.
 

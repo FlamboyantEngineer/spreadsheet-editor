@@ -1,6 +1,7 @@
 import { applyCells, lineIndex } from './operation-cells.js';
 import { delta, equal, sheetOf, WorkbookOperationConflict } from './operation-delta.js';
 import type { LinePreparation, WorkbookOperation, WorksheetGeometry } from './operations.js';
+import { checkConcurrentSuggestions } from './pending-suggestions.js';
 import { requireDefined } from './require-defined.js';
 import { changeWorkbookStructure } from './structure.js';
 import { assertWorkbook, copyWorkbook, type Workbook, type Worksheet } from './workbook.js';
@@ -138,6 +139,7 @@ const reviewLists = (value: Pick<Workbook, 'comments' | 'suggestions'>) => ({
 });
 
 function applyAnnotations({ next }: ApplyState, operation: Operation<'annotations'>) {
+  checkConcurrentSuggestions(next, operation);
   const value = delta(
     reviewLists(next),
     { before: reviewLists(operation.before), after: reviewLists(operation.after) },
@@ -152,10 +154,11 @@ function applyAnnotations({ next }: ApplyState, operation: Operation<'annotation
 function applyMerges(state: ApplyState, operation: Operation<'merges'>) {
   const sheet = sheetOf(state.next, operation.sheetId);
   const layout = state.lineLayouts.get(sheet.id);
-  const before =
-    layout && equal(operation.before, layout.beforeMerges)
-      ? (layout.merges ?? {})
-      : operation.before;
+  let before = operation.before;
+  if (layout?.beforeMerges && equal(before, layout.beforeMerges)) {
+    before = layout.merges;
+    delete layout.beforeMerges;
+  }
   const merges = delta(
     sheet.mergeCells ?? {},
     { before: before ?? {}, after: operation.after ?? {} },
@@ -174,8 +177,11 @@ function applyGeometry(state: ApplyState, operation: Operation<'geometry'>) {
     rows: sheet.rows,
     freezeColumns: sheet.freezeColumns,
   };
-  const before =
-    layout && equal(operation.before, layout.beforeGeometry) ? layout.geometry : operation.before;
+  let before = operation.before;
+  if (layout?.beforeGeometry && equal(before, layout.beforeGeometry)) {
+    before = layout.geometry;
+    delete layout.beforeGeometry;
+  }
   const merged = delta(
     geometry,
     { before, after: operation.after },

@@ -48,11 +48,13 @@ Verification: `src/calculation/evaluator.test.ts`, `src/model/formula-references
 
 `CalculationProvider.calculate(workbook, options, signal)` returns a versioned result. The HTTP provider posts a versioned request with a per-provider request id, and validates the response id, workbook dimensions, error tokens and rational fields. Exact numerator/denominator strings, temperature tags, provenance, captured host JSON and dependency keys survive transport unchanged. Response validation checks every numeric value, captured operand and dependency tuple. A result claiming formula-only dependency scope must include every authored formula and exclude value cells. An already-aborted HTTP request does not start transport. An unknown time zone is an invalid request (400). Cell keys use canonical JSON array serialization. Host JSON contains finite primitives, arrays or plain objects, with a depth limit of 32 and transport byte limits.
 
-`handleCalculationRequest` accepts Fetch-standard Requests and returns Responses. It accepts POST requests with the `application/json` media type, including media type parameters, bounds streaming request bodies, validates inputs and caps requested limits at server ceilings. The transport has independent byte limits. The default request limit is 64 bytes per cell of the server's `maxCells` and the default response limit is 256 bytes per cell of the client's requested `maxCells`. Each default leaves at least 1 KiB for framing small workbooks. Hosts may set explicit limits for larger serialized values and metadata. A refused request gets `413` with `limit` set to `requestBytes` (the body was too large) or `workbook` (a workbook or calculation limit), and a `detail` message. Both sides validate cells against one list of error codes. Authentication and routing are supplied by the host. No server state or global arithmetic context is shared between requests.
+`handleCalculationRequest` accepts Fetch-standard Requests and returns Responses. It accepts POST requests with the `application/json` media type, including media type parameters, bounds streaming request bodies, validates inputs and caps requested limits at server ceilings. The HTTP provider settles when its caller aborts, even before headers arrive from a host-supplied transport. It cancels any late response, active body read, or unread HTTP error body. Transport errors retain their original status or cancellation reason. The transport has independent byte limits. The default request limit is 64 bytes per cell of the server's `maxCells` and the default response limit is 256 bytes per cell of the client's requested `maxCells`. Each default leaves at least 1 KiB for framing small workbooks. Hosts may set explicit limits for larger serialized values and metadata. A refused request gets `413` with `limit` set to `requestBytes` (the body was too large) or `workbook` (a workbook or calculation limit), and a `detail` message. Both sides validate cells against one list of error codes. Authentication and routing are supplied by the host. No server state or global arithmetic context is shared between requests.
 
 Implementation: `src/calculation/provider.ts`, `src/calculation/http.ts`.
 
-Verification: `src/calculation/http.test.ts`, `e2e/editor.spec.ts` (SE-UI-2.1).
+Verification: `src/calculation/operand-fidelity.test.ts`, `src/calculation/http.test.ts`, `e2e/editor.spec.ts` (SE-UI-2.1).
+
+Native and HTTP calculations share the capture limits of 256 characters per resolved operand name, 200,000 per formula and 100,000 distinct captures per workbook. A capture exceeding a limit produces a local `#LIMIT!` error and other cells remain available.
 
 ## SE-CALC-4 - Quantities and calendar values
 
@@ -74,9 +76,11 @@ Calendar values remain rational serials. DATE resolves month and day overflow in
 
 Implementation: `src/calculation/values.ts`, `src/calculation/units.ts`, `src/calculation/unit-catalog.ts`, `src/calculation/calendar.ts`, `src/calculation/evaluator.ts`, `src/calculation/http.ts`.
 
-Verification: `src/calculation/quantity-metadata.test.ts`, `src/calculation/units.test.ts`, `src/calculation/dimensional-arguments.test.ts`, `src/calculation/calendar-boundaries.test.ts`, `src/calculation/summary.test.ts`, `src/calculation/core-numeric-corpus.test.ts`, HTTP/provider tests and Excel stored-context tests.
+Verification: `src/calculation/operand-fidelity.test.ts`, `src/calculation/quantity-metadata.test.ts`, `src/calculation/units.test.ts`, `src/calculation/dimensional-arguments.test.ts`, `src/calculation/calendar-boundaries.test.ts`, `src/calculation/summary.test.ts`, `src/calculation/core-numeric-corpus.test.ts`, HTTP/provider tests and Excel stored-context tests.
 
 An accepted prefixed unit keeps its physical kind. A standalone unit raised to its first power retains both its physical kind and conversion offset. Compound products and quotients apply the scale of an affine unit. NOW and TODAY share one captured set of zoned calendar fields per calculation and apply the actual year at the serial calendar boundary.
+
+An explicit seven-axis vector of zeroes without a physical kind behaves like a scalar in function arguments and unit-formatted formulas. TIME combines its supported integer hour, minute and second arguments exactly before reducing to a day fraction.
 
 ## SE-CALC-5 - Portable function semantics and dependencies
 
@@ -96,9 +100,11 @@ SUMPRODUCT and the multi-criteria IFS aggregates require matching row and column
 
 Implementation: `src/calculation/evaluator.ts`, `src/calculation/extended-functions.ts`, `src/calculation/text-format.ts`, `src/calculation/rational.ts`.
 
-Verification: `src/calculation/core-numeric-corpus.test.ts`, `src/calculation/quantity-metadata.test.ts`, `src/calculation/parity.test.ts`, `src/calculation/catalog.test.ts`, `src/calculation/evaluator.test.ts` and `src/calculation/publication.test.ts` (SE-4).
+Verification: `src/calculation/operand-fidelity.test.ts`, `src/calculation/core-numeric-corpus.test.ts`, `src/calculation/quantity-metadata.test.ts`, `src/calculation/parity.test.ts`, `src/calculation/catalog.test.ts`, `src/calculation/evaluator.test.ts` and `src/calculation/publication.test.ts` (SE-4).
 
 ROW and COLUMN use the top-left coordinate of a rectangular or whole-line reference, including reversed ranges. TRIM removes and collapses ordinary ASCII spaces while preserving nonbreaking spaces, tabs and line breaks. In conditional aggregates, a literal error code matches that error in the criteria range. Other equality and wildcard predicates can pass over error cells. Ordered text criteria compare text cells. Errors in the criterion itself propagate.
+
+MEDIAN counts booleans and numeric text supplied directly, ignores them in references and propagates invalid direct text. Lookup keys compare within their number, text or boolean type and skip empty search cells. SWITCH propagates a target error before evaluating case expressions. UNICODE returns `#VALUE!` for text containing an unpaired surrogate.
 
 ## SE-CALC-6 - Exact locale and currency formatting
 

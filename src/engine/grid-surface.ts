@@ -23,6 +23,7 @@ import {
   focusJSpreadsheetWorksheet,
   releaseJSpreadsheetKeyboardOwner,
 } from './jspreadsheet-measures.js';
+import { startDoubleClickFill } from './native-fill.js';
 
 type Surface = HTMLDivElement;
 /** What the surface shows now: its outlines and the clip box they are drawn in. */
@@ -69,6 +70,25 @@ function releaseOnBlur(context: GridSurfaceContext, event: FocusEvent<Surface>) 
   context.controller.releaseKeyboard();
 }
 
+/**
+ * Close the native editor before CE blurs it to navigate. A refused commit keeps the
+ * same focused input, its blur handler and the selection for a retry or cancellation.
+ */
+function commitBeforeNavigation(context: GridSurfaceContext, event: KeyboardEvent<Surface>) {
+  if (event.defaultPrevented || event.altKey || !['Enter', 'Tab'].includes(event.key)) return;
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement)) return;
+  const onBlur = input.onblur;
+  try {
+    context.controller.commitDraft?.();
+  } catch (error) {
+    input.onblur = onBlur;
+    event.preventDefault();
+    event.stopPropagation();
+    context.latest.current.onError?.(error);
+  }
+}
+
 function keyDown(context: GridSurfaceContext, event: KeyboardEvent<Surface>) {
   if (!ownKeyboard(context, event.target)) return;
   const inCell = context.inCell.current;
@@ -78,8 +98,10 @@ function keyDown(context: GridSurfaceContext, event: KeyboardEvent<Surface>) {
     event.stopPropagation();
     return;
   }
-  if (inCell) context.native.onKey(event);
-  else if (cellNavigation.has(event.key)) {
+  if (inCell) {
+    context.native.onKey(event);
+    commitBeforeNavigation(context, event);
+  } else if (cellNavigation.has(event.key)) {
     context.selectedHeader.current = null;
     if (event.key === 'Tab') {
       // A grid is one stop in the surrounding page's tab order. The vendor uses arrows to navigate.
@@ -108,6 +130,8 @@ function doubleClick(
   event: MouseEvent<Surface>,
 ) {
   if (context.commentClick.current) clearTimeout(context.commentClick.current);
+  const engine = context.worksheet();
+  if (engine && startDoubleClickFill(engine, event.nativeEvent)) return;
   const cell = pickCell(context, event);
   if (!cell) return;
   const locked = selectionLock(

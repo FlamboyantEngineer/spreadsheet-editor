@@ -1,13 +1,15 @@
 'use client';
 
 import { type RefObject, useEffect, useEffectEvent, useState } from 'react';
-import { type CellSelection, selectionAddress } from '../model/editing.js';
+import { type CellSelection, selectionAddress, selectionCells } from '../model/editing.js';
 import type { WorkbookIdFactory } from '../model/extent.js';
+import { findPendingSuggestion } from '../model/pending-suggestions.js';
 import {
   addComment,
   addWorkbookComment,
   decideSuggestionWithOperations,
   findOpenComment,
+  replyToSuggestion,
   type ReviewStamp,
 } from '../model/review.js';
 import { parseSpreadsheetRange } from '../model/spreadsheet-addressing.js';
@@ -75,8 +77,10 @@ interface CommentInputs extends CommentNavigation {
   sheet: Worksheet;
   selection: CellSelection;
   canComment: boolean;
+  reviewing: boolean;
   canDecide: boolean;
   openPanel: (id: string) => void;
+  focusSuggestion: (id: string) => void;
   commit: (next: Workbook, label?: string, options?: CommitOptions) => void;
   stamp: () => ReviewStamp;
   idFactory?: WorkbookIdFactory | undefined;
@@ -103,6 +107,12 @@ function commentedWorkbook(
     : addComment(workbook, { sheetId, range: selectionAddress(selection), text, idFactory }, meta);
 }
 
+function proposalAtSelection(workbook: Workbook, sheet: Worksheet, selection: CellSelection) {
+  if (!workbook.suggestions?.length) return;
+  const addresses = new Set(selectionCells(selection).map((cell) => cell.address));
+  return findPendingSuggestion(workbook, new Map([[sheet.id, addresses]]))?.suggestion;
+}
+
 /** Comment threads and suggestion decisions: the composer, the open thread and reply drafts. */
 export function useComments({
   workbook,
@@ -110,7 +120,9 @@ export function useComments({
   selection,
   initialCommentId,
   canComment,
+  reviewing,
   canDecide,
+  focusSuggestion,
   grid,
   select,
   openPanel,
@@ -118,12 +130,14 @@ export function useComments({
   stamp,
   idFactory,
 }: CommentInputs) {
-  const { commentComposer, setCommentComposer, activeCommentId, setActiveCommentId, openComment } =
-    useOpenComment({ workbook, initialCommentId, grid, select });
+  const conversation = useOpenComment({ workbook, initialCommentId, grid, select });
+  const { setCommentComposer, setActiveCommentId, openComment } = conversation;
   const [commentScope, setCommentScope] = useState<'range' | 'workbook'>('range');
   const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   function beginComment() {
     if (!canComment) return;
+    const proposal = reviewing && proposalAtSelection(workbook, sheet, selection);
+    if (proposal) return focusSuggestion(proposal.id);
     const existing = findOpenComment(workbook, sheet.id, selectionAddress(selection));
     if (existing) {
       openComment(existing.id);
@@ -145,15 +159,17 @@ export function useComments({
     if (!canComment) return;
     const meta = stamp();
     const target = { scope: commentScope, sheetId: sheet.id, selection, idFactory };
-    commit(commentedWorkbook(workbook, target, { text, meta }), 'Add comment', {
+    const proposal =
+      reviewing && commentScope === 'range' && proposalAtSelection(workbook, sheet, selection);
+    const next = proposal
+      ? replyToSuggestion(workbook, { id: proposal.id, text }, meta)
+      : commentedWorkbook(workbook, target, { text, meta });
+    commit(next, proposal ? 'Reply to suggestion' : 'Add comment', {
       historyPermission: 'comment',
     });
     setCommentComposer(false);
-    if (commentScope === 'range') setActiveCommentId(meta.id);
-  }
-  function openSuggestion(id: string) {
-    const item = workbook.suggestions?.find((suggestion) => suggestion.id === id);
-    if (item?.commentThreadId) openComment(item.commentThreadId);
+    if (proposal) focusSuggestion(proposal.id);
+    else if (commentScope === 'range') setActiveCommentId(meta.id);
   }
   function decide(id: string, action: 'accepted' | 'rejected') {
     if (!canDecide) return;
@@ -165,18 +181,13 @@ export function useComments({
     });
   }
   return {
-    commentComposer,
-    setCommentComposer,
+    ...conversation,
     commentScope,
-    activeCommentId,
-    setActiveCommentId,
     replyDrafts,
     setReplyDrafts,
-    openComment,
     beginComment,
     beginWorkbookComment,
     postComment,
-    openSuggestion,
     decide,
   };
 }

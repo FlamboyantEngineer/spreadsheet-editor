@@ -33,6 +33,21 @@ async function json(file) {
   return JSON.parse(await readFile(file, 'utf8'));
 }
 
+async function packageProblem(root, location, expected, recorded) {
+  if (
+    !recorded ||
+    ['version', 'resolved', 'integrity'].some((key) => expected[key] !== recorded[key])
+  )
+    return `${location.slice(13)} is missing or out of date`;
+  try {
+    const actual = await json(join(root, location, 'package.json'));
+    if (actual.version !== expected.version) return `${location.slice(13)} has the wrong version`;
+  } catch {
+    return `${location.slice(13)} is incomplete`;
+  }
+  return null;
+}
+
 async function installationProblem(root, manifest, lock) {
   const direct = { ...manifest.dependencies, ...manifest.devDependencies };
   for (const section of ['dependencies', 'devDependencies']) {
@@ -53,20 +68,18 @@ async function installationProblem(root, manifest, lock) {
       !expected.link &&
       (!expected.optional || Object.hasOwn(direct, location.slice(13))),
   );
-  // Opening every manifest at once can exhaust the process file limit on a healthy tree.
-  for (const [location, expected] of required) {
-    const recorded = installed.packages?.[location];
-    if (
-      !recorded ||
-      ['version', 'resolved', 'integrity'].some((key) => expected[key] !== recorded[key])
-    )
-      return `${location.slice(13)} is missing or out of date`;
-    try {
-      const actual = await json(join(root, location, 'package.json'));
-      if (actual.version !== expected.version) return `${location.slice(13)} has the wrong version`;
-    } catch {
-      return `${location.slice(13)} is incomplete`;
-    }
+  // Limit simultaneous opens on low-descriptor systems while batching reads of independent manifests.
+  const batchSize = 8;
+  for (let start = 0; start < required.length; start += batchSize) {
+    const problems = await Promise.all(
+      required
+        .slice(start, start + batchSize)
+        .map(([location, expected]) =>
+          packageProblem(root, location, expected, installed.packages?.[location]),
+        ),
+    );
+    const problem = problems.find(Boolean);
+    if (problem) return problem;
   }
   // A separate process avoids retaining a broken/wrong-platform bundler in Node's import cache
   // before npm repairs it. Resolve prepared assets without importing browser-only modules.

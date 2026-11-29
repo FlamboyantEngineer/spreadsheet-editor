@@ -1,11 +1,16 @@
+import { changedAddresses } from './cell-operations.js';
 import type { WorkbookIdFactory } from './extent.js';
 import { equal } from './operation-delta.js';
 import { annotationOperation, type WorkbookOperation } from './operations.js';
+import { checkPendingTargets } from './pending-suggestions.js';
+import { retainProposalWithdrawalLocks } from './proposal-withdrawal.js';
 import { requireDefined } from './require-defined.js';
 import type { ReviewStamp, SuggestedCellChange } from './review.js';
 import { acceptSuggestion, recordProvenance, writeSuggestedCell } from './review-acceptance.js';
-import { formatSpreadsheetAddress, parseSpreadsheetAddress } from './spreadsheet-addressing.js';
+import { parseSpreadsheetAddress } from './spreadsheet-addressing.js';
 import type { StructureChange } from './structure.js';
+import { linkedThread, openSuggestionThread } from './suggestion-discussion.js';
+export { replyToSuggestion } from './suggestion-discussion.js';
 import { assertWorkbook, copyWorkbook, type Workbook, type Worksheet } from './workbook.js';
 
 type Point = { x: number; y: number };
@@ -51,20 +56,28 @@ function changedIdentities(previous: Worksheet[], next: Worksheet[]): boolean {
   });
 }
 
-/** Every address either version of a sheet authors, metadata first, then values. */
+/** Keep the discussion's original cell order: styles, formats, overrides, then new and removed data. */
 function suggestedAddresses(sheet: Worksheet, after: Worksheet): Set<string> {
-  const addresses = new Set([
-    ...Object.keys(sheet.style ?? {}),
-    ...Object.keys(after.style ?? {}),
-    ...Object.keys(sheet.formats ?? {}),
-    ...Object.keys(after.formats ?? {}),
-    ...Object.keys(sheet.inputValues ?? {}),
-    ...Object.keys(after.inputValues ?? {}),
-  ]);
-  for (const version of [after, sheet])
-    version.data.forEach((row, y) =>
-      row.forEach((_value, x) => addresses.add(formatSpreadsheetAddress(x, y))),
-    );
+  const changed = changedAddresses(sheet, after);
+  if (changed.size < 2) return changed;
+  const addresses = new Set<string>();
+  for (const map of [
+    sheet.style,
+    after.style,
+    sheet.formats,
+    after.formats,
+    sheet.inputValues,
+    after.inputValues,
+  ])
+    for (const address of Object.keys(map ?? {}))
+      if (changed.delete(address)) addresses.add(address);
+  const removed: string[] = [];
+  for (const address of changed) {
+    const { x, y } = requireDefined(parseSpreadsheetAddress(address));
+    if (x < (after.data[y]?.length ?? 0)) addresses.add(address);
+    else removed.push(address);
+  }
+  for (const address of removed) addresses.add(address);
   return addresses;
 }
 
@@ -114,76 +127,6 @@ const cellChanges = (workbook: Workbook, candidate: Workbook): SuggestedCellChan
     );
   });
 
-const changeKey = (change: SuggestedCellChange) => JSON.stringify([change.sheetId, change.address]);
-const changeKeys = (entries: SuggestedCellChange[]) => entries.map(changeKey).sort().join('|');
-
-/** The actor's own pending cell suggestion on exactly these cells, which a new edit refreshes. */
-const pendingMatch = (workbook: Workbook, changes: SuggestedCellChange[], actorId: string) =>
-  workbook.suggestions?.find(
-    (item) =>
-      item.status === 'pending' &&
-      !item.outdated &&
-      !item.structure &&
-      item.author.id === actorId &&
-      changeKeys(item.changes) === changeKeys(changes),
-  );
-
-/** A refreshed cell keeps its original before state and takes each side the new edit changed. */
-function refreshedChange(
-  existing: ReadonlyMap<string, SuggestedCellChange>,
-  change: SuggestedCellChange,
-) {
-  const before = requireDefined(existing.get(changeKey(change)));
-  const inputChanged =
-    change.after !== change.before || !equal(change.afterInputValue, change.beforeInputValue);
-  return {
-    ...before,
-    after: inputChanged ? change.after : before.after,
-    afterInputValue: inputChanged ? change.afterInputValue : before.afterInputValue,
-    afterStyle: change.afterStyle !== change.beforeStyle ? change.afterStyle : before.afterStyle,
-    afterFormat: !equal(change.afterFormat, change.beforeFormat)
-      ? change.afterFormat
-      : before.afterFormat,
-  };
-}
-
-/** A cell discussion covers its changes on the first sheet; structure concerns the workbook. */
-function suggestionAnchor(changes: SuggestedCellChange[]) {
-  const anchor = changes[0];
-  if (!anchor) return { scope: 'workbook' as const };
-  let { x: x1, y: y1 } = requireDefined(parseSpreadsheetAddress(anchor.address));
-  let x2 = x1,
-    y2 = y1;
-  for (const change of changes) {
-    if (change.sheetId !== anchor.sheetId) continue;
-    const { x, y } = requireDefined(parseSpreadsheetAddress(change.address));
-    x1 = Math.min(x1, x);
-    y1 = Math.min(y1, y);
-    x2 = Math.max(x2, x);
-    y2 = Math.max(y2, y);
-  }
-  const range =
-    formatSpreadsheetAddress(x1, y1) +
-    (x1 === x2 && y1 === y2 ? '' : ':' + formatSpreadsheetAddress(x2, y2));
-  return { sheetId: anchor.sheetId, range };
-}
-
-function openSuggestionThread(
-  next: Workbook,
-  changes: SuggestedCellChange[],
-  { summary, stamp }: { summary: string; stamp: ReviewStamp },
-) {
-  (next.comments ??= []).push({
-    id: stamp.id + '-thread',
-    ...suggestionAnchor(changes),
-    state: 'open',
-    suggestion: stamp.id,
-    entries: [
-      { id: stamp.id + '-post', author: stamp.actor.id, text: summary, createdAt: stamp.time },
-    ],
-  });
-}
-
 /** A review edit records a proposal; canonical data does not change until acceptance. */
 export function proposeWorkbookChange(
   workbook: Workbook,
@@ -198,15 +141,7 @@ export function proposeWorkbookChange(
     changedIdentities(workbook.worksheets, candidate.worksheets);
   const changes = structural ? [] : cellChanges(workbook, candidate);
   if (!structural && !changes.length) return workbook;
-  const existing = structural ? undefined : pendingMatch(next, changes, stamp.actor.id);
-  if (existing) {
-    const previous = new Map(existing.changes.map((change) => [changeKey(change), change]));
-    existing.updatedAt = stamp.time;
-    existing.summary = summary;
-    existing.changes = changes.map((change) => refreshedChange(previous, change));
-    assertWorkbook(next);
-    return next;
-  }
+  checkPendingTargets(workbook, changes);
   next.suggestions = [
     ...(next.suggestions ?? []),
     {
@@ -271,8 +206,7 @@ export function decideSuggestionWithOperations(
     suggestion = requireDefined(requireDefined(next.suggestions).find((item) => item.id === id));
     recordProvenance(next, suggestion);
   }
-  const threadId = suggestion.commentThreadId;
-  const linked = next.comments?.find((thread) => thread.id === threadId);
+  const linked = linkedThread(next, suggestion);
   if (linked) {
     linked.state = 'resolved';
     linked.resolvedBy = stamp.actor.id;
@@ -287,6 +221,7 @@ export function decideSuggestionWithOperations(
   suggestion.status = decision;
   suggestion.decidedBy = { ...stamp.actor };
   suggestion.decidedAt = stamp.time;
+  next = retainProposalWithdrawalLocks(workbook, next);
   assertWorkbook(next);
   if (operations && movedAnnotations) operations.push(annotationOperation(movedAnnotations, next));
   else if (decision === 'accepted' && hasStructure)

@@ -75,5 +75,7 @@ export interface EditorCore extends ReturnType<typeof editorAccess> {
   setNotice(message: string | null): void;
   warn(message: string): void;
   setPanel(id: string | null): void;
+  setSuggestionDiscussion(id: string | null): void;
+  focusSuggestion(id: string): void;
   setPanelOpen(open: boolean): void;
 }

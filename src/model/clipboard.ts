@@ -1,4 +1,5 @@
 import { writeAuthoredCellState } from './authored-cell.js';
+import { pasteSize } from './clipboard-size.js';
 import {
   type CellPlacement,
   type CellSelection,
@@ -69,27 +70,6 @@ export interface PastePlacement extends CellPlacement {
   destination?: CellSelection | undefined;
 }
 
-/** The size of the pasted block: the whole selection when the copy tiles it, else the copy's. */
-function pasteSize(
-  copy: SpreadsheetCopy,
-  { sourceWidth, sourceHeight }: { sourceWidth: number; sourceHeight: number },
-  destination: CellSelection,
-) {
-  const selected = normalizeSelection(destination),
-    selectedWidth = selected.x2 - selected.x1 + 1,
-    selectedHeight = selected.y2 - selected.y1 + 1;
-  const tile =
-    !copy.cut &&
-    selectedWidth >= sourceWidth &&
-    selectedHeight >= sourceHeight &&
-    selectedWidth % sourceWidth === 0 &&
-    selectedHeight % sourceHeight === 0;
-  return {
-    width: tile ? selectedWidth : sourceWidth,
-    height: tile ? selectedHeight : sourceHeight,
-  };
-}
-
 function assertOriginalCutLines(source: Sheet, copy: SpreadsheetCopy) {
   if (
     copy.rowIds?.some((id, offset) => source.rowIds?.[copy.selection.y1 + offset] !== id) ||
@@ -148,10 +128,8 @@ export function pasteSpreadsheetCopy(
   copy: SpreadsheetCopy,
   { sheetId, x, y, destination = { x1: x, y1: y, x2: x, y2: y }, idFactory }: PastePlacement,
 ): Workbook {
-  const sourceWidth = copy.cells.reduce((width, row) => Math.max(width, row.length), 0),
-    sourceHeight = copy.cells.length;
-  if (!sourceWidth || !sourceHeight) return copyWorkbook(workbook);
-  const { width, height } = pasteSize(copy, { sourceWidth, sourceHeight }, destination);
+  const { sourceWidth, sourceHeight, width, height } = pasteSize(copy, destination);
+  if (!width || !height) return copyWorkbook(workbook);
   normalizeSelection({ x1: x, y1: y, x2: x + width - 1, y2: y + height - 1 });
   if (width * height > DEFAULT_WORKBOOK_LIMITS.maxCells)
     throw new RangeError('Paste exceeds the cell limit.');

@@ -2,8 +2,10 @@
 
 import { Popover } from '@flamboyantengineer/ui-components/popover';
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
+import { findPendingSuggestion } from '../model/pending-suggestions.js';
 import { findOpenComment } from '../model/review.js';
 import { formatSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
+import { linkedThread } from '../model/suggestion-discussion.js';
 import { CommentsPanel } from './comments-panel.js';
 import type { SpreadsheetEditorController } from './use-editor.js';
 
@@ -36,18 +38,14 @@ export function openCellComment(
   { x, y }: { x: number; y: number },
 ) {
   const address = formatSpreadsheetAddress(x, y);
-  const thread = findOpenComment(e.workbook, e.sheet.id, address);
-  if (thread) {
-    e.openComment(thread.id);
-    return;
-  }
-  const suggestion = e.workbook.suggestions?.find(
-    (item) =>
-      item.status === 'pending' &&
-      !item.outdated &&
-      item.changes.some((change) => change.sheetId === e.sheet.id && change.address === address),
-  );
-  if (suggestion) e.openSuggestion(suggestion.id);
+  const targets = new Map([[e.sheet.id, new Set([address])]]);
+  const proposal = findPendingSuggestion(e.workbook, targets)?.suggestion;
+  const regular = findOpenComment(e.workbook, e.sheet.id, address);
+  if (proposal && (e.mode === 'review' || !regular)) {
+    const thread = linkedThread(e.workbook, proposal);
+    if (thread) e.openComment(thread.id);
+    else e.focusSuggestion(proposal.id);
+  } else if (regular) e.openComment(regular.id);
 }
 
 /** The open comment thread or new comment, in a bubble beside its cell. */

@@ -8,6 +8,34 @@ import { createWorkbook } from '../model/workbook.js';
 import { createLinkedSpreadsheetInsertion, updateLinkedSpreadsheetInsertion } from './linked.js';
 
 describe('SE-DOC-3.1: linked authoritative captures', () => {
+  it('retains the source reference provided by a host class across capture and refresh', () => {
+    class HostSource {
+      constructor(readonly label: string) {}
+      get id() {
+        return 'source';
+      }
+      get revision() {
+        return 'r1';
+      }
+    }
+    const workbook = createWorkbook([['value']]);
+    const publication: ExternalCalculationSnapshot = {
+      inputKey: workbookCalculationKey(workbook),
+      revision: 1,
+      status: 'ready',
+      result: calculateWorkbook(workbook),
+    };
+    const source = new HostSource('Host label');
+    const captured = createLinkedSpreadsheetInsertion(workbook, publication, { source });
+    expect(captured.source).toMatchObject({ id: 'source', revision: 'r1', label: 'Host label' });
+    const refreshed = updateLinkedSpreadsheetInsertion(captured, {
+      workbook,
+      publication,
+      source,
+      expectedRevision: 'r1',
+    });
+    expect(refreshed.source).toEqual(captured.source);
+  });
   it('captures a clipped merge and detaches the publication from its source', () => {
     const workbook = createWorkbook([['Title']]);
     workbook.worksheets[0].mergeCells = { A1: [2, 2] };

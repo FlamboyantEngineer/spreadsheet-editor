@@ -19,8 +19,6 @@ export interface LazyCall {
 /** A call of a built-in function whose arguments are evaluated before it runs. */
 export interface EagerCall extends LazyCall {
   readonly args: readonly Value[];
-  /** Every argument's cells, in order. */
-  readonly flat: readonly CellValue[];
 }
 export type LazyFunction = (call: LazyCall) => Value;
 export type EagerFunction = (call: EagerCall) => Value;

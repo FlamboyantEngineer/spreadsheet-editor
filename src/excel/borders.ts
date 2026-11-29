@@ -25,11 +25,16 @@ export function borderStroke(style: ExcelJS.BorderStyle): string | undefined {
 function excelBorder(value: string, foreground?: string): Partial<ExcelJS.Border> {
   const token = /#(?:[a-f0-9]{6}|[a-f0-9]{3})\b|\bcurrentColor\b/i.exec(value)?.[0];
   const color = token?.startsWith('#') ? token : (foreground ?? '#000000');
-  const stroke = value.replace(token ?? '', '').trim();
+  const parts = value
+    .replace(token ?? '', '')
+    .trim()
+    .toLowerCase()
+    .split(/\s+/);
   // Only a whole zero-width or hidden token removes the edge; fractional widths such as 0.5px remain.
-  if (stroke.split(/\s+/).some((part) => /^(?:none|hidden|0+(?:\.0+)?(?:[a-z]+)?)$/i.test(part)))
+  if (parts.some((part) => /^(?:none|hidden|[+-]?(?:0+(?:\.0+)?|\.0+)(?:[a-z]+)?)$/i.test(part)))
     return {};
-  return { style: styles.get(stroke) ?? 'thin', color: argb(color) };
+  const stroke = styles.get(parts.join(' ')) ?? styles.get(parts.reverse().join(' '));
+  return { style: stroke ?? 'thin', color: argb(color) };
 }
 
 /** A later border declaration can overwrite individual edges, and later edges override the shorthand. */

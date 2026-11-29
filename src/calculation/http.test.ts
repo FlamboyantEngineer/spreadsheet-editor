@@ -223,3 +223,87 @@ it('SE-CALC-5.1: unsupported TEXT masks return typed errors that survive provide
   expect(calculateWorkbook(workbook).worksheets[0].values[0]).toEqual(expected);
   expect((await server.calculate(workbook)).worksheets[0].values[0]).toEqual(expected);
 });
+
+it('SE-CALC-3.1: cancels a pending response-body read and rejects with the caller’s reason', async () => {
+  let pulled = () => {};
+  const reading = new Promise<void>((resolve) => {
+    pulled = resolve;
+  });
+  let finish = () => {};
+  let cancelled = false;
+  const body = new ReadableStream<Uint8Array>(
+    {
+      start(controller) {
+        finish = () => controller.close();
+      },
+      pull() {
+        pulled();
+      },
+      cancel() {
+        cancelled = true;
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  const control = new AbortController();
+  const reason = new Error('another workbook is open');
+  const provider = createHttpCalculator('https://example.test', {
+    fetch: async () => new Response(body),
+  });
+  const pending = provider.calculate(createWorkbook(), {}, control.signal);
+  const rejection = expect(pending).rejects.toBe(reason);
+  await reading;
+  control.abort(reason);
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  if (!cancelled) finish();
+  await rejection;
+  expect(cancelled).toBe(true);
+});
+
+it('SE-CALC-3.1: releases an unsuccessful response body and preserves its HTTP status', async () => {
+  let cancelled = false;
+  const body = new ReadableStream<Uint8Array>({
+    cancel() {
+      cancelled = true;
+      throw new Error('already closed');
+    },
+  });
+  const provider = createHttpCalculator('https://example.test', {
+    fetch: async () => new Response(body, { status: 503 }),
+  });
+  await expect(provider.calculate(createWorkbook())).rejects.toThrow('HTTP 503');
+  expect(cancelled).toBe(true);
+});
+
+it('SE-CALC-3.1: aborts before headers and releases a response that arrives later', async () => {
+  let respond: (response: Response) => void = () => {};
+  const waiting = new Promise<Response>((resolve) => {
+    respond = resolve;
+  });
+  const control = new AbortController();
+  const reason = new Error('another request superseded this calculation');
+  const provider = createHttpCalculator('https://example.test', { fetch: () => waiting });
+  let rejected: unknown;
+  const request = provider
+    .calculate(createWorkbook(), {}, control.signal)
+    .catch((error: unknown) => {
+      rejected = error;
+    });
+  control.abort(reason);
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  const beforeHeaders = rejected;
+  let cancelled = false;
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('{}'));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  respond(new Response(body));
+  await request;
+  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  expect(beforeHeaders).toBe(reason);
+  expect(cancelled).toBe(true);
+});

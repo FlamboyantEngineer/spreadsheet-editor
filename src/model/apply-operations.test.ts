@@ -7,6 +7,7 @@ import {
   initializeWorkbookIdentities,
   WorkbookOperationConflict,
 } from './apply-operations.js';
+import { mergeSelection } from './editing.js';
 import { materializeWorksheetExtent } from './extent.js';
 import {
   annotationOperation,
@@ -18,8 +19,15 @@ import {
   writeCellsWithOperations,
 } from './operations.js';
 import { requireDefined } from './require-defined.js';
-import { addComment, replyToComment, updateComment } from './review.js';
-import { renameWorksheet } from './structure.js';
+import {
+  addComment,
+  decideSuggestion,
+  proposeWorkbookChange,
+  replyToComment,
+  replyToSuggestion,
+  updateComment,
+} from './review.js';
+import { deleteWorksheet, renameWorksheet } from './structure.js';
 import { copyWorkbook, createWorkbook } from './workbook.js';
 
 const base = () => {
@@ -484,4 +492,164 @@ it('SE-HOST-5.1: reserves an in-flight ID across a synchronous commit and releas
   expect(binding.applyTransaction(baseline, transaction)).toEqual(baseline);
   expect(() => binding.applyTransaction(baseline, transaction)).toThrow('transaction-id');
   expect(commits).toBe(2);
+});
+
+it.each(['row', 'column'] as const)(
+  'SE-HOST-5.1: first-time %s identities protect concurrent edits on a deleted line',
+  (axis) => {
+    const baseline = createWorkbook([
+      ['a', 'b'],
+      ['c', 'd'],
+    ]);
+    const deleted = changeWorkbookStructureWithOperations(
+      baseline,
+      { sheetId: 'sheet-1', materialize: false },
+      { axis, kind: 'delete', index: 0, count: 1 },
+    );
+    const ctx = {
+      baseline,
+      source: 'user' as const,
+      transactionId: 'delete',
+      operations: deleted.operations,
+    };
+    const write = (x: number, y: number) =>
+      writeCellsWithOperations(baseline, [['peer']], { sheetId: 'sheet-1', x, y }).workbook;
+    const conflict = write(0, 0);
+    expect(() => applyWorkbookTransaction(conflict, ctx)).toThrow('modified-line');
+    expect(conflict.worksheets[0].data[0][0]).toBe('peer');
+    const compatible = write(1, 1);
+    expect(applyWorkbookTransaction(compatible, ctx).worksheets[0].data.flat()).toContain('peer');
+  },
+);
+
+it('SE-REVIEW-7.1: simultaneous intersecting proposals reject atomically and disjoint proposals rebase', () => {
+  const baseline = base();
+  const proposal = (reviewer: string, x: number, values: string[]) =>
+    proposeWorkbookChange(
+      baseline,
+      {
+        proposed: writeCellsWithOperations(baseline, [values], { sheetId: 'sheet-1', x, y: 0 })
+          .workbook,
+        summary: 'Change',
+      },
+      stamp(reviewer),
+    );
+  const first = proposal('one', 0, ['first']),
+    bulk = proposal('two', 0, ['second', 'third']);
+  const tx = (workbook: typeof baseline) => ({
+    baseline,
+    transactionId: 'submit',
+    source: 'user' as const,
+    operations: [annotationOperation(baseline, workbook)],
+  });
+  for (const [current, incoming] of [
+    [first, bulk],
+    [bulk, first],
+  ]) {
+    expect(() => applyWorkbookTransaction(current, tx(incoming))).toThrow(
+      'Reply in its discussion',
+    );
+    expect(current.suggestions).toHaveLength(1);
+    expect(current.comments).toHaveLength(1);
+  }
+  const separate = applyWorkbookTransaction(first, tx(proposal('three', 1, ['independent'])));
+  expect(separate.suggestions?.map((s) => s.id)).toEqual(['one', 'three']);
+});
+
+it('SE-REVIEW-7.1: live submissions preserve pending proposals while raw journal replay reproduces legacy history', () => {
+  const original = createWorkbook([['old']]);
+  const propose = (id: string, value: string) =>
+    proposeWorkbookChange(
+      original,
+      { proposed: createWorkbook([[value]]), summary: 'Change' },
+      stamp(id),
+    );
+  const first = propose('one', 'first'),
+    second = propose('two', 'second');
+  const duplicate = copyWorkbook(first);
+  duplicate.suggestions = [...(first.suggestions ?? []), ...(second.suggestions ?? [])];
+  duplicate.comments = [...(first.comments ?? []), ...(second.comments ?? [])];
+  const withReply = replyToSuggestion(first, { id: 'one', text: 'Discuss' }, stamp('peer'));
+  const decision = decideSuggestion(first, { id: 'one', decision: 'rejected' }, stamp('author'));
+  const accepted = decideSuggestion(first, { id: 'one', decision: 'accepted' }, stamp('author'));
+  for (const source of ['user', 'host-command', 'undo', 'redo'] as const) {
+    const submit = (operations: ReturnType<typeof annotationOperation>[]) =>
+      applyWorkbookTransaction(withReply, {
+        baseline: first,
+        transactionId: 'live',
+        source,
+        operations,
+      });
+    for (const workbook of [original, propose('one', 'amended'), duplicate])
+      expect(() => submit([annotationOperation(first, workbook)])).toThrow(
+        'Reply in its discussion',
+      );
+    expect(submit([annotationOperation(first, decision)]).suggestions?.[0].status).toBe('rejected');
+    const acceptedWithReply = submit(commandOperations(first, accepted));
+    expect(acceptedWithReply.worksheets[0].data[0][0]).toBe('first');
+    expect(acceptedWithReply.comments?.[0].entries).toHaveLength(2);
+    expect(withReply.comments?.[0].entries).toHaveLength(2);
+  }
+  for (const workbook of [original, propose('one', 'amended'), duplicate]) {
+    const operations = [annotationOperation(first, workbook)];
+    const replay = applyWorkbookOperations(first, operations);
+    expect(replay).toEqual(workbook);
+    const inverse = invertWorkbookOperations(operations);
+    const restored = applyWorkbookOperations(replay, inverse);
+    expect(restored).toEqual(first);
+    expect(applyWorkbookOperations(restored, invertWorkbookOperations(inverse))).toEqual(workbook);
+  }
+});
+
+it('SE-HOST-5.1: legacy deletion detects a blank-string edit and a changed merge on the opposite axis', () => {
+  const baseline = createWorkbook([
+    [null, 1, 2],
+    [3, 4, 5],
+  ]);
+  const target = { sheetId: 'sheet-1', range: { x1: 0, y1: 0, x2: 1, y2: 0 } };
+  const merged = mergeSelection(baseline, target);
+  const deleted = changeWorkbookStructureWithOperations(
+    merged,
+    { sheetId: target.sheetId, materialize: false },
+    { axis: 'row', kind: 'delete', index: 0, count: 1 },
+  );
+  const tx = {
+    baseline: merged,
+    transactionId: 'legacy',
+    source: 'user' as const,
+    operations: deleted.operations,
+  };
+  const empty = writeCellsWithOperations(merged, [['']], {
+    sheetId: target.sheetId,
+    x: 0,
+    y: 0,
+  }).workbook;
+  const extended = mergeSelection(merged, { ...target, range: { ...target.range, x2: 2 } });
+  for (const current of [empty, extended])
+    expect(() => applyWorkbookTransaction(current, tx)).toThrow('modified-line');
+});
+
+it('SE-REVIEW-7.1: live structure history can restore a proposal’s formula references while preserving its authored value', () => {
+  const original = createWorkbook([['old']]);
+  original.worksheets.push({ id: 'other', name: 'Other', data: [[1]] });
+  const makeProposal = (value: string) =>
+    proposeWorkbookChange(
+      original,
+      {
+        proposed: writeCellsWithOperations(original, [[value]], { sheetId: 'sheet-1', x: 0, y: 0 })
+          .workbook,
+        summary: 'Edit',
+      },
+      stamp('one'),
+    );
+  const first = makeProposal('=Other!A1*2');
+  const removed = deleteWorksheet(first, 'other');
+  const ops = commandOperations(first, removed);
+  const run = (baseline: typeof original, operations: typeof ops, source: 'user' | 'undo') =>
+    applyWorkbookTransaction(baseline, { baseline, source, operations, transactionId: 'sheet' });
+  expect(run(first, ops, 'user')).toEqual(removed);
+  expect(run(removed, invertWorkbookOperations(ops), 'undo')).toEqual(first);
+  const rename = commandOperations(first, renameWorksheet(first, 'other', 'Renamed'));
+  const amendment = annotationOperation(first, makeProposal('=Other!A1*7'));
+  expect(() => run(first, [...rename, amendment], 'user')).toThrow('Reply in its discussion');
 });
