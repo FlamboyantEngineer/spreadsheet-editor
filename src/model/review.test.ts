@@ -351,7 +351,7 @@ describe('SE-REVIEW-8.1: bounded proposal data', () => {
       stamp('proposal'),
     );
 
-  it('uses the host cell-text limit for both proposed values and both structural snapshots', () => {
+  it('uses the host cell-text limit for both proposed values, the digit budget for canonical inputs and the cell limit for both structural snapshots', () => {
     const review = proposal();
     expect(() => assertWorkbook(review, { maxCellLength: 4 })).toThrow();
     const change = requireDefined(review.suggestions)[0].changes[0];
@@ -365,7 +365,17 @@ describe('SE-REVIEW-8.1: bounded proposal data', () => {
       denominator: '1',
       approximate: false,
     };
-    expect(() => assertWorkbook(review, { maxCellLength: 4 })).toThrow();
+    // The canonical input has its own digit budget, not the cell-text limit.
+    expect(() => assertWorkbook(review, { maxCellLength: 4 })).not.toThrow();
+    change.afterInputValue = {
+      kind: 'number',
+      numerator: '9'.repeat(10_001),
+      denominator: '1',
+      approximate: false,
+    };
+    expect(() => assertWorkbook(review)).toThrow();
+    expect(() => assertWorkbook(review, { maxIntegerDigits: 10_001 })).not.toThrow();
+    expect(() => assertWorkbook(review, { maxIntegerDigits: 10 })).toThrow();
     const suggestion = requireDefined(review.suggestions)[0];
     suggestion.changes = [];
     const bigger = createWorkbook([['1', '2']]).worksheets;

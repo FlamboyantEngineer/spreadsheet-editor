@@ -46,6 +46,8 @@ export interface WorkbookLimits {
   maxCells?: number;
   maxCellLength?: number;
   maxWorksheets?: number;
+  /** Digits allowed in a canonical input's numerator or denominator; never below 10,000. */
+  maxIntegerDigits?: number;
 }
 
 export function createWorkbook(data: CellInput[][] = [['']]): Workbook {

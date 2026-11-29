@@ -43,6 +43,17 @@ describe('SE-HOST-MODEL-1.1: canonical authored quantities and stable extent', (
     expect(() => assertWorkbook(bad)).toThrow('numeric');
     expect(() => assertWorkbook(workbook, { maxCells: 1 })).not.toThrow();
   });
+  it('bounds canonical digits by the digit budget, independently of the cell text limit', () => {
+    const workbook = createWorkbook([['x']]);
+    workbook.worksheets[0].inputValues = { A1: rational };
+    expect(() => assertWorkbook(workbook, { maxCellLength: 4 })).not.toThrow();
+    workbook.worksheets[0].inputValues.A1 = { ...rational, numerator: '9'.repeat(10_001) };
+    expect(() => assertWorkbook(workbook, { maxCellLength: 20_000 })).toThrow('numeric');
+    expect(() => assertWorkbook(workbook, { maxIntegerDigits: 10_001 })).not.toThrow();
+    // A lower calculation budget yields #LIMIT! cells; it never shrinks the ingress bound.
+    workbook.worksheets[0].inputValues.A1 = { ...rational, numerator: '9'.repeat(10_000) };
+    expect(() => assertWorkbook(workbook, { maxIntegerDigits: 10 })).not.toThrow();
+  });
   it('ordinary replacement and clear discard canonical values; formatting retains them', () => {
     const workbook = createWorkbook([['tiny']]);
     workbook.worksheets[0].inputValues = { A1: rational };

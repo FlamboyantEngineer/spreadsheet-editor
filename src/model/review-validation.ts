@@ -124,10 +124,10 @@ const invalidCell = (change: SuggestedCell, maxCellLength: number) =>
   (change.afterStyle !== undefined && typeof change.afterStyle !== 'string');
 
 /** Canonical inputs must be valid numbers that override no formula. */
-function checkInputValues(change: SuggestedCell, maxCellLength: number) {
+function checkInputValues(change: SuggestedCell, maxIntegerDigits: number) {
   for (const field of ['beforeInputValue', 'afterInputValue'] as const) {
     if (change[field] === undefined) continue;
-    assertNumericValue(change[field], maxCellLength);
+    assertNumericValue(change[field], maxIntegerDigits);
     const input = field === 'beforeInputValue' ? change.before : change.after;
     if (typeof input === 'string' && input.trimStart().startsWith('='))
       throw new TypeError('A suggested canonical input cannot override a formula.');
@@ -161,11 +161,13 @@ function checkStructure(
     throw new TypeError('Invalid suggested structure operation.');
 }
 
-function checkSuggestions(
-  workbook: Workbook,
-  assertSnapshot: SnapshotCheck,
-  maxCellLength: number,
-) {
+/** The separate text and numeric limits a suggested cell must respect. */
+interface ReviewLimits {
+  maxCellLength: number;
+  maxIntegerDigits: number;
+}
+
+function checkSuggestions(workbook: Workbook, assertSnapshot: SnapshotCheck, limits: ReviewLimits) {
   if (workbook.suggestions !== undefined && !Array.isArray(workbook.suggestions))
     throw new TypeError('Invalid suggestions.');
   const suggestions = workbook.suggestions ?? [];
@@ -174,8 +176,8 @@ function checkSuggestions(
   for (const suggestion of suggestions) {
     if (invalidSuggestion(suggestion)) throw new TypeError('Invalid suggestion.');
     for (const change of suggestion.changes) {
-      if (invalidCell(change, maxCellLength)) throw new TypeError('Invalid suggested cell.');
-      checkInputValues(change, maxCellLength);
+      if (invalidCell(change, limits.maxCellLength)) throw new TypeError('Invalid suggested cell.');
+      checkInputValues(change, limits.maxIntegerDigits);
       checkFormats(change);
     }
     if (suggestion.structure) checkStructure(suggestion.structure, assertSnapshot);
@@ -186,8 +188,8 @@ function checkSuggestions(
 export function checkReviewData(
   workbook: Workbook,
   assertSnapshot: SnapshotCheck,
-  maxCellLength: number,
+  limits: ReviewLimits,
 ): void {
   checkComments(workbook);
-  checkSuggestions(workbook, assertSnapshot, maxCellLength);
+  checkSuggestions(workbook, assertSnapshot, limits);
 }

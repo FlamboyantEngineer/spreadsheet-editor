@@ -1,3 +1,4 @@
+import { DEFAULT_INTEGER_DIGITS } from '../calculation/integer-digits.js';
 import { assertNumericValue } from '../calculation/values.js';
 import { assertCellFormat } from './cell-format.js';
 import { extendWorksheetIdentities, type WorkbookIdFactory, worksheetExtent } from './extent.js';
@@ -143,7 +144,7 @@ function checkInputs(sheet: Worksheet, bounds: Bounds) {
       (typeof input === 'string' && input.trimStart().startsWith('='))
     )
       throw new TypeError('Canonical input requires a corresponding nonformula data entry.');
-    assertNumericValue(canonical, bounds.maxCellLength);
+    assertNumericValue(canonical, bounds.maxIntegerDigits);
   }
 }
 
@@ -237,7 +238,12 @@ export function assertWorkbook(
   value: unknown,
   limits: WorkbookLimits = {},
 ): asserts value is Workbook {
-  const bounds = { ...DEFAULT_WORKBOOK_LIMITS, ...limits };
+  // A lower calculation budget makes oversized inputs #LIMIT! cells, not an invalid workbook.
+  const bounds = {
+    ...DEFAULT_WORKBOOK_LIMITS,
+    ...limits,
+    maxIntegerDigits: Math.max(DEFAULT_INTEGER_DIGITS, limits.maxIntegerDigits ?? 0),
+  };
   if (!value || typeof value !== 'object') throw new TypeError('Expected a workbook.');
   const workbook = value as Partial<Workbook>;
   if (
@@ -247,11 +253,7 @@ export function assertWorkbook(
     workbook.worksheets.length > bounds.maxWorksheets
   )
     throw new TypeError('Invalid workbook version or worksheet count.');
-  checkReviewData(
-    workbook as Workbook,
-    (snapshot) => assertWorkbook(snapshot, bounds),
-    bounds.maxCellLength,
-  );
+  checkReviewData(workbook as Workbook, (snapshot) => assertWorkbook(snapshot, bounds), bounds);
   if (
     workbook.name !== undefined &&
     (typeof workbook.name !== 'string' || workbook.name.length > 512)
@@ -263,7 +265,10 @@ export function assertWorkbook(
 }
 
 export function assertReviewData(workbook: Workbook): void {
-  checkReviewData(workbook, assertWorkbook, DEFAULT_WORKBOOK_LIMITS.maxCellLength);
+  checkReviewData(workbook, assertWorkbook, {
+    maxCellLength: DEFAULT_WORKBOOK_LIMITS.maxCellLength,
+    maxIntegerDigits: DEFAULT_INTEGER_DIGITS,
+  });
 }
 
 /** Complete a worksheet edit with identities covering its geometry and a valid workbook snapshot. */
