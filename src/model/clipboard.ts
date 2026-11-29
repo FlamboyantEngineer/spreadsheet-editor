@@ -148,7 +148,7 @@ export function pasteSpreadsheetCopy(
   copy: SpreadsheetCopy,
   { sheetId, x, y, destination = { x1: x, y1: y, x2: x, y2: y }, idFactory }: PastePlacement,
 ): Workbook {
-  const sourceWidth = Math.max(0, ...copy.cells.map((row) => row.length)),
+  const sourceWidth = copy.cells.reduce((width, row) => Math.max(width, row.length), 0),
     sourceHeight = copy.cells.length;
   if (!sourceWidth || !sourceHeight) return copyWorkbook(workbook);
   const { width, height } = pasteSize(copy, { sourceWidth, sourceHeight }, destination);

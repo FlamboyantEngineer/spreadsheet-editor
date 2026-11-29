@@ -1,8 +1,9 @@
 import type ExcelJS from 'exceljs';
+import { validateNumberFormat } from '../calculation/cell-format.js';
 import { resolveUnit } from '../calculation/units.js';
 import type { CellFormat } from '../model/review.js';
-import { borderStroke, excelBorder } from './borders.js';
-import { excelColor, type WorkbookColors } from './colors.js';
+import { borderStroke, exportBorders, SIDES } from './borders.js';
+import { argb, excelColor, type WorkbookColors } from './colors.js';
 
 const LOCALE_IDS: Record<string, string> = {
   'en-US': '409',
@@ -24,16 +25,33 @@ const LOCALE_IDS: Record<string, string> = {
 };
 const SYMBOL_CURRENCIES: Record<string, string> = { $: 'USD', '€': 'EUR', '£': 'GBP', '¥': 'JPY' };
 
-/** The currency and optional locale of one Excel tag in the chosen format section. */
-function formatTag(token: string | undefined): { locale?: string; currency?: string } | null {
-  if (!token) return {};
-  const tag = /^\[\$([A-Z]{3}|[$€£¥]?)(?:-([0-9a-f]+))?\]$/i.exec(token);
-  if (!tag) return null;
+const LOCALES_BY_ID = new Map(Object.entries(LOCALE_IDS).map(([locale, id]) => [id, locale]));
+const IDS_BY_LOCALE = new Map(
+  Object.entries(LOCALE_IDS).map(([locale, id]) => [locale.toLowerCase(), id]),
+);
+function supportedCurrency(symbol: string) {
+  if (!symbol) return;
+  const currency = SYMBOL_CURRENCIES[symbol] ?? symbol.toUpperCase();
+  try {
+    validateNumberFormat(undefined, currency);
+    return currency;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Currency symbols and locale IDs may be recognized independently within the same tag. */
+function formatTag(token?: string) {
+  const tag = token && /^\[\$([^\]-]*)(?:-([0-9a-f]+))?\]$/i.exec(token);
+  if (!tag) return { metadata: {}, lossy: Boolean(token) };
+  const symbol = tag[1];
+  const currency = supportedCurrency(symbol);
   const id = tag[2]?.replace(/^0+/, '').toUpperCase();
-  const locale = id && Object.keys(LOCALE_IDS).find((key) => LOCALE_IDS[key] === id);
-  if (id && !locale) return null;
-  const currency = tag[1] ? (SYMBOL_CURRENCIES[tag[1]] ?? tag[1].toUpperCase()) : undefined;
-  return { ...(locale && { locale }), ...(currency && { currency }) };
+  const locale = id && LOCALES_BY_ID.get(id);
+  return {
+    metadata: { ...(locale && { locale }), ...(currency && { currency }) },
+    lossy: Boolean((symbol && !currency) || (id && !locale)),
+  };
 }
 
 /** A quoted suffix is a unit format only when the unit registry recognizes it. */
@@ -99,12 +117,19 @@ function formatSection(code: string): FormatSection {
   return section;
 }
 
-/** A month field by itself is a date, and alongside hours or seconds it represents minutes. */
+/** Excel reads m and mm as minutes directly after hours or before seconds, and as months elsewhere. */
 function calendarFormat(body: string): CellFormat | undefined {
   const fields = body.replace(/am\/pm|a\/p/gi, 'h').replace(/(s)\.0+/gi, '$1');
   if (!/^[ymdhs/:.,\s-]+$/i.test(fields) || !/[ymdhs]/i.test(fields)) return undefined;
-  const time = /[hs]/i.test(fields),
-    date = /[dy]/i.test(fields);
+  const tokens = fields.toLowerCase().match(/y+|m+|d+|h+|s+/g) ?? [];
+  const time = /[hs]/i.test(fields);
+  const date =
+    /[dy]/i.test(fields) ||
+    tokens.some(
+      (field, i) =>
+        field.startsWith('m') &&
+        (field.length >= 3 || (!tokens[i - 1]?.startsWith('h') && !tokens[i + 1]?.startsWith('s'))),
+    );
   return { kind: time ? (date ? 'datetime' : 'time') : 'date' };
 }
 
@@ -128,6 +153,13 @@ function bodyFormat(
     : null;
 }
 
+/** Excel's scale commas, optional decimal digits and plain-number grouping exceed the editor preset. */
+function numericDisplayLoss(pattern: string, format: CellFormat | null): boolean {
+  return (
+    /[0#],+(?![,0#])|\.[0#]*#/.test(pattern) || (format?.kind === 'number' && pattern.includes(','))
+  );
+}
+
 export function importNumberFormat(code: string | undefined): {
   format: CellFormat | null;
   lossy: boolean;
@@ -135,14 +167,15 @@ export function importNumberFormat(code: string | undefined): {
   if (!code || code === 'General' || code === '@')
     return { format: { kind: 'general' }, lossy: false };
   const section = formatSection(code);
-  const metadata = formatTag(section.tag);
-  if (!metadata) return { format: null, lossy: true };
+  const { metadata, lossy } = formatTag(section.tag);
   const format = section.elapsed
     ? null
     : bodyFormat(section.pattern.trim(), { ...metadata, literal: section.literal });
   return {
     format: format && { ...format, ...metadata },
     lossy:
+      lossy ||
+      numericDisplayLoss(section.pattern, format) ||
       section.hasModifiers ||
       Boolean(section.literal && format?.kind !== 'unit') ||
       /s\.0+/i.test(section.pattern),
@@ -162,7 +195,7 @@ export function createNumberFormatReader() {
 
 /** Excel only has a finite locale-ID vocabulary; unsupported locale metadata is reported, not invented. */
 export function numberFormatLoss(format?: CellFormat): string | null {
-  if (format?.locale && !Object.hasOwn(LOCALE_IDS, format.locale))
+  if (format?.locale && !IDS_BY_LOCALE.has(format.locale.toLowerCase()))
     return `XLSX cannot retain locale ${format.locale}; its default number-format locale is used.`;
   if (format?.currency && format.kind !== 'currency')
     return 'XLSX only retains currency metadata on a currency number format.';
@@ -179,7 +212,7 @@ const FIXED_CODES: Partial<Record<CellFormat['kind'], string>> = {
 };
 
 function localePrefix(format: CellFormat): string {
-  const locale = LOCALE_IDS[format.locale ?? 'en-US'];
+  const locale = IDS_BY_LOCALE.get((format.locale ?? 'en-US').toLowerCase());
   if (format.kind === 'currency') return `[$${format.currency ?? 'USD'}-${locale ?? '409'}]`;
   return format.locale && locale ? `[$-${locale}]` : '';
 }
@@ -195,8 +228,8 @@ export function exportNumberFormat(format?: CellFormat): string {
   const prefix = localePrefix(format);
   const fixed = FIXED_CODES[format.kind];
   if (fixed) return prefix + fixed;
-  const grouped = format.kind === 'number' || format.kind === 'currency';
-  const places = format.decimals ?? (grouped ? 2 : 0),
+  const grouped = format.kind === 'currency';
+  const places = format.decimals ?? (format.kind === 'number' || grouped ? 2 : 0),
     decimal = places ? '.' + '0'.repeat(places) : '';
   return `${prefix}${grouped ? '#,##' : ''}0${decimal}${numberSuffix(format)}`;
 }
@@ -224,8 +257,6 @@ function importAlignment(values: Record<string, string>, alignment: Partial<Exce
   if (alignment.indent) values['text-indent'] = `${alignment.indent}em`;
 }
 
-const SIDES = ['top', 'right', 'bottom', 'left'] as const;
-
 /** Map an Excel cell style to the model's style properties; the caller serializes them. */
 export function importCellStyle(
   style: Partial<ExcelJS.Style>,
@@ -248,8 +279,6 @@ export function importCellStyle(
   }
   return values;
 }
-
-const argb = (color: string) => ({ argb: 'FF' + color.replace('#', '') });
 
 function exportFont(properties: Record<string, string>): Partial<ExcelJS.Font> {
   const font: Partial<ExcelJS.Font> = {};
@@ -277,17 +306,11 @@ function exportAlignment(properties: Record<string, string>): Partial<ExcelJS.Al
 }
 
 export function exportCellStyle(properties: Record<string, string>): Partial<ExcelJS.Style> {
-  const border: Partial<ExcelJS.Borders> = {};
-  for (const side of SIDES) {
-    const value = properties[`border-${side}`];
-    if (!value) continue;
-    border[side] = excelBorder(value);
-  }
   const background = properties['background-color'];
   return {
     font: exportFont(properties),
     alignment: exportAlignment(properties),
-    border,
+    border: exportBorders(properties),
     ...(background
       ? { fill: { type: 'pattern', pattern: 'solid', fgColor: argb(background) } as ExcelJS.Fill }
       : {}),

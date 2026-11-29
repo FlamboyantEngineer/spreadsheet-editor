@@ -14,6 +14,8 @@ Implementation: `src/calculation/rational.ts`, `src/calculation/values.ts`, `src
 
 Verification: `src/calculation/evaluator.test.ts`, `e2e/editor.spec.ts` (SE-UI-1.1, SE-CALC-1.1).
 
+A numeric scalar passed to VALUE retains its rational value, approximation metadata and provenance. A numeric argument with a physical unit or kind yields `#VALUE!`. Integer-only parameters accept equivalent unreduced whole fractions. Both signs of zero have the same logical value.
+
 ## SE-CALC-2 - Workbook evaluation
 
 ### SE-CALC-2.1 - Workbook evaluation
@@ -74,6 +76,8 @@ Implementation: `src/calculation/values.ts`, `src/calculation/units.ts`, `src/ca
 
 Verification: `src/calculation/quantity-metadata.test.ts`, `src/calculation/units.test.ts`, `src/calculation/dimensional-arguments.test.ts`, `src/calculation/calendar-boundaries.test.ts`, `src/calculation/summary.test.ts`, `src/calculation/core-numeric-corpus.test.ts`, HTTP/provider tests and Excel stored-context tests.
 
+An accepted prefixed unit keeps its physical kind. A standalone unit raised to its first power retains both its physical kind and conversion offset. Compound products and quotients apply the scale of an affine unit. NOW and TODAY share one captured set of zoned calendar fields per calculation and apply the actual year at the serial calendar boundary.
+
 ## SE-CALC-5 - Portable function semantics and dependencies
 
 ### SE-CALC-5.1 - Portable function semantics and dependencies
@@ -93,6 +97,8 @@ SUMPRODUCT and the multi-criteria IFS aggregates require matching row and column
 Implementation: `src/calculation/evaluator.ts`, `src/calculation/extended-functions.ts`, `src/calculation/text-format.ts`, `src/calculation/rational.ts`.
 
 Verification: `src/calculation/core-numeric-corpus.test.ts`, `src/calculation/quantity-metadata.test.ts`, `src/calculation/parity.test.ts`, `src/calculation/catalog.test.ts`, `src/calculation/evaluator.test.ts` and `src/calculation/publication.test.ts` (SE-4).
+
+ROW and COLUMN use the top-left coordinate of a rectangular or whole-line reference, including reversed ranges. TRIM removes and collapses ordinary ASCII spaces while preserving nonbreaking spaces, tabs and line breaks. In conditional aggregates, a literal error code matches that error in the criteria range. Other equality and wildcard predicates can pass over error cells. Ordered text criteria compare text cells. Errors in the criterion itself propagate.
 
 ## SE-CALC-6 - Exact locale and currency formatting
 

@@ -183,11 +183,12 @@ export function useVersionActions({
   }
   /** Makes `version` the workbook's current content and returns to it. */
   function restoreVersion(version: WorkbookVersion) {
+    const request = ++versionRequest.current;
     return versionAction(
       context,
       async () => {
         await restoreStoredVersion(context, version, !!viewedVersion);
-        if (alive.current) returnToCurrent();
+        if (alive.current && request === versionRequest.current) returnToCurrent();
         versionList.refresh();
       },
       'Could not restore the version.',

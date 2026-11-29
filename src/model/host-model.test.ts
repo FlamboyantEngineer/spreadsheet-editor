@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { NumericValue } from '../calculation/values.js';
 import { createSpreadsheetCopy, pasteSpreadsheetCopy } from './clipboard.js';
 import { parseDelimited } from './delimited.js';
 import { clearSelection, formatCells, writeCells } from './editing.js';
-import { worksheetExtent } from './extent.js';
+import { createWorkbookEntityId, worksheetExtent } from './extent.js';
 import {
   changeWorkbookStructureWithOperations,
   collectCellOperations,
@@ -26,6 +26,14 @@ const rational: NumericValue = {
 const stamp = { id: 'proposal', time: '2026-11-11T12:00:00Z', actor: { id: 'alex', name: 'Alex' } };
 
 describe('SE-HOST-MODEL-1.1: canonical authored quantities and stable extent', () => {
+  it('generates version-four IDs when Web Crypto exposes getRandomValues on ordinary HTTP', () => {
+    vi.stubGlobal('crypto', { getRandomValues: (buffer: Uint8Array) => buffer.fill(0xfe) });
+    try {
+      expect(createWorkbookEntityId('row')).toBe('fefefefe-fefe-4efe-befe-fefefefefefe');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('roundtrips canonical values and validates nonformula targets and rational metadata', () => {
     const workbook = createWorkbook([['authored in another unit']]);
     workbook.worksheets[0].inputValues = { A1: rational };

@@ -429,3 +429,59 @@ describe('SE-HOST-5.1: concurrent operation conflicts', () => {
     },
   );
 });
+
+it('SE-HOST-5.1: an ordinary edit conflicts with a concurrent canonical override in either order', () => {
+  const baseline = base();
+  const candidate = copyWorkbook(baseline);
+  const exact = { kind: 'number' as const, numerator: '1', denominator: '3', approximate: false };
+  candidate.worksheets[0].inputValues = { A1: exact };
+  const ordinary = writeCellsWithOperations(baseline, [['4']], {
+    sheetId: 'sheet-1',
+    x: 0,
+    y: 0,
+  }).workbook;
+  for (const [current, incoming] of [
+    [ordinary, candidate],
+    [candidate, ordinary],
+  ]) {
+    expect(() =>
+      applyWorkbookTransaction(current, {
+        transactionId: 'same-input',
+        source: 'user',
+        baseline,
+        operations: collectCellOperations(baseline, incoming),
+      }),
+    ).toThrow(WorkbookOperationConflict);
+  }
+  const styled = copyWorkbook(baseline);
+  styled.worksheets[0].style = { A1: 'font-weight: bold' };
+  const combined = applyWorkbookOperations(candidate, collectCellOperations(baseline, styled));
+  expect(combined.worksheets[0]).toMatchObject({
+    style: styled.worksheets[0].style,
+    inputValues: { A1: exact },
+  });
+});
+
+it('SE-HOST-5.1: reserves an in-flight ID across a synchronous commit and releases it on failure', () => {
+  const baseline = base();
+  const transaction = {
+    transactionId: 'reentrant',
+    source: 'user' as const,
+    baseline,
+    operations: [],
+  };
+  let commits = 0;
+  const binding = createWorkbookOperationBinding({
+    getSnapshot: () => baseline,
+    commit: () => {
+      commits++;
+      if (commits === 1) throw new Error('retry');
+      if (commits === 2)
+        expect(() => binding.applyTransaction(baseline, transaction)).toThrow('transaction-id');
+    },
+  });
+  expect(() => binding.applyTransaction(baseline, transaction)).toThrow('retry');
+  expect(binding.applyTransaction(baseline, transaction)).toEqual(baseline);
+  expect(() => binding.applyTransaction(baseline, transaction)).toThrow('transaction-id');
+  expect(commits).toBe(2);
+});

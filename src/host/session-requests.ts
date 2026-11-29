@@ -63,7 +63,7 @@ export function readStored(
 /** Retry an automatic save against its original base while the store is temporarily unavailable. */
 export async function requestSessionSave<T>(
   request: () => Promise<HostResult<T>>,
-  automatic: boolean,
+  mayRetry: () => boolean,
   signal: AbortSignal,
 ): Promise<HostResult<T>> {
   const started = Date.now();
@@ -73,10 +73,10 @@ export async function requestSessionSave<T>(
     const result = await answer(request, signal);
     if (signal.aborted) throw closedError();
     const remaining = started + RETRY_WINDOW - Date.now();
-    if (result.ok || !automatic || result.error.kind !== 'unavailable' || remaining <= 0)
+    if (result.ok || !mayRetry() || result.error.kind !== 'unavailable' || remaining <= 0)
       return result;
     await waitForRetry(Math.min(delay, remaining), signal);
-    if (Date.now() > started + RETRY_WINDOW) return result;
+    if (!mayRetry() || Date.now() > started + RETRY_WINDOW) return result;
     delay = Math.min(4000, delay * 2);
   }
 }

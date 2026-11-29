@@ -447,3 +447,32 @@ it('SE-UI-1.1: keeps local undo when a controlled host returns equivalent metada
     formats: { A1: { decimals: 2, kind: 'number' } },
   });
 });
+
+it('SE-SESSION-1.4 protects the stored workbook from recovery actions in Reading mode', async () => {
+  const host = createMemoryHost({ workbooks: { book: createWorkbook([['saved']]) } });
+  await host.drafts.put('book', {
+    content: createWorkbook([['recovered']]),
+    baseRevision: 'r1',
+    savedAt: '2026-01-01T00:00:00Z',
+  });
+  const session = createWorkbookSession({
+    workbookId: 'book',
+    workbooks: host.workbooks,
+    drafts: host.drafts,
+    autosaveDelay: Infinity,
+  });
+  await session.ready;
+  const keepMine = vi.spyOn(session, 'keepMine');
+  const { result } = renderHook(() => useSpreadsheetEditor({ session, mode: 'read' }));
+  await act(() => result.current.resolveConflict('mine'));
+  expect(keepMine).not.toHaveBeenCalled();
+
+  const editor = render(<SpreadsheetEditor session={session} mode="read" />);
+  const restore = editor.getByRole('button', { name: 'Restore changes' }) as HTMLButtonElement;
+  expect(restore.disabled).toBe(true);
+  editor.rerender(<SpreadsheetEditor session={session} mode="author" />);
+  act(() => restore.click());
+  expect(session.workbook()?.worksheets[0].data).toEqual([['recovered']]);
+  editor.unmount();
+  session.close();
+});

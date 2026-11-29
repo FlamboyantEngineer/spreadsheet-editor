@@ -141,13 +141,10 @@ function monthShift(call: FunctionCall) {
   const monthIndex = parts.year * 12 + parts.month - 1 + months;
   const year = Math.floor(monthIndex / 12),
     month = (((monthIndex % 12) + 12) % 12) + 1;
-  // DATE's public year shorthand must not reinterpret an internal 1899 field
-  // as 3799. Determine the month's final day without requiring serial 10000-01-01.
+  // Determine the month's final day without requiring serial 10000-01-01.
   const lastDay =
     year === 1900 && month === 2 ? 29 : new Date(Date.UTC(year, month, 0)).getUTCDate();
   const day = call.name === 'EOMONTH' ? lastDay : Math.min(parts.day, lastDay);
-  if (year === 1899 && month === 12 && day === 31) return zeroOf(call);
-  if (year < 1900 || year > 9999) fail('#NUM!');
   return calendarSerial(year, month, day);
 }
 

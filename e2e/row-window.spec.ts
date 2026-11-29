@@ -202,3 +202,36 @@ test('SE-PERF-1.1: a selection reaching detached rows keeps its outline on the a
   ).toBeLessThan(2);
   expect(await outline.evaluate((element) => getComputedStyle(element).borderTopWidth)).toBe('0px');
 });
+
+test('SE-PERF-1.1: resizing a column recomputes text spill when detached rows return', async ({
+  page,
+}) => {
+  const editor = await openLarge(page);
+  const viewport = editor.locator('.jss_content');
+  const source = editor.locator('td[data-x="0"][data-y="1"]');
+  const neighbor = editor.locator('td[data-x="1"][data-y="1"]');
+  await neighbor.click();
+  await page.keyboard.press('Delete');
+  await editor.locator('td[data-x="3"][data-y="3"]').click();
+  await expect(source).toHaveAttribute('data-spreadsheet-spill', /^[1-9]\d*$/);
+  const original = Number(await source.getAttribute('data-spreadsheet-spill'));
+  const retained = requireDefined(await source.elementHandle());
+  await viewport.evaluate((content) => {
+    content.scrollTop = content.scrollHeight;
+  });
+  await expect(source).toHaveCount(0);
+  const header = editor.locator('thead td[data-x="1"]');
+  const { x, y, width } = requireDefined(await header.boundingBox());
+  await page.mouse.move(x + width - 1, y + 10);
+  await page.mouse.down();
+  await page.mouse.move(x + width + 29, y + 10);
+  await page.mouse.up();
+  await expect
+    .poll(async () => requireDefined(await header.boundingBox()).width)
+    .toBeCloseTo(width + 30, 0);
+  expect(await retained.getAttribute('data-spreadsheet-spill')).toBe(String(original));
+  await viewport.evaluate((content) => {
+    content.scrollTop = 0;
+  });
+  await expect(source).toHaveAttribute('data-spreadsheet-spill', String(original + 30));
+});

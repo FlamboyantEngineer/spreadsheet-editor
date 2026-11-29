@@ -68,6 +68,8 @@ The pure `/host` `createTransactionReceiptTracker` records editor transaction ID
 
 The session captures the local transaction coverage when submitting a save, associates the returned host revision with that coverage, and acknowledges those local edits. Later edits, comment and review transactions, and drafts remain dirty. The same session snapshot drives subscriptions, toolbar status, and the public handle.
 
+The host binding reserves each transaction ID before invoking synchronous host callbacks. A nested attempt to apply the same ID raises a conflict. A failed attempt releases the reservation so the host can retry.
+
 Implementation: `src/model/apply-operations.ts`, `src/host/transaction-receipts.ts`.
 
 Verification: `src/model/apply-operations.test.ts`, `src/model/operation-roundtrip.test.ts`, `src/host/transaction-receipts.test.ts`, and the packed public consumers that the package check imports.

@@ -6,10 +6,14 @@ import { assertLabsNodeVersion, LabsSetupError } from './labs-setup.mjs';
 
 const execute = promisify(execFile);
 const requiredEntries = [
+  'react',
   'react/jsx-runtime',
+  'react-dom',
   'react-dom/client',
   '@jspreadsheet-ce/react',
+  'jspreadsheet-ce',
   'jspreadsheet-ce/dist/jspreadsheet.css',
+  'jsuites',
   'jsuites/dist/jsuites.css',
   '@flamboyantengineer/ui-components/reference.css',
   '@flamboyantengineer/ui-components/shadcn.css',

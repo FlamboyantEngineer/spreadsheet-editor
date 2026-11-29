@@ -41,8 +41,8 @@ for (const [name, version] of Object.entries(tested.packages)) {
     assert.equal(range, version, `${name}: peer ${range}, tested ${version}.`);
 }
 
-// Every copy of `name` under `directory`'s node_modules, nested ones included.
-async function copiesOf(directory, name, found = []) {
+// Record all shared package copies in one pass, including nested installations.
+async function findSharedCopies(directory, copies) {
   const modules = join(directory, 'node_modules');
   const entries = await readdir(modules, { withFileTypes: true }).catch(() => []);
   for (const entry of entries) {
@@ -52,11 +52,11 @@ async function copiesOf(directory, name, found = []) {
       ? (await readdir(join(modules, entry.name))).map((each) => `${entry.name}/${each}`)
       : [entry.name];
     for (const each of names) {
-      if (each === name) found.push(join(modules, each));
-      await copiesOf(join(modules, each), name, found);
+      const location = join(modules, each);
+      copies.get(each)?.push(location);
+      await findSharedCopies(location, copies);
     }
   }
-  return found;
 }
 
 const consumer = await mkdtemp(join(tmpdir(), 'spreadsheet-editor-consumer-'));
@@ -80,8 +80,9 @@ try {
   await rm(join(consumer, 'node_modules'), { recursive: true });
   runNpm(['ci', ...strict], { cwd: consumer, stdio: 'inherit' });
 
-  for (const name of tested.shared) {
-    const copies = await copiesOf(consumer, name);
+  const sharedCopies = new Map(tested.shared.map((name) => [name, []]));
+  await findSharedCopies(consumer, sharedCopies);
+  for (const [name, copies] of sharedCopies) {
     assert.equal(
       copies.length,
       1,

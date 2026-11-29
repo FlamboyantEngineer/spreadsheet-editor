@@ -281,7 +281,6 @@ export function applyWorkbookOperations(
   current: Workbook,
   operations: readonly WorkbookOperation[],
 ): Workbook {
-  assertWorkbook(current);
   const state: ApplyState = { next: copyWorkbook(current), lineLayouts: new Map() };
   for (const operation of operations) applyOperation(state, operation);
   assertWorkbook(state.next);

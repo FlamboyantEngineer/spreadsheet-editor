@@ -100,7 +100,8 @@ export function evaluateReference(
   if (node.kind === 'reference' && !node.end) {
     const target = { sheet, ...bounds.start };
     evaluation.rememberRead(frame, target);
-    return evaluation.values.checked(evaluation.read(target, frame.depth + 1));
+    const value = evaluation.read(target, frame.depth + 1);
+    return frame.rangeArgument ? value : evaluation.values.checked(value);
   }
   return readRange(evaluation, node, { frame, sheet, bounds });
 }

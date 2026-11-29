@@ -168,6 +168,7 @@ export function normalizeNumericValue(value: NumericValue): NumericValue {
   assertNumericValue(value);
   return {
     ...value,
+    numerator: value.numerator === '-0' ? '0' : value.numerator,
     ...(value.dimension ? { dimension: [...value.dimension] as NumericValue['dimension'] } : {}),
     ...(value.provenance ? { provenance: { ...value.provenance } } : {}),
     ...(isPureTemperature(value) ? { temperature: value.temperature ?? 'absolute' } : {}),

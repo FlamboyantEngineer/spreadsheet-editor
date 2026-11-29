@@ -125,7 +125,7 @@ function workbookAdapter(store: MemoryStore): WorkbookStoreAdapter {
 function versionAdapter(store: MemoryStore): VersionStoreAdapter {
   const versionIn = (id: string, revision: string) => {
     const entry = store.existing(id);
-    const version = entry?.versions.find((item) => item.revision === revision);
+    const version = entry?.versions.get(revision);
     return entry && version ? { entry, version } : undefined;
   };
   return {
@@ -134,13 +134,13 @@ function versionAdapter(store: MemoryStore): VersionStoreAdapter {
       if (failure) return failure;
       const entry = store.existing(id);
       return entry
-        ? { ok: true, value: entry.versions.map(versionOf) }
+        ? { ok: true, value: Array.from(entry.versions.values(), versionOf).reverse() }
         : notFound(`workbook ${id}`);
     },
     async load(id, revision) {
       const failure = store.failed('versions');
       if (failure) return failure;
-      const version = store.existing(id)?.versions.find((item) => item.revision === revision);
+      const version = store.existing(id)?.versions.get(revision);
       return version ? { ok: true, value: copy(version.content) } : notFound(`version ${revision}`);
     },
     async create(id, { content, label }) {

@@ -109,3 +109,17 @@ describe('SE-HOST-MODEL-3.1: authored clipboard references', () => {
     expect(inserted.worksheets[0].data).toEqual([['same'], ['same'], ['other']]);
   });
 });
+
+it('SE-HOST-MODEL-3.1: pastes a tall host-supplied block within the workbook cell budget', () => {
+  const cells = Array.from({ length: 140_000 }, (_, index) => [index]);
+  const sheetId = 'sheet-1';
+  const selection = { x1: 0, x2: 0, y1: 0, y2: cells.length - 1 };
+  const sheet = pasteSpreadsheetCopy(
+    createWorkbook(),
+    { cells, sheetId, selection, text: '', cut: false },
+    { sheetId, x: 0, y: 0 },
+  ).worksheets[0];
+  expect(sheet.data).toHaveLength(cells.length);
+  expect(sheet.data[0]).toEqual([0]);
+  expect(sheet.data.at(-1)).toEqual([cells.length - 1]);
+});

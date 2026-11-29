@@ -1,5 +1,11 @@
 import { checked, fail, type FunctionCall } from './function-call.js';
-import { CalculationError, type CellValue, isNumeric } from './values.js';
+import {
+  CalculationError,
+  type CellValue,
+  FORMULA_ERROR_CODES,
+  isError,
+  isNumeric,
+} from './values.js';
 
 interface Token {
   character: string;
@@ -87,19 +93,29 @@ export function compileCriterion(
   condition: CellValue,
 ): (value: CellValue) => boolean {
   checked(condition);
-  if (typeof condition !== 'string') return (value) => call.compare(value, condition) === 0;
+  if (typeof condition !== 'string')
+    return (value) => !isError(value) && call.compare(value, condition) === 0;
   const match = /^(<=|>=|<>|=|<|>)(.*)$/.exec(condition),
     operator = match?.[1] ?? '=',
     target = criterionTarget(call, match?.[2] ?? condition);
-  if (typeof target === 'string' && hasWildcard(target) && ['=', '<>'].includes(operator)) {
+  const equality = operator === '=' || operator === '<>';
+  const upper = typeof target === 'string' ? target.toUpperCase() : undefined;
+  if (
+    equality &&
+    typeof target === 'string' &&
+    !FORMULA_ERROR_CODES.some((code) => code === upper) &&
+    hasWildcard(target)
+  ) {
     const match = compileWildcard(target);
-    return (value) => {
-      const text = checked(value);
-      return (typeof text === 'string' && match(text) >= 0) === (operator === '=');
-    };
+    return (value) => (typeof value === 'string' && match(value) >= 0) === (operator === '=');
   }
   const compare = COMPARISONS[operator];
-  if (isNumeric(target) && operator !== '=' && operator !== '<>')
-    return (value) => isNumeric(value) && compare(call.compare(value, target));
-  return (value) => compare(call.compare(value, target));
+  if (equality) {
+    return (value) =>
+      isError(value)
+        ? (value.code === upper) === (operator === '=')
+        : compare(call.compare(value, target));
+  }
+  if (isNumeric(target)) return (value) => isNumeric(value) && compare(call.compare(value, target));
+  return (value) => typeof value === typeof target && compare(call.compare(value, target));
 }

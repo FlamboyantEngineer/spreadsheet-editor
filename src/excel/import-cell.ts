@@ -7,7 +7,7 @@ import { DEFAULT_WORKBOOK_LIMITS } from '../model/limits.js';
 import { requireDefined } from '../model/require-defined.js';
 import type { CellFormat } from '../model/review.js';
 import type { CellInput, Worksheet } from '../model/workbook.js';
-import { borderStroke } from './borders.js';
+import { borderStroke, SIDES } from './borders.js';
 import type { WorkbookColors } from './colors.js';
 import type { XlsxReport, XlsxWarning } from './contracts.js';
 import { importFormula, sourceFormula } from './import-formula.js';
@@ -132,14 +132,18 @@ function cellWarnings(context: ImportContext, cell: ExcelJS.Cell, place: CellPla
   const { location } = place;
   const warn = (code: string, message: string) => context.warn({ code, message, location });
   if (cell.note) warn('note', 'Excel notes and comments are not imported.');
-  if (
-    cell.fill?.type === 'pattern' &&
-    cell.fill.pattern !== 'solid' &&
-    cell.fill.pattern !== 'none'
-  )
+  if (cell.fill?.type === 'pattern' && !['solid', 'none'].includes(cell.fill.pattern))
     warn('pattern-fill', 'Pattern fills are not imported.');
+  if (cell.fill?.type === 'gradient') warn('gradient-fill', 'Gradient fills are omitted.');
+  if (cell.alignment?.shrinkToFit) warn('shrink-to-fit', 'Shrink-to-fit text is omitted.');
+  if (cell.border?.diagonal?.style) warn('diagonal-border', 'Diagonal borders are omitted.');
   if (cell.alignment?.textRotation) warn('rotated-text', 'Text rotation is not imported.');
-  if (Object.values(cell.border ?? {}).some((edge) => edge.style && !borderStroke(edge.style)))
+  if (
+    SIDES.some((side) => {
+      const style = cell.border?.[side]?.style;
+      return style && !borderStroke(style);
+    })
+  )
     warn('border-style', 'Unsupported Excel border strokes become thin solid lines.');
 }
 

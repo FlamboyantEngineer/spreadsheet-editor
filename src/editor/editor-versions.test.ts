@@ -6,6 +6,7 @@ import { FULL_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import { createWorkbookSession } from '../host/workbook-session.js';
 import { writeCells } from '../model/editing.js';
+import { requireDefined } from '../model/require-defined.js';
 import { createWorkbook } from '../model/workbook.js';
 import type { SpreadsheetEditorProps } from './contracts.js';
 import { useSpreadsheetEditor } from './use-editor.js';
@@ -268,4 +269,31 @@ it('SE-REVIEW-1.1 falls back to the author ID when directory lookup throws durin
   act(() => result.current.openPanel('history'));
   await waitFor(() => expect(resolvePeople).toHaveBeenCalledWith(['alex']));
   expect(result.current.personName('alex')).toBe('alex');
+});
+
+it('SE-ADAPTERS-5.1 preserves a newer version selection after a delayed restore', async () => {
+  const { result, props, host, rerender, edit } = await openVersions();
+  edit('second');
+  await act(() => result.current.save());
+  let finish!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const restore = vi.fn(async (id: string, revision: string) => {
+    await gate;
+    return requireDefined(host.versions.restore)(id, revision);
+  });
+  rerender({ ...props, versions: { ...host.versions, restore } });
+  act(() => result.current.openPanel('history'));
+  await waitFor(() => expect(result.current.versionList.versions).toHaveLength(2));
+  const [newer, older] = result.current.versionList.versions;
+  await act(() => result.current.openVersion(older));
+  const restoring = result.current.restoreVersion(older);
+  await act(() => result.current.openVersion(newer));
+  expect(result.current.viewedVersion?.revision).toBe(newer.revision);
+  await act(async () => {
+    finish();
+    await restoring;
+  });
+  expect(result.current.viewedVersion?.revision).toBe(newer.revision);
 });

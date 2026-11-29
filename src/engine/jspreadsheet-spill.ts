@@ -101,7 +101,7 @@ function applyJSpreadsheetCellSpill(
   else cellElement.setAttribute(JSPREADSHEET_CELL_SPILL_ATTRIBUTE, spill);
 }
 
-/** Rewrites the spill width of each cell in the given rows, or in every row. */
+/** Recalculate the given rows, skipping those detached before observer delivery. */
 function refreshJSpreadsheetWorksheetSpill(
   worksheet: JSpreadsheetWorksheetInstance,
   rowIndexes?: Iterable<number>,
@@ -112,6 +112,8 @@ function refreshJSpreadsheetWorksheetSpill(
     readJSpreadsheetSpillColumnWidth(column?.colElement),
   );
   for (const rowIndex of rowIndexes ?? records.keys()) {
+    const rowElement = worksheet.rows?.[rowIndex]?.element;
+    if (worksheet.tbody && rowElement && rowElement.parentNode !== worksheet.tbody) continue;
     const row = records[rowIndex];
     if (!row) continue;
     const spillWidths = resolveSpreadsheetRowSpillWidths(

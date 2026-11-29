@@ -1,6 +1,6 @@
 import { writeAuthoredCellState } from './authored-cell.js';
 import { restoreCellShape } from './operation-cell-shape.js';
-import { delta, WorkbookOperationConflict } from './operation-delta.js';
+import { delta, equal, WorkbookOperationConflict } from './operation-delta.js';
 import {
   type AuthoredCellState,
   authoredCellState,
@@ -31,6 +31,17 @@ function changeAddress(
   return formatSpreadsheetAddress(x, y);
 }
 
+/** A cell's displayed input and canonical override describe a single authored value. */
+const sameInput = (a: AuthoredCellState, b: AuthoredCellState) =>
+  a.value === b.value && equal(a.inputValue, b.inputValue);
+
+function mergeCell(current: AuthoredCellState, change: WorkbookCellChange, path: string) {
+  const { before, after } = change;
+  if (!sameInput(before, after) && !sameInput(current, before) && !sameInput(current, after))
+    throw new WorkbookOperationConflict(path);
+  return delta(current, change, path) as AuthoredCellState;
+}
+
 export function applyCells(
   sheet: Worksheet,
   operation: Extract<WorkbookOperation, { kind: 'cells' }>,
@@ -39,9 +50,13 @@ export function applyCells(
   const restore = operation.shape && restoreCellShape(sheet, operation.shape, indices.rows);
   for (const change of operation.changes) {
     const address = changeAddress(change, indices, sheet.id);
-    const merged = delta(authoredCellState(sheet, address), change, `cells/${sheet.id}/${address}`);
+    const merged = mergeCell(
+      authoredCellState(sheet, address),
+      change,
+      `cells/${sheet.id}/${address}`,
+    );
     writeAuthoredCellState(sheet, address, {
-      ...(merged as AuthoredCellState),
+      ...merged,
       materialize: change.materializeValue,
     });
   }

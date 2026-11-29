@@ -254,6 +254,42 @@ describe('SE-ADAPTERS-3: in-memory host', () => {
 });
 
 describe('SE-ADAPTERS-4: presence', () => {
+  it('SE-ADAPTERS-4.2: withdrawing from an older editor retains the newer publication for the same person', () => {
+    const room = createMemoryPresenceRoom();
+    const original = room.join({ id: 'pat', name: 'Pat' }),
+      later = room.join({ id: 'pat', name: 'Pat' }),
+      seen = vi.fn();
+    room.join({ id: 'kim', name: 'Kim' }).subscribe('book', seen);
+    original.publish('book', { at: null, status: 'idle' });
+    later.publish('book', {
+      at: { sheetId: 's', range: 'B2' },
+      editLock: { sheetId: 's', range: 'B2' },
+      status: 'active',
+    });
+    original.publish('book', null);
+    expect(seen).toHaveBeenLastCalledWith([
+      expect.objectContaining({ id: 'pat', editLock: { sheetId: 's', range: 'B2' } }),
+    ]);
+    later.publish('book', null);
+    expect(seen).toHaveBeenLastCalledWith([]);
+  });
+  it('SE-ADAPTERS-4.1: sharing another peer’s place retains the local joined identity', () => {
+    const room = createMemoryPresenceRoom(),
+      seen = vi.fn();
+    const pat = room.join({ id: 'pat', name: 'Pat' });
+    room.join({ id: 'kim', name: 'Kim' }).subscribe('book', seen);
+    const place: SpreadsheetPeer = {
+      id: 'alex',
+      name: 'Alex',
+      avatar: 'alex.png',
+      at: { sheetId: 's', range: 'A1' },
+      status: 'active',
+    };
+    pat.publish('book', place);
+    expect(seen).toHaveBeenLastCalledWith([
+      { id: 'pat', name: 'Pat', at: place.at, status: 'active' },
+    ]);
+  });
   it('SE-ADAPTERS-4.2: snapshots a joined identity for publishing and withdrawing', () => {
     const room = createMemoryPresenceRoom(),
       person = { id: 'p', name: 'Pat' };

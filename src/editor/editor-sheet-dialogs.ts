@@ -1,10 +1,9 @@
 import { calculationCellKey } from '../calculation/publication.js';
 import { parseDelimited } from '../model/delimited.js';
-import { INITIAL_SELECTION } from '../model/editing.js';
 import { renameWorksheet, validateWorksheetName } from '../model/structure.js';
 import { assertWorkbook, createWorkbook, type Workbook } from '../model/workbook.js';
 import type { EditorCore, EditorDialog } from './editor-core.js';
-import { selectRange } from './editor-navigation.js';
+import { selectRange, showSheet } from './editor-navigation.js';
 import { mutateWithDraftChange, replaceWorkbookChange } from './editor-transactions.js';
 import { applySheetCommand, resizeSelection, type SheetCommand } from './sheet-commands.js';
 import { type FindMatch, matchTargets, replaceMatches } from './use-find.js';
@@ -45,10 +44,7 @@ export function sheetCommand(core: EditorCore, command: SheetCommand, targetShee
     },
     { label: `${command} worksheet` },
   );
-  if (changed && activatedId) {
-    core.setSheetId(activatedId);
-    core.setSelection(INITIAL_SELECTION);
-  }
+  if (changed && activatedId) showSheet(core, activatedId, core.latestWorkbook.current);
   return changed;
 }
 

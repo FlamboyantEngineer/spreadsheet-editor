@@ -18,20 +18,29 @@ import { readXlsxXml } from './xlsx-xml.js';
 
 type Parts = Record<string, Uint8Array>;
 
-/** The worksheet part paths, in workbook order, from the workbook and its relationships. */
-function worksheetPaths(parts: Parts, warn: ImportContext['warn']): (string | undefined)[] {
-  const relationships = new Map<string, string>();
-  const paths: (string | undefined)[] = [];
+/** ExcelJS omits chart tabs. Match each retained sheet to its XML by workbook sheet ID. */
+function worksheetPaths(parts: Parts, warn: ImportContext['warn']) {
+  const relationships = new Map<string, { type: string; target: string }>();
+  const paths = new Map<number, string>();
   readXlsxXml(parts['xl/_rels/workbook.xml.rels'], {
     open(name, attributes, depth) {
       if (depth === 2 && name === 'Relationship')
-        relationships.set(attributes.Id, attributes.Target);
+        relationships.set(attributes.Id, { type: attributes.Type, target: attributes.Target });
     },
   });
   readXlsxXml(parts['xl/workbook.xml'], {
     open(name, attributes, depth) {
       if (depth !== 3) return;
-      if (name === 'sheet') paths.push(relationships.get(attributes['r:id']));
+      if (name === 'sheet') {
+        const part = relationships.get(attributes['r:id']);
+        if (part?.type.endsWith('/chartsheet'))
+          warn({
+            code: 'chart-sheet',
+            message: 'Chart sheets are omitted.',
+            location: attributes.name,
+          });
+        else if (part) paths.set(Number(attributes.sheetId), part.target);
+      }
       if (name === 'definedName')
         warn({
           code: 'defined-name',
@@ -241,7 +250,7 @@ export async function convertXlsx(
   const paths = worksheetPaths(parts, context.warn),
     maxCells = limits.maxCells ?? 250000;
   document.worksheets.forEach((source, index) => {
-    const xml = worksheetXml(worksheets, paths[index]);
+    const xml = worksheetXml(worksheets, paths.get(source.id));
     workbook.worksheets.push(importWorksheet(context, source, { index, xml, maxCells }));
     report.worksheets++;
   });

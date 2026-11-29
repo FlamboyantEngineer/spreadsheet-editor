@@ -1,8 +1,8 @@
 import type { WorkbookChangeContext } from '../model/operations.js';
 import { requireDefined } from '../model/require-defined.js';
 import { copyWorkbook, type Workbook } from '../model/workbook.js';
-import type { SavedState, StoredWorkbook, WorkbookDraft } from './adapters.js';
-import { createSessionDrafts, describeDraft } from './session-drafts.js';
+import type { SavedState, StoredWorkbook } from './adapters.js';
+import { createSessionDrafts } from './session-drafts.js';
 import {
   closedError,
   DEFAULT_AUTOSAVE_DELAY,
@@ -30,7 +30,6 @@ export class StoredWorkbookSession implements WorkbookSession {
   readonly ready: Promise<boolean>;
   private readonly listeners = new Set<() => void>();
   private readonly lifetime = new AbortController();
-  private readonly draftRead = new AbortController();
   private readonly tracker = createTransactionReceiptTracker();
   private readonly drafts: ReturnType<typeof createSessionDrafts>;
   private current: Workbook | null = null;
@@ -43,7 +42,6 @@ export class StoredWorkbookSession implements WorkbookSession {
     automatic: false,
     error: null,
   };
-  private offer: WorkbookDraft | null = null;
   private readonly updates: ReturnType<typeof watchStoredWorkbook>;
   /** The local revision of the latest accepted change, and the latest one a save answer covers. */
   private localRevision = 0;
@@ -52,11 +50,12 @@ export class StoredWorkbookSession implements WorkbookSession {
   private takingStored: Promise<void> | null = null;
   private readonly autosave: ReturnType<typeof createSessionTimer>;
   private stopLifecycle: (() => void) | undefined;
-  private snapshot = this.makeSnapshot();
+  private snapshot: WorkbookSessionSnapshot;
 
   constructor(private readonly options: WorkbookSessionOptions) {
     this.workbookId = options.workbookId;
     this.drafts = createSessionDrafts(options);
+    this.snapshot = this.makeSnapshot();
     this.autosave = createSessionTimer(options.autosaveDelay ?? DEFAULT_AUTOSAVE_DELAY);
     this.updates = watchStoredWorkbook(
       { ...options, signal: this.lifetime.signal },
@@ -102,7 +101,7 @@ export class StoredWorkbookSession implements WorkbookSession {
     const revision = this.tracker.acknowledge(transactionId);
     if (revision === undefined || revision <= this.savedThrough) return;
     this.savedThrough = revision;
-    if (!this.unsaved) this.clearDraft();
+    if (!this.unsaved) this.drafts.clear();
     if (!this.unsaved && this.state.phase !== 'saving') {
       this.covered(this.state.error?.current);
       void this.updates.refresh();
@@ -122,6 +121,7 @@ export class StoredWorkbookSession implements WorkbookSession {
     if (conflict?.current) return this.run(false, conflict.current.revision);
     const latest = await readStored(this.options, this.lifetime.signal);
     if (!latest.ok) throw new HostRequestError(latest.error);
+    this.updates.remember(latest.value);
     if (this.state.error === conflict) await this.run(false, latest.value.revision);
   };
 
@@ -147,31 +147,30 @@ export class StoredWorkbookSession implements WorkbookSession {
       this.setStatus({ phase: 'error', error: result.error });
       throw new HostRequestError(result.error);
     }
-    const older = this.stored && result.value.sequence < this.stored.sequence;
-    if (older && this.unsaved) {
+    if (this.unsaved && this.updates.isOlder(result.value, this.stored)) {
       if (retry) return this.discardChanges(requested, false);
       throw new Error('The store returned an older workbook. Try opening the stored copy again.');
     }
     this.savedThrough = requested;
     this.tracker.forgetThrough(requested);
     this.autosave.stop();
-    this.clearDraft();
-    if (older) this.setStatus({ phase: 'saved', error: null });
+    this.drafts.clear();
+    if (this.stored && this.stored.sequence > result.value.sequence)
+      this.setStatus({ phase: 'saved', error: null });
     else this.adopt(result.value);
   }
 
   readonly restoreDraft = () => {
-    if (!this.offer || this.lifetime.signal.aborted || !this.stored) return false;
-    const recovered = copyWorkbook(this.offer.content);
-    this.editBase = this.offer.baseRevision;
-    this.offer = null;
-    this.accept(recovered);
+    if (this.lifetime.signal.aborted || !this.stored) return false;
+    const recovered = this.drafts.restoreOffer();
+    if (!recovered) return false;
+    this.editBase = recovered.baseRevision;
+    this.accept(recovered.content);
     return true;
   };
 
   readonly discardDraft = () => {
-    if (this.lifetime.signal.aborted || !this.offer) return;
-    this.offer = null;
+    if (this.lifetime.signal.aborted || !this.drafts.dismissOffer()) return;
     if (this.unsaved) this.drafts.write(this.recoveryDraft());
     else this.drafts.clear();
     this.emit();
@@ -180,7 +179,6 @@ export class StoredWorkbookSession implements WorkbookSession {
   readonly close = () => {
     if (this.lifetime.signal.aborted) return;
     this.lifetime.abort();
-    this.draftRead.abort();
     this.autosave.stop();
     this.drafts.stop();
     this.updates.stop();
@@ -195,13 +193,13 @@ export class StoredWorkbookSession implements WorkbookSession {
     return {
       workbook: this.current,
       status: this.state,
-      draft: describeDraft(this.offer, this.stored?.revision),
+      draft: this.drafts.describe(this.stored?.revision),
       localRevision: this.localRevision,
     };
   }
   private emit() {
     this.snapshot = this.makeSnapshot();
-    for (const listener of [...this.listeners]) listener();
+    for (const listener of [...this.listeners]) if (this.listeners.has(listener)) listener();
   }
   private setStatus(next: Partial<WorkbookSessionStatus>) {
     this.state = { ...this.state, dirty: this.unsaved, ...next };
@@ -223,19 +221,13 @@ export class StoredWorkbookSession implements WorkbookSession {
       ? { content: this.current, baseRevision: this.editBase }
       : null;
 
-  private clearDraft() {
-    this.draftRead.abort();
-    this.offer = null;
-    this.drafts.clear();
-  }
-
   private saved(value: SavedState, covered: number) {
     this.stored = value;
     this.editBase = value.revision;
     this.savedThrough = Math.max(this.savedThrough, covered);
     this.tracker.forgetThrough(covered);
     if (this.unsaved) this.drafts.write(this.recoveryDraft());
-    else this.clearDraft();
+    else this.drafts.clear();
     this.setStatus({
       phase: this.unsaved ? 'dirty' : 'saved',
       revision: value.revision,
@@ -254,13 +246,16 @@ export class StoredWorkbookSession implements WorkbookSession {
     this.setStatus({ phase: 'saving', automatic, error: null });
     const result = await requestSessionSave(
       () => this.options.workbooks.save(this.workbookId, { content, baseRevision }),
-      automatic,
+      () => automatic && this.savedThrough < covered,
       this.lifetime.signal,
     );
     if (this.lifetime.signal.aborted) throw closedError();
     if (!result.ok) {
+      if (result.error.current) this.updates.remember(result.error.current);
       if (!this.unsaved) return this.covered(result.error.current);
       const { error } = result;
+      if (automatic && error.kind === 'unavailable' && this.savedThrough >= covered)
+        return this.setStatus({ phase: 'dirty', error: null });
       this.setStatus({ phase: error.kind === 'conflict' ? 'conflict' : 'error', error });
       throw new HostRequestError(error);
     }
@@ -298,12 +293,6 @@ export class StoredWorkbookSession implements WorkbookSession {
     return operation;
   }
 
-  private async offerDraft() {
-    const kept = await this.drafts.read(this.draftRead.signal);
-    if (this.draftRead.signal.aborted || this.localRevision || !kept) return;
-    this.offer = kept;
-    this.emit();
-  }
   private async load(): Promise<boolean> {
     const result = await readStored(this.options, this.lifetime.signal);
     if (this.lifetime.signal.aborted) return false;
@@ -312,15 +301,25 @@ export class StoredWorkbookSession implements WorkbookSession {
       this.setStatus({ phase: 'unavailable', error: result.error });
       return false;
     }
-    this.stopLifecycle = this.options.lifecycle?.subscribe((event) => {
-      if (event !== 'visible' && this.unsaved) void this.run(true).catch(() => {});
-    });
+
     const sequence = this.stored?.sequence ?? -Infinity;
     if (result.ok && !this.unsaved && result.value.sequence > sequence) this.adopt(result.value);
-    await Promise.all([this.offerDraft(), this.updates.refresh()]);
+    await Promise.all([
+      this.drafts.loadOffer(
+        () => !this.localRevision,
+        () => this.emit(),
+      ),
+      this.updates.refresh(),
+    ]);
     return !this.lifetime.signal.aborted;
   }
   private adopt(value: StoredWorkbook) {
+    if (!this.stored) {
+      this.updates.start();
+      this.stopLifecycle = this.options.lifecycle?.subscribe((event) => {
+        if (event !== 'visible' && this.unsaved) void this.run(true).catch(() => {});
+      });
+    }
     this.current = value.content;
     this.editBase = value.revision;
     this.stored = { revision: value.revision, sequence: value.sequence };

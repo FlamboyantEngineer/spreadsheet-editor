@@ -6,7 +6,7 @@ import type { ReviewStamp, SuggestedCellChange } from './review.js';
 import { acceptSuggestion, recordProvenance, writeSuggestedCell } from './review-acceptance.js';
 import { formatSpreadsheetAddress, parseSpreadsheetAddress } from './spreadsheet-addressing.js';
 import type { StructureChange } from './structure.js';
-import { copyWorkbook, type Workbook, type Worksheet } from './workbook.js';
+import { assertWorkbook, copyWorkbook, type Workbook, type Worksheet } from './workbook.js';
 
 type Point = { x: number; y: number };
 
@@ -134,12 +134,12 @@ function refreshedChange(
   change: SuggestedCellChange,
 ) {
   const before = requireDefined(existing.get(changeKey(change)));
+  const inputChanged =
+    change.after !== change.before || !equal(change.afterInputValue, change.beforeInputValue);
   return {
     ...before,
-    after: change.after !== change.before ? change.after : before.after,
-    afterInputValue: !equal(change.afterInputValue, change.beforeInputValue)
-      ? change.afterInputValue
-      : before.afterInputValue,
+    after: inputChanged ? change.after : before.after,
+    afterInputValue: inputChanged ? change.afterInputValue : before.afterInputValue,
     afterStyle: change.afterStyle !== change.beforeStyle ? change.afterStyle : before.afterStyle,
     afterFormat: !equal(change.afterFormat, change.beforeFormat)
       ? change.afterFormat
@@ -151,13 +151,17 @@ function refreshedChange(
 function suggestionAnchor(changes: SuggestedCellChange[]) {
   const anchor = changes[0];
   if (!anchor) return { scope: 'workbook' as const };
-  const positions = changes
-    .filter((change) => change.sheetId === anchor.sheetId)
-    .map((change) => requireDefined(parseSpreadsheetAddress(change.address)));
-  const x1 = Math.min(...positions.map((p) => p.x)),
-    y1 = Math.min(...positions.map((p) => p.y)),
-    x2 = Math.max(...positions.map((p) => p.x)),
-    y2 = Math.max(...positions.map((p) => p.y));
+  let { x: x1, y: y1 } = requireDefined(parseSpreadsheetAddress(anchor.address));
+  let x2 = x1,
+    y2 = y1;
+  for (const change of changes) {
+    if (change.sheetId !== anchor.sheetId) continue;
+    const { x, y } = requireDefined(parseSpreadsheetAddress(change.address));
+    x1 = Math.min(x1, x);
+    y1 = Math.min(y1, y);
+    x2 = Math.max(x2, x);
+    y2 = Math.max(y2, y);
+  }
   const range =
     formatSpreadsheetAddress(x1, y1) +
     (x1 === x2 && y1 === y2 ? '' : ':' + formatSpreadsheetAddress(x2, y2));
@@ -200,6 +204,7 @@ export function proposeWorkbookChange(
     existing.updatedAt = stamp.time;
     existing.summary = summary;
     existing.changes = changes.map((change) => refreshedChange(previous, change));
+    assertWorkbook(next);
     return next;
   }
   next.suggestions = [
@@ -217,7 +222,7 @@ export function proposeWorkbookChange(
             structure: {
               before: structuredClone(workbook.worksheets),
               after: candidate.worksheets,
-              operation,
+              operation: structuredClone(operation),
             },
           }
         : {}),
@@ -229,6 +234,7 @@ export function proposeWorkbookChange(
       if (sheet.rowIds) sheet.rowIds = candidate.worksheets[index].rowIds;
       if (sheet.columnIds) sheet.columnIds = candidate.worksheets[index].columnIds;
     });
+  assertWorkbook(next);
   return next;
 }
 
@@ -281,6 +287,7 @@ export function decideSuggestionWithOperations(
   suggestion.status = decision;
   suggestion.decidedBy = { ...stamp.actor };
   suggestion.decidedAt = stamp.time;
+  assertWorkbook(next);
   if (operations && movedAnnotations) operations.push(annotationOperation(movedAnnotations, next));
   else if (decision === 'accepted' && hasStructure)
     operations = [

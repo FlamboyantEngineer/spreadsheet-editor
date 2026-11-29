@@ -77,7 +77,7 @@ export interface WorkbookGridProps {
   subscribeWindowBlur?: (callback: () => void) => () => void;
   onViewportChange?(): void;
   onCommentRequest(coords: JSpreadsheetCellCoords): void;
-  onChange(worksheet: Worksheet, change: WorksheetEdit): void;
+  onChange(worksheet: Worksheet, change: WorksheetEdit): boolean | void;
   onSelectionChange(range: JSpreadsheetSelectionRange): void;
 }
 

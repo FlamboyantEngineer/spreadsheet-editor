@@ -1,4 +1,5 @@
 import type ExcelJS from 'exceljs';
+import { argb } from './colors.js';
 
 /** The Excel strokes the cell's CSS border can retain exactly. */
 const STROKES = {
@@ -11,6 +12,8 @@ const STROKES = {
   double: '3px double',
 } satisfies Partial<Record<ExcelJS.BorderStyle, string>>;
 
+export const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+
 const styles = new Map<string, ExcelJS.BorderStyle>(
   Object.entries(STROKES).map(([name, css]) => [css, name as ExcelJS.BorderStyle]),
 );
@@ -19,8 +22,25 @@ export function borderStroke(style: ExcelJS.BorderStyle): string | undefined {
   return Object.hasOwn(STROKES, style) ? STROKES[style as keyof typeof STROKES] : undefined;
 }
 
-export function excelBorder(value: string): Partial<ExcelJS.Border> {
-  const color = /#[a-f0-9]{6}/i.exec(value)?.[0] ?? '#000000';
-  const stroke = value.replace(color, '').trim();
-  return { style: styles.get(stroke) ?? 'thin', color: { argb: 'FF' + color.slice(1) } };
+function excelBorder(value: string, foreground?: string): Partial<ExcelJS.Border> {
+  const token = /#(?:[a-f0-9]{6}|[a-f0-9]{3})\b|\bcurrentColor\b/i.exec(value)?.[0];
+  const color = token?.startsWith('#') ? token : (foreground ?? '#000000');
+  const stroke = value.replace(token ?? '', '').trim();
+  if (/\b(?:none|hidden|0(?:px)?)\b/.test(stroke)) return {};
+  return { style: styles.get(stroke) ?? 'thin', color: argb(color) };
+}
+
+/** A later border declaration can overwrite individual edges, and later edges override the shorthand. */
+export function exportBorders(properties: Record<string, string>): Partial<ExcelJS.Borders> {
+  const result: Partial<ExcelJS.Borders> = {};
+  for (const [property, value] of Object.entries(properties)) {
+    if (property === 'border') {
+      const border = excelBorder(value, properties.color);
+      for (const side of SIDES) result[side] = border;
+    } else if (property.startsWith('border-')) {
+      const side = SIDES.find((candidate) => property === 'border-' + candidate);
+      if (side) result[side] = excelBorder(value, properties.color);
+    }
+  }
+  return result;
 }

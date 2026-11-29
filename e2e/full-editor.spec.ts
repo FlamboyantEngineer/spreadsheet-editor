@@ -297,3 +297,17 @@ test('SE-CHROME-1.1: the history pane saves a named version and opens it read-on
   await editor.getByRole('button', { name: 'View current version', exact: true }).click();
   await expect(formula).toBeEditable();
 });
+
+test('SE-CHROME-2.1: returning from a newly added worksheet restores the selected cell', async ({
+  page,
+}) => {
+  await openLab(page);
+  const editor = source(page);
+  const address = editor.getByRole('textbox', { name: 'Selected cell or range' });
+  await editor.locator('td[data-x="1"][data-y="1"]').first().click();
+  await expect(address).toHaveValue('B2');
+  await editor.getByRole('button', { name: 'Add worksheet' }).click();
+  await expect(address).toHaveValue('A1');
+  await editor.getByRole('tab', { name: 'Calculations', exact: true }).click();
+  await expect(address).toHaveValue('B2');
+});

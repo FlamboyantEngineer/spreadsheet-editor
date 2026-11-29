@@ -36,7 +36,7 @@ export interface DraftMutateOptions {
 }
 
 export function stampOf({ actor }: EditorCore): ReviewStamp {
-  return { id: globalThis.crypto.randomUUID(), time: new Date().toISOString(), actor };
+  return { id: createWorkbookEntityId('transaction'), time: new Date().toISOString(), actor };
 }
 
 function readOnlyMessage({ viewedVersion, live }: EditorCore) {
@@ -151,7 +151,11 @@ export function mutateChange(
   next: Workbook,
   { label, operation, operations, targets }: MutateOptions & { label: string },
 ) {
-  const { canWrite, canEdit } = core.live.current;
+  const { canWrite, canEdit, actorId } = core.live.current;
+  if (core.actor.id !== actorId) {
+    core.warn('The acting user changed. Try the action again.');
+    return false;
+  }
   if (!core.canWrite || !canWrite || core.canEdit !== canEdit) {
     core.warn('This workbook is read-only.');
     return false;

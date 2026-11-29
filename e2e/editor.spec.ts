@@ -202,3 +202,71 @@ test('SE-DOC-1.1: captured HTML displays every line and repeated spaces of a tex
   await page.setContent(capture.html);
   expect(await page.getByRole('cell').innerText()).toBe(text);
 });
+
+test('SE-DOC-2.1: full table captures cells beyond the sample and live insertion opens its selected range', async ({
+  page,
+}) => {
+  await page.goto('/full.html');
+  const source = page.getByRole('region', { name: 'Spreadsheet editor', exact: true });
+  const location = source.getByRole('textbox', { name: 'Selected cell or range' });
+  await location.fill('D8');
+  await location.press('Enter');
+  const formula = source.getByRole('textbox', { name: 'Cell value or formula' });
+  await formula.fill('Outside the sample');
+  await formula.press('Control+Enter');
+  await page.getByRole('button', { name: 'Preview full table' }).click();
+  const table = page.getByRole('table', { name: 'Inserted document table' });
+  await expect(table.getByRole('row')).toHaveCount(8);
+  await expect(table.getByRole('row').last().getByRole('cell').nth(3)).toHaveText(
+    'Outside the sample',
+  );
+
+  await source.getByRole('tab', { name: 'Inputs', exact: true }).click();
+  await location.fill('B2:C3');
+  await location.press('Enter');
+  await source.getByRole('button', { name: 'Insert as live spreadsheet', exact: true }).click();
+  const embedded = page.getByRole('region', { name: 'Inserted live spreadsheet' });
+  await expect(embedded.getByRole('tab', { name: 'Inputs', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await expect(embedded.getByRole('textbox', { name: 'Selected cell or range' })).toHaveValue(
+    'B2:C3',
+  );
+});
+
+test('SE-DOC-2.1: previewing a historical workbook captures the visible version', async ({
+  page,
+}) => {
+  await page.goto('/full.html');
+  const source = page.getByRole('region', { name: 'Spreadsheet editor', exact: true });
+  await source.getByRole('button', { name: 'History', exact: true }).click();
+  await source.getByRole('textbox', { name: 'Version name', exact: true }).fill('Original example');
+  await source.getByRole('button', { name: 'Save version', exact: true }).click();
+  const saved = source.getByText('Original example', { exact: true });
+  await expect(saved).toBeVisible();
+  const formula = source.getByRole('textbox', { name: 'Cell value or formula' });
+  await formula.fill('Current workbook');
+  await formula.press('Control+Enter');
+  await expect(source.getByLabel('Calculated cell value')).toHaveText('Current workbook');
+  await saved.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'View this version', exact: true }).click();
+  await expect(formula).toHaveValue('Example');
+  await page.getByRole('button', { name: 'Preview full table' }).click();
+  const table = page.getByRole('table', { name: 'Inserted document table' });
+  await expect(table.getByRole('cell').first()).toHaveText('Example');
+  await page.getByRole('button', { name: 'Preview live spreadsheet' }).click();
+  const embedded = page.getByRole('region', { name: 'Inserted live spreadsheet' });
+  await expect(embedded.getByLabel('Calculated cell value')).toHaveText('Example');
+});
+
+test('SE-DOC-1.1: importing captured HTML preserves CR, CRLF and literal entity text', async ({
+  page,
+}) => {
+  const text = 'CR\rCRLF\r\nLF\nLiteral &#13;';
+  const workbook = createWorkbook([[text]]);
+  const capture = createDocumentInsertion(workbook, calculateWorkbook(workbook), { mode: 'table' });
+  if (capture.kind !== 'table') throw new Error('Expected a table.');
+  await page.setContent(capture.html);
+  expect(await page.getByRole('cell').textContent()).toBe(text);
+});

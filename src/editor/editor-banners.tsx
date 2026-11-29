@@ -77,7 +77,7 @@ function ConflictBanner({ editor: e }: EditorProps) {
       description="Someone else saved this workbook after you opened it. Keep your changes over theirs, or take the saved workbook and drop yours."
       actions={
         <>
-          <Button size="sm" onPress={() => void e.resolveConflict('mine')}>
+          <Button size="sm" isDisabled={!e.canEdit} onPress={() => void e.resolveConflict('mine')}>
             Keep my changes
           </Button>
           <Button size="sm" onPress={() => void e.resolveConflict('stored')}>
@@ -102,7 +102,7 @@ function DraftBanner({ editor: e, stale }: EditorProps & { stale: boolean }) {
       }
       actions={
         <>
-          <Button size="sm" onPress={() => e.props.session?.restoreDraft()}>
+          <Button size="sm" isDisabled={!e.canEdit} onPress={() => e.props.session?.restoreDraft()}>
             Restore changes
           </Button>
           <Button size="sm" onPress={() => e.props.session?.discardDraft()}>

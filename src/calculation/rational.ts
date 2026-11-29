@@ -213,13 +213,12 @@ function createRationalCore({ precision, maxDigits }: { precision: number; maxDi
     return difference === 0n ? 0 : difference < 0n ? -1 : 1;
   }
   function integer(a: NumericValue, min = -maxDigits, max = maxDigits): number {
-    if (
-      a.denominator !== '1' ||
-      BigInt(a.numerator) < BigInt(min) ||
-      BigInt(a.numerator) > BigInt(max)
-    )
-      throw new CalculationError('#NUM!');
-    return Number(a.numerator);
+    const numerator = BigInt(a.numerator),
+      denominator = BigInt(a.denominator);
+    if (numerator % denominator !== 0n) throw new CalculationError('#NUM!');
+    const result = numerator / denominator;
+    if (result < BigInt(min) || result > BigInt(max)) throw new CalculationError('#NUM!');
+    return Number(result);
   }
   const subtract = (a: NumericValue, b: NumericValue) => add(a, negate(b));
   return { value, parse, add, negate, subtract, multiply, divide, compare, integer };

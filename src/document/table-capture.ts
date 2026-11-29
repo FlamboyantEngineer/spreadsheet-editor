@@ -50,11 +50,12 @@ const htmlEntities: Readonly<Record<string, string>> = {
   '<': '&lt;',
   '>': '&gt;',
   '"': '&quot;',
+  '\r': '&#13;',
   "'": '&#39;',
 };
 
 function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (character) => htmlEntities[character]);
+  return value.replace(/[&<>"'\r]/g, (character) => htmlEntities[character]);
 }
 
 function dataRange(sheet: Worksheet): string {
@@ -87,36 +88,49 @@ export function resolveDocumentSelection(
   return { sheet, sheetIndex, range: selected };
 }
 
-const cellIndex = (x: number, y: number) => y * maxColumns + x;
-
 /** A clipped merge starts at its first included cell and still displays its original anchor. */
-function addMerge(
-  layout: Map<number, MergeCell | null>,
+function clipMerge(
   range: SpreadsheetRange,
   [address, [colspan, rowspan]]: [string, [number, number]],
-): void {
+) {
   const { x, y } = requireDefined(parseSpreadsheetAddress(address));
   const left = Math.max(x, range.start.x),
     top = Math.max(y, range.start.y),
     right = Math.min(x + colspan - 1, range.end.x),
     bottom = Math.min(y + rowspan - 1, range.end.y);
-  if (left > right || top > bottom) return;
-  for (let row = top; row <= bottom; row++)
-    for (let column = left; column <= right; column++)
-      if (column !== left || row !== top) layout.set(cellIndex(column, row), null);
-  const key = cellIndex(left, top);
-  if (layout.get(key) !== null)
-    layout.set(key, { x, y, colspan: right - left + 1, rowspan: bottom - top + 1 });
+  if (left > right || top > bottom) return null;
+  return {
+    left,
+    top,
+    right,
+    bottom,
+    anchor: { x, y, colspan: right - left + 1, rowspan: bottom - top + 1 },
+  };
 }
 
 /** Iterates the actual value sources of each projected row, including clipped merge anchors. */
 function tableSources(sheet: Worksheet, range: SpreadsheetRange) {
-  const merges = new Map<number, MergeCell | null>();
-  for (const merge of Object.entries(sheet.mergeCells ?? {})) addMerge(merges, range, merge);
+  const width = range.end.x - range.start.x + 1;
+  const offset = (x: number, y: number) => (y - range.start.y) * width + x - range.start.x;
+  const anchors: MergeCell[] = [];
+  // Zero is an ordinary cell, -1 is covered, and positive entries index the anchors.
+  let layout: Int32Array | undefined;
+  for (const entry of Object.entries(sheet.mergeCells ?? {})) {
+    const merge = clipMerge(range, entry);
+    if (!merge) continue;
+    layout ??= new Int32Array(width * (range.end.y - range.start.y + 1));
+    const { left, top, right, bottom, anchor } = merge;
+    const first = offset(left, top);
+    if (layout[first] !== -1) layout[first] = anchors.push(anchor);
+    for (let row = top; row <= bottom; row++) {
+      const coveredStart = row === top ? left + 1 : left;
+      layout.fill(-1, offset(coveredStart, row), offset(right, row) + 1);
+    }
+  }
   return function* rowSources(y: number) {
     for (let x = range.start.x; x <= range.end.x; x++) {
-      const merge = merges.get(cellIndex(x, y));
-      if (merge !== null) yield merge ?? { x, y, colspan: 1, rowspan: 1 };
+      const entry = layout?.[offset(x, y)] ?? 0;
+      if (entry >= 0) yield entry ? anchors[entry - 1] : { x, y, colspan: 1, rowspan: 1 };
     }
   };
 }
