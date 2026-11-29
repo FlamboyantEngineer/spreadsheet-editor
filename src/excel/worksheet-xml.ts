@@ -3,7 +3,7 @@ import { addWarningLocation } from './warnings.js';
 import { readXlsxXml } from './xlsx-xml.js';
 
 const TEXT = { kind: 'text' } as const;
-export type XmlCellValue = typeof TEXT | { kind: 'number'; lexeme: string };
+export type XmlCellValue = typeof TEXT | { kind: 'number' | 'iso-date'; lexeme: string };
 
 export interface WorksheetXml {
   rows: number[];
@@ -43,18 +43,19 @@ function openCellValue(cell: CellXml, name: string): boolean {
   if (name === 'f') cell.type = 'formula';
   if ((name === 'is' && cell.type === 'inlineStr') || (name === 'v' && cell.type === 'str'))
     cell.explicitText = true;
-  if (name !== 'v' || cell.type !== 'n') return false;
+  if (name !== 'v' || (cell.type !== 'n' && cell.type !== 'd')) return false;
   cell.value = '';
   return true;
 }
 
 function xmlValue(cell: CellXml): XmlCellValue | undefined {
   if (cell.explicitText) return TEXT;
+  if (cell.type === 'd' && cell.value) return { kind: 'iso-date', lexeme: cell.value };
   const lexeme = cell.value?.trim();
   return cell.type === 'n' && lexeme ? { kind: 'number', lexeme } : undefined;
 }
 
-/** Read only authored numeric values and the explicitly stored cells and rows. */
+/** Track explicit cells and geometry and retain authored number and ISO date lexemes. */
 export function readWorksheetXml(bytes: Uint8Array, cellLimit: number): WorksheetXml {
   const rows: number[] = [],
     cells: WorksheetXml['cells'] = new Map(),
@@ -62,7 +63,7 @@ export function readWorksheetXml(bytes: Uint8Array, cellLimit: number): Workshee
     hyperlinks: WorksheetXml['hyperlinks'] = { count: 0, locations: [] };
   let section: string | undefined;
   let cell: CellXml | undefined;
-  let numericValue = false;
+  let readingValue = false;
   readXlsxXml(bytes, {
     open(name, attributes, depth) {
       if (depth === 2) {
@@ -82,17 +83,17 @@ export function readWorksheetXml(bytes: Uint8Array, cellLimit: number): Workshee
         if (cells.size >= cellLimit) throw new RangeError('XLSX exceeds the stored cell limit.');
         cell = readCell(attributes.r, attributes.t, cells);
       }
-      if (depth === 5 && cell) numericValue = openCellValue(cell, name);
+      if (depth === 5 && cell) readingValue = openCellValue(cell, name);
     },
     close(depth) {
-      if (depth === 5) numericValue = false;
+      if (depth === 5) readingValue = false;
       if (depth === 4 && cell) {
         cells.set(cell.address, xmlValue(cell));
         cell = undefined;
       }
     },
     text(value) {
-      if (numericValue && cell) cell.value = (cell.value ?? '') + value;
+      if (readingValue && cell) cell.value = (cell.value ?? '') + value;
     },
   });
   return { rows, cells, features, hyperlinks };

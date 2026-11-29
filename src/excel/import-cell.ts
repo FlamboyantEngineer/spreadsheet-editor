@@ -112,6 +112,15 @@ function cellValue(
   { location, format }: CellPlace,
 ): CellInput {
   if (cell.formula) return formulaValue(context, cell.formula, location);
+  if (sourceValue?.kind === 'iso-date') {
+    context.warn({
+      code: 'iso-date-text',
+      message: 'The ISO date is stored as literal text with its original spelling.',
+      disposition: 'stored-value',
+      location,
+    });
+    return literalText(sourceValue.lexeme, null);
+  }
   if (sourceValue?.kind === 'number') {
     const number = sourceValue.lexeme;
     if (!isNumericInputText(number)) throw new TypeError(`${location}: invalid numeric cell.`);
@@ -122,7 +131,7 @@ function cellValue(
     throw new TypeError(`${location}: numeric cell has no exact XML value.`);
   if (typeof value === 'object' && value !== null)
     return literalText(objectValue(context, value, { cell, location }), format);
-  return typeof value === 'string' ? literalText(value, format) : (value ?? null);
+  return typeof value === 'string' ? literalText(value, format) : value;
 }
 
 /** Errors and booleans center, authored numbers align right and everything else left. */
@@ -182,6 +191,25 @@ function storeImportedValue(
   legendWarning(context, value, location);
 }
 
+/** Get the authored format and report any Excel mask features that were lost. */
+function readCellFormat(
+  context: ImportContext,
+  numFmt: string | undefined,
+  { sourceValue, location }: { sourceValue: XmlCellValue | undefined; location: string },
+) {
+  // ISO dates retain their source text, including fractional seconds and timezone offsets.
+  const { format, lossy } = context.numberFormat(sourceValue?.kind === 'iso-date' ? '@' : numFmt);
+  if (!format || lossy)
+    context.warn({
+      code: `number-format:${numFmt}`,
+      message: format
+        ? 'Excel number format modifiers are omitted from its editor format.'
+        : 'Unsupported number format falls back to General.',
+      location,
+    });
+  return format;
+}
+
 /** Imports one cell's value, number format and style into the worksheet. */
 export function importCell(
   context: ImportContext,
@@ -202,15 +230,7 @@ export function importCell(
 ) {
   if (cell.isMerged && cell.master.address !== cell.address) return;
   const location = `${sheet.name}!${address}`;
-  const { format, lossy } = context.numberFormat(cell.numFmt);
-  if (!format || lossy)
-    context.warn({
-      code: `number-format:${cell.numFmt}`,
-      message: format
-        ? 'Excel number format modifiers are omitted from its editor format.'
-        : 'Unsupported number format falls back to General.',
-      location,
-    });
+  const format = readCellFormat(context, cell.numFmt, { sourceValue, location });
   if (format && format.kind !== 'general') requireDefined(sheet.formats)[address] = { ...format };
   const place = { location, format };
   const value = cellValue(context, { cell, sourceValue }, place);

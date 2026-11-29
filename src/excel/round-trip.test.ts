@@ -242,3 +242,64 @@ it('SE-XLSX-1.1: repeated number masks yield independently editable cell formats
     }),
   );
 });
+
+it.each([false, true])(
+  'SE-XLSX-1.1, SE-XLSX-4.1: keeps ISO-typed date spelling as text and reports only authored dates (date1904=%s)',
+  async (date1904) => {
+    const book = new ExcelJS.Workbook();
+    book.properties.date1904 = date1904;
+    const sheet = book.addWorksheet('Times');
+    const dates = [
+      '2024-02-29',
+      '2024-02-29T23:59:58.123456789-05:30',
+      '2024-03-01T05:29:58.123456789Z',
+    ];
+    for (const address of ['A1', 'B1', 'C1', 'D1']) {
+      sheet.getCell(address).value = 1;
+      sheet.getCell(address).numFmt = 'yyyy-mm-dd hh:mm:ss';
+    }
+    sheet.getCell('C1').numFmt = '0.00 "kg"';
+    sheet.getCell('E1').value = { formula: '1+1', result: 99 };
+    sheet.getCell('A2').value = { formula: 'ISTEXT(B1)' };
+    sheet.getCell('B2').value = { formula: 'COUNT(A1:D1)' };
+
+    const parts = unzipSync(new Uint8Array(await book.xlsx.writeBuffer()));
+    const path = 'xl/worksheets/sheet1.xml';
+    const xml = strFromU8(parts[path])
+      .replace(
+        /(<c r="([ABC])1"[^>]*)><v>1<\/v>/g,
+        (_, start: string, column: string) =>
+          `${start} t="d"><v>${dates[column.charCodeAt(0) - 65]}</v>`,
+      )
+      .replace(/(<c r="E1"[^>]*)>(<f>1\+1<\/f>)<v>99<\/v>/, `$1 t="d">$2<v>${dates[0]}</v>`);
+    parts[path] = strToU8(xml);
+    const { workbook, report } = await convertXlsx(zipSync(parts));
+    expect(workbook.worksheets[0].data[0]).toEqual([...dates, date1904 ? '1463' : '1', '=1+1']);
+    expect(workbook.worksheets[0].formats).toEqual({ D1: { kind: 'datetime' } });
+    expect(report.warnings).toContainEqual(
+      expect.objectContaining({
+        code: 'iso-date-text',
+        disposition: 'stored-value',
+        count: 3,
+        locations: ['Times!A1', 'Times!B1', 'Times!C1'],
+      }),
+    );
+    const result = calculateWorkbook(workbook);
+    expect(result.worksheets[0].values[0].slice(0, 3)).toEqual(dates);
+    expect(result.worksheets[0].values[0][4]).toMatchObject({ numerator: '2' });
+    expect(result.worksheets[0].values[1]).toEqual([
+      true,
+      expect.objectContaining({ numerator: '1' }),
+    ]);
+
+    const exported = await exportXlsxWithReport(workbook, result);
+    const opened = new ExcelJS.Workbook();
+    await opened.xlsx.load(exported.bytes as never);
+    expect(
+      ['A1', 'B1', 'C1'].map((address) => opened.worksheets[0].getCell(address).value),
+    ).toEqual(dates);
+    const reopened = await convertXlsx(exported.bytes);
+    expect(reopened.workbook.worksheets[0].data[0]).toEqual(workbook.worksheets[0].data[0]);
+    expect(reopened.report.warnings.some(({ code }) => code === 'iso-date-text')).toBe(false);
+  },
+);
