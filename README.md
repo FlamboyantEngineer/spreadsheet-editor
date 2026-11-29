@@ -188,16 +188,16 @@ Import discards Excel formula caches and preserves authored decimal XML, formula
 
 `onInsert` offers a choice for the selected range:
 
-| Payload kind  | Content                                                            | Consumer integration                                                                                                            |
-| ------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `table`       | Calculated text, merge spans, ordinary table JSON and escaped HTML | Insert `schema.nodeFromJSON(insertion.node)` with a document transaction, or use the HTML import path.                          |
-| `spreadsheet` | A deep copy of the full source workbook, selected sheet and range  | Store the payload in an embedded node and mount `SpreadsheetEditor` in its React node view; persist changes through `onChange`. |
+| Payload kind  | Content                                                           | Consumer integration                                                                                                            |
+| ------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `table`       | Rows of calculated text with merge spans, and escaped HTML        | Pass `insertion.rows` to `tableFromRows` from the document editor’s `/document` entry, or import `insertion.html`.              |
+| `spreadsheet` | A deep copy of the full source workbook, selected sheet and range | Store the payload in an embedded node and mount `SpreadsheetEditor` in its React node view; persist changes through `onChange`. |
 
 Live insertion retains the complete workbook so formulas can read cells and sheets outside the visible selection. It is a snapshot independent of the source, not a link to an external workbook. Normal tables contain the current calculated values with no live formulas. A normal-table insertion is disabled while results are pending or unavailable.
 
 For source-linked embeds, `/document` exports `createLinkedSpreadsheetInsertion` and `updateLinkedSpreadsheetInsertion`: opaque source identity/revision, captured workbook, matching authoritative publication and a deterministic ordinary-table fallback. Refresh is explicit and checks the previously captured revision. Historical/printed views use the captured table without calculation.
 
-The server-safe `createDocumentInsertion(workbook, result, options)` helper exposes the same contract without mounting the editor. The existing `document-editor` table schema accepts the ordinary table JSON; registration and persistence of an embedded live node belong to its later consumer migration. See [DOCUMENT-INSERTION.md](specs/DOCUMENT-INSERTION.md).
+The server-safe `createDocumentInsertion(workbook, result, options)` helper exposes the same contract without mounting the editor. The consuming editor assigns identifiers when inserting the stored table and owns registration and persistence of its live embeds. See [DOCUMENT-INSERTION.md](specs/DOCUMENT-INSERTION.md).
 
 ## Entry points and checks
 

@@ -32,18 +32,26 @@ export function createMemoryPresenceRoom(): MemoryPresenceRoom {
     });
   return {
     join({ id, name, avatarUrl }) {
+      const mine = new WeakSet<SpreadsheetPeer>();
       return {
         publish(workbookId, presence: LocalPresence | null) {
           const people = published.get(workbookId) ?? new Map<string, SpreadsheetPeer>();
           published.set(workbookId, people);
-          if (presence)
-            people.set(id, {
+          if (presence) {
+            const { at, editLock, status } = presence;
+            const peer = structuredClone({
               id,
               name,
+              at,
+              status,
+              ...(editLock === undefined ? {} : { editLock }),
               ...(avatarUrl === undefined ? {} : { avatar: avatarUrl }),
-              ...structuredClone(presence),
             });
-          else {
+            people.set(id, peer);
+            mine.add(peer);
+          } else {
+            const current = people.get(id);
+            if (current && !mine.has(current)) return;
             people.delete(id);
             if (!people.size) published.delete(workbookId);
           }

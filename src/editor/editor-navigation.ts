@@ -16,10 +16,10 @@ const sameSelection = (a: CellSelection, b: CellSelection) =>
   a.x1 === b.x1 && a.x2 === b.x2 && a.y1 === b.y1 && a.y2 === b.y2;
 
 /** Go To and worksheet view restoration can only select a cell the grid can show. */
-function canSelect(core: EditorCore, id: string, range: CellSelection) {
-  const target = core.workbook.worksheets.find((sheet) => sheet.id === id);
+function canSelect(workbook: Workbook, id: string, range: CellSelection) {
+  const target = workbook.worksheets.find((sheet) => sheet.id === id);
   if (!target || !selectionFitsCellLimit(range)) return false;
-  const [columns, rows] = gridWorksheetExtent(target, worksheetExtent(target, core.workbook));
+  const [columns, rows] = gridWorksheetExtent(target, worksheetExtent(target, workbook));
   return range.x2 < columns && range.y2 < rows;
 }
 
@@ -36,7 +36,7 @@ function rememberSheetView({ sheetViews, sheet, selection, grid }: EditorCore) {
 export function selectRange(core: EditorCore, range: CellSelection, targetSheetId = core.sheet.id) {
   const { sheet, grid } = core;
   const normalized = normalizeSelection(range);
-  if (!canSelect(core, targetSheetId, normalized)) return false;
+  if (!canSelect(core.workbook, targetSheetId, normalized)) return false;
   grid.current?.commitDraft?.();
   if (!applyFormula(core)) return false;
   if (targetSheetId !== sheet.id) rememberSheetView(core);
@@ -53,12 +53,18 @@ export function activateSheet(core: EditorCore, id: string) {
   if (!core.workbook.worksheets.some((sheet) => sheet.id === id)) return false;
   core.grid.current?.commitDraft?.();
   if (!applyFormula(core)) return false;
+  showSheet(core, id, core.workbook);
+  return true;
+}
+
+/** Switches to a worksheet in an accepted workbook, including one just added by a tab command. */
+export function showSheet(core: EditorCore, id: string, workbook: Workbook) {
+  if (!workbook.worksheets.some((sheet) => sheet.id === id)) return;
   rememberSheetView(core);
   core.setSheetId(id);
   const saved = core.sheetViews.current.get(id)?.selection;
-  core.setSelection(saved && canSelect(core, id, saved) ? saved : INITIAL_SELECTION);
+  core.setSelection(saved && canSelect(workbook, id, saved) ? saved : INITIAL_SELECTION);
   core.setDraft(null);
-  return true;
 }
 
 // A host may commit a second draft before React renders the first accepted transaction.

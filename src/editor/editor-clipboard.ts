@@ -3,11 +3,12 @@ import { calculationCellKey } from '../calculation/publication.js';
 import { createSpreadsheetCopy, pasteSpreadsheetCopy } from '../model/clipboard.js';
 import { parseDelimited, serializeDelimited } from '../model/delimited.js';
 import { writeCells } from '../model/editing.js';
+import { equal } from '../model/operation-delta.js';
+import { authoredCellState } from '../model/operations.js';
 import { formatSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
-import type { CellInput } from '../model/workbook.js';
-import { draftAt } from './cell-draft.js';
+import type { CellInput, Workbook } from '../model/workbook.js';
+import { type CellDraft, draftAt } from './cell-draft.js';
 import {
-  type ClipboardCopy,
   clipboardHtml,
   readBrowserClipboard,
   readClipboardEvent,
@@ -16,15 +17,11 @@ import {
   writeClipboardEvent,
 } from './clipboard-payload.js';
 import { blockTargets } from './edit-targets.js';
-import type { DraftText, EditorCore } from './editor-core.js';
+import type { EditorCore, NativeDraft } from './editor-core.js';
 import { mutateWithDraftChange } from './editor-transactions.js';
 
 /** The selection as the reader sees it: shown values, and the draft in its cell. */
-function displayedSelection(
-  core: EditorCore,
-  cells: CellInput[][],
-  draft: NonNullable<DraftText> | null,
-) {
+function displayedSelection(core: EditorCore, cells: CellInput[][], draft: NativeDraft) {
   const { sheet, selection, props, display } = core;
   const output = display.shown.result?.worksheets.find((item) => item.id === sheet.id)?.values;
   return cells.map((row, dy) =>
@@ -47,27 +44,36 @@ function displayedSelection(
 }
 
 function prepareCopy(core: EditorCore, cut: boolean) {
-  const { sheet, selection, props, display, draftRef } = core;
-  const pending = draftRef.current,
-    hasDraft =
-      pending && draftAt(pending, sheet.id, selection) && pending.text !== String(display.authored),
-    source = hasDraft
-      ? writeCells(display.previewWorkbook, [[pending.text]], {
-          sheetId: sheet.id,
-          x: selection.x1,
-          y: selection.y1,
-          idFactory: props.idFactory,
-        })
-      : display.previewWorkbook;
+  const { sheet, selection, props, display } = core;
+  const pending = core.draftRef.current;
+  const native = core.nativeDraftRef.current;
+  const selected = draftAt(pending, sheet.id, selection);
+  const nativeCell = native?.x === selection.x1 && native.y === selection.y1 ? native : null;
+  const visible = selected && selected.text !== String(display.authored) ? selected : nativeCell;
+  const draft = visible && visible.text !== String(display.authored) ? visible : null;
+  const source = draft
+    ? writeCells(display.previewWorkbook, [[draft.text]], {
+        sheetId: sheet.id,
+        x: draft.x,
+        y: draft.y,
+        idFactory: props.idFactory,
+      })
+    : display.previewWorkbook;
   const origin = globalThis.crypto.getRandomValues(new Uint32Array(4)).join('-');
   const copy = createSpreadsheetCopy(
     source,
     { sheetId: sheet.id, range: selection },
     { text: '', cut },
   );
-  const values = displayedSelection(core, copy.cells, hasDraft ? pending : null);
+  const values = displayedSelection(core, copy.cells, draft);
   const text = serializeDelimited(values);
-  return { pending, values, data: { text, origin }, cached: { copy: { ...copy, text }, origin } };
+  return {
+    pending,
+    native,
+    values,
+    data: { text, origin },
+    cached: { copy: { ...copy, text }, origin },
+  };
 }
 
 function browserCopy({ data, values }: ReturnType<typeof prepareCopy>) {
@@ -86,11 +92,14 @@ function mayFinishWrite(core: EditorCore) {
 
 function rememberCopy(
   core: EditorCore,
-  { pending, cached }: { pending: DraftText; cached: ClipboardCopy },
+  { pending, native, cached }: ReturnType<typeof prepareCopy>,
   keptOrigin: boolean,
 ) {
   if (!core.alive.current) return;
-  if (cached.copy.cut && core.draftRef.current !== pending) {
+  if (
+    cached.copy.cut &&
+    (core.draftRef.current !== pending || core.nativeDraftRef.current !== native)
+  ) {
     cached.copy.cut = false;
     core.warn('The cell edit changed while copying. Nothing was cut. Try Cut again.');
   } else if (cached.copy.cut && !keptOrigin) {
@@ -124,22 +133,46 @@ export function copyToClipboardEvent(core: EditorCore, transfer: DataTransfer, c
   rememberCopy(core, prepared, true);
 }
 
+/** A pending read may finish after typing starts elsewhere in a pasted block or its cut source. */
+function protectPaste(
+  core: EditorCore,
+  drafts: CellDraft[],
+  transform: (base: Workbook) => Workbook,
+) {
+  return (base: Workbook) => {
+    const next = transform(base);
+    for (const draft of drafts) {
+      const previous = base.worksheets.find((sheet) => sheet.id === draft.sheetId);
+      const target = next.worksheets.find((sheet) => sheet.id === draft.sheetId);
+      if (!previous || !target || previous === target) continue;
+      const address = formatSpreadsheetAddress(draft.x, draft.y);
+      if (!equal(authoredCellState(previous, address), authoredCellState(target, address))) {
+        core.warn('The destination edit changed while pasting. Try Paste again.');
+        return null;
+      }
+    }
+    return next;
+  };
+}
+
 /** Writes an external clipboard block through the normal draft and transaction path. */
 export function pasteValues(
   core: EditorCore,
   values: CellInput[][],
-  { x, y }: { x: number; y: number },
+  { x, y, drafts = [] }: { x: number; y: number; drafts?: CellDraft[] },
 ) {
   const { sheet, props } = core;
   if (!core.canWrite) return;
   mutateWithDraftChange(
     core,
-    (base) => writeCells(base, values, { sheetId: sheet.id, x, y, idFactory: props.idFactory }),
+    protectPaste(core, drafts, (base) =>
+      writeCells(base, values, { sheetId: sheet.id, x, y, idFactory: props.idFactory }),
+    ),
     { label: 'Paste cells', written: blockTargets(sheet.id, { x, y }, values) },
   );
 }
 
-function pasteData(core: EditorCore, data: SpreadsheetClipboardData) {
+function pasteData(core: EditorCore, data: SpreadsheetClipboardData, drafts: CellDraft[] = []) {
   if (!mayFinishWrite(core)) return;
   const { sheet, selection, props, copied } = core;
   const at = { x: selection.x1, y: selection.y1 };
@@ -149,18 +182,19 @@ function pasteData(core: EditorCore, data: SpreadsheetClipboardData) {
     cached.origin !== data.origin ||
     cached.copy.text.replace(/\r\n/g, '\n') !== data.text.replace(/\r\n/g, '\n')
   ) {
-    pasteValues(core, parseDelimited(data.text), at);
+    pasteValues(core, parseDelimited(data.text), { ...at, drafts });
     return;
   }
   const changed = mutateWithDraftChange(
     core,
-    (base) =>
+    protectPaste(core, drafts, (base) =>
       pasteSpreadsheetCopy(base, cached.copy, {
         sheetId: sheet.id,
         ...at,
         destination: selection,
         idFactory: props.idFactory,
       }),
+    ),
     { label: 'Paste cells' },
   );
   if (changed && cached.copy.cut) copied.current = null;
@@ -183,20 +217,15 @@ export async function pasteFromClipboard(core: EditorCore) {
       ? { text: await adapter.readText() }
       : await readBrowserClipboard();
   if (!data || !mayFinishWrite(core)) return;
-  const next = core.nativeDraftRef.current;
-  const changedNative =
-    next !== native &&
-    next &&
-    core.live.current.sheetId === core.sheet.id &&
-    next.x === core.selection.x1 &&
-    next.y === core.selection.y1;
-  if (
-    changedNative ||
-    (draft !== core.draftRef.current &&
-      draftAt(core.draftRef.current, core.sheet.id, core.selection))
-  ) {
+  const nextNative = core.nativeDraftRef.current;
+  const nextFormula = core.draftRef.current;
+  const drafts: CellDraft[] = [];
+  if (nextNative && nextNative !== native)
+    drafts.push({ ...nextNative, sheetId: core.live.current.sheetId });
+  if (nextFormula && nextFormula !== draft) drafts.push(nextFormula);
+  if (drafts.some((newer) => draftAt(newer, core.sheet.id, core.selection))) {
     core.warn('The destination edit changed while pasting. Try Paste again.');
     return;
   }
-  pasteData(core, data);
+  pasteData(core, data, drafts);
 }

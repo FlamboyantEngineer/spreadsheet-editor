@@ -8,8 +8,6 @@ import {
   type NumericValue,
 } from './values.js';
 
-const COUNTS = ['COUNT', 'COUNTA', 'COUNTBLANK'];
-
 /** A value typed directly as an argument, as a number; COUNT skips one that does not convert. */
 function converted(call: EagerCall, value: CellValue): NumericValue | undefined {
   try {
@@ -22,14 +20,12 @@ function converted(call: EagerCall, value: CellValue): NumericValue | undefined 
 
 /**
  * The numbers one argument gives an aggregate. Numbers in references always count; other values
- * typed directly as arguments are converted, except by COUNTA and COUNTBLANK.
+ * typed directly as arguments are converted.
  */
 function argumentNumbers(call: EagerCall, index: number): NumericValue[] {
   const arg = call.args[index];
   const direct =
-    !['COUNTA', 'COUNTBLANK'].includes(call.name) &&
-    !['reference', 'lines'].includes(call.node.args[index].kind) &&
-    !Array.isArray(arg);
+    !['reference', 'lines'].includes(call.node.args[index].kind) && !Array.isArray(arg);
   const values: NumericValue[] = [];
   for (const value of call.evaluation.values.flattened([arg])) {
     if (isNumeric(value)) values.push(value);
@@ -43,20 +39,23 @@ function argumentNumbers(call: EagerCall, index: number): NumericValue[] {
 
 const numbers = (call: EagerCall) => call.args.flatMap((_, index) => argumentNumbers(call, index));
 
-/** Requires one argument or more (SUM takes none), and no error unless the function counts. */
+/** Requires one argument or more (SUM takes none), with no error values. */
 function prepare(call: EagerCall): NumericValue[] {
   requireArity(call, call.name === 'SUM' ? 0 : 1, 255);
-  if (!COUNTS.includes(call.name)) call.flat.forEach(call.evaluation.values.checked);
+  call.flat.forEach(call.evaluation.values.checked);
   return numbers(call);
 }
 
 const count: EagerFunction = (call) => {
-  const values = prepare(call);
+  requireArity(call, 1, 255);
   const { math } = call.evaluation;
-  if (call.name === 'COUNT') return math.parse(String(values.length));
-  if (call.name === 'COUNTA')
-    return math.parse(String(call.flat.filter((value) => value !== null).length));
-  return math.parse(String(call.flat.filter((value) => value === null || value === '').length));
+  if (call.name === 'COUNT') return math.parse(String(numbers(call).length));
+  const nonEmpty = call.name === 'COUNTA';
+  let count = 0;
+  for (const value of call.flat) {
+    if (nonEmpty ? value !== null : value === null || value === '') count++;
+  }
+  return math.parse(String(count));
 };
 
 const sum: EagerFunction = (call) => {

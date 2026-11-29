@@ -2,7 +2,7 @@ import type { WorkbookIdFactory } from './extent.js';
 import { requireDefined } from './require-defined.js';
 import type { ReviewStamp, SpreadsheetComment } from './review.js';
 import { parseSpreadsheetRange } from './spreadsheet-addressing.js';
-import { copyWorkbook, type Workbook } from './workbook.js';
+import { assertWorkbook, copyWorkbook, type Workbook } from './workbook.js';
 import { finishWorksheetEdit } from './workbook-validation.js';
 
 /** A new comment thread: the range it anchors to and its opening text. */
@@ -46,7 +46,7 @@ export function addComment(
   );
 }
 
-export function updateComment(
+function mutateComment(
   workbook: Workbook,
   id: string,
   update: (thread: SpreadsheetComment) => void,
@@ -55,6 +55,16 @@ export function updateComment(
     thread = next.comments?.find((thread) => thread.id === id);
   if (!thread) throw new RangeError('Unknown comment.');
   update(thread);
+  return next;
+}
+
+export function updateComment(
+  workbook: Workbook,
+  id: string,
+  update: (thread: SpreadsheetComment) => void,
+): Workbook {
+  const next = mutateComment(workbook, id, update);
+  assertWorkbook(next);
   return next;
 }
 
@@ -112,7 +122,7 @@ export function deleteCommentEntry(
   { threadId, postId }: CommentEntryRef,
   actorId: string,
 ): Workbook {
-  const next = updateComment(workbook, threadId, (thread) => {
+  const next = mutateComment(workbook, threadId, (thread) => {
     const post = thread.entries.find((post) => post.id === postId);
     if (!post || post.author !== actorId)
       throw new Error('Only the author can delete this comment.');
@@ -175,5 +185,6 @@ export function addWorkbookComment(workbook: Workbook, text: string, stamp: Revi
     state: 'open',
     entries: [{ id: stamp.id, author: stamp.actor.id, text: text.trim(), createdAt: stamp.time }],
   });
+  assertWorkbook(next);
   return next;
 }

@@ -60,6 +60,7 @@ import {
   mutateChange,
   type MutateOptions,
   mutateWithDraftChange,
+  refusedChange,
   type ReplaceReason,
   replaceWorkbookChange,
   stampOf,
@@ -71,8 +72,9 @@ import { toggleStyle } from './toggle-style.js';
 export function useEditorEditActions(core: EditorCore) {
   return {
     stamp: () => stampOf(core),
-    commit: (next: Workbook, label = 'Edit workbook', options: CommitOptions = {}) =>
-      commitChange(core, next, { ...options, label }),
+    commit: (next: Workbook, label = 'Edit workbook', options: CommitOptions = {}) => {
+      if (!refusedChange(core, next)) commitChange(core, next, { ...options, label });
+    },
     mutate: (next: Workbook, label: string, options: MutateOptions = {}) =>
       mutateChange(core, next, { ...options, label }),
     mutateWithDraft: (

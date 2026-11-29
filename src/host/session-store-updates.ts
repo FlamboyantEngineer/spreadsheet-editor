@@ -15,6 +15,10 @@ export function watchStoredWorkbook(
 ) {
   let announced: SavedState | undefined;
   let loading: Promise<void> | undefined;
+  function remember(state: SavedState) {
+    if (!announced || state.sequence > announced.sequence)
+      announced = { revision: state.revision, sequence: state.sequence };
+  }
   function needsLoad() {
     const stored = current();
     return (
@@ -25,13 +29,16 @@ export function watchStoredWorkbook(
     );
   }
   async function catchUp() {
+    let attempted: SavedState | undefined;
     try {
       while (needsLoad()) {
         const requested = announced;
         const result = await readStored({ workbooks, workbookId }, signal);
         const latest = current();
         if (latest && result.ok && result.value.sequence > latest.sequence) adopt(result.value);
-        if (announced === requested) break;
+        // A notification may reach a replica before its content does. Allow one catch-up read per revision.
+        if (announced === requested && (!result.ok || attempted === requested)) break;
+        attempted = requested;
       }
     } finally {
       loading = undefined;
@@ -42,12 +49,23 @@ export function watchStoredWorkbook(
     loading = Promise.resolve().then(catchUp);
     return loading;
   }
-  let stop = workbooks.subscribe?.(workbookId, (state) => {
-    if (!announced || state.sequence > announced.sequence) announced = state;
-    void refresh();
-  });
+  let stop: (() => void) | undefined;
+  function start() {
+    stop ??= workbooks.subscribe?.(workbookId, (state) => {
+      remember(state);
+      void refresh();
+    });
+  }
+  start();
   return {
     refresh,
+    start,
+    remember,
+    isOlder(state: SavedState, stored: SavedState | null) {
+      return (
+        state.sequence < Math.max(stored?.sequence ?? -Infinity, announced?.sequence ?? -Infinity)
+      );
+    },
     stop() {
       stop?.();
       stop = undefined;

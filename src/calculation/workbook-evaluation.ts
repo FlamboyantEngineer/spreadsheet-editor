@@ -35,6 +35,8 @@ import { CalculationError, type CellValue, errorValue } from './values.js';
 /** A formula being evaluated: the cell that holds it, and how deep the evaluation has gone. */
 export interface Frame extends CellPosition {
   depth: number;
+  /** Read a single-cell reference with range semantics for a conditional aggregate. */
+  rangeArgument?: boolean;
 }
 /** How many cells one formula has addressed; a formula may address 10,000 in all. */
 interface ReadBudget {
@@ -89,7 +91,7 @@ export class WorkbookEvaluation implements CellContext {
   readonly rangeMemos = new Map<string, WeakMap<FormulaNode, RangeState>>();
   operations = 0;
   /** One captured clock value per pass for TODAY and NOW. */
-  clock: Date | undefined;
+  clock: Record<string, string> | undefined;
   private readonly cellDependencies = new Map<string, Set<string>>();
   private readonly extentDependencies = new Map<string, Set<string>>();
   private readonly cache = new Map<string, CellValue>();

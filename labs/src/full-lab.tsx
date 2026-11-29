@@ -15,8 +15,12 @@ import {
   FULL_CAPABILITIES,
   READ_ONLY_CAPABILITIES,
 } from '../../src/host/index.js';
-import { SpreadsheetEditor, useWorkbookSession } from '../../src/index.js';
-import type { Workbook } from '../../src/model/index.js';
+import {
+  SpreadsheetEditor,
+  type SpreadsheetEditorHandle,
+  useWorkbookSession,
+} from '../../src/index.js';
+import { createWorkbookEntityId, type Workbook } from '../../src/model/index.js';
 import { useExcelLab } from './excel-lab.js';
 import { sample } from './sample.js';
 
@@ -45,7 +49,7 @@ const LAB_WORKBOOK = 'lab-workbook';
 
 export function FullLab() {
   const excel = useExcelLab();
-  const [workbook, setWorkbook] = useState(sample);
+  const [source, setSource] = useState<SpreadsheetEditorHandle | null>(null);
   const [reviewerOnly, setReviewerOnly] = useState(false);
   const [presence, setPresence] = useState(false);
   const [autosave, setAutosave] = useState(false);
@@ -82,17 +86,20 @@ export function FullLab() {
     const baseline = session?.workbook();
     if (!session || !baseline) return;
     session.change(structuredClone(next), {
-      transactionId: crypto.randomUUID(),
+      transactionId: createWorkbookEntityId('transaction'),
       source: 'host-command',
       baseline,
       operations: [],
     });
-    setWorkbook(next);
   }
   const [mode, setMode] = useState<'client' | 'server'>('client');
   const [digits, setDigits] = useState('32');
   const [insertion, setInsertion] = useState<DocumentInsertion | null>(null);
   const [liveInsertionId, setLiveInsertionId] = useState(0);
+  const embedded = useRef<SpreadsheetEditorHandle>(null);
+  useEffect(() => {
+    if (insertion?.kind === 'spreadsheet') embedded.current?.select(insertion);
+  }, [insertion]);
   const payload = useMemo(() => insertion && JSON.stringify(insertion, null, 2), [insertion]);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewPending, setPreviewPending] = useState(false);
@@ -120,21 +127,21 @@ export function FullLab() {
     setInsertion(next);
   }
   async function previewTable() {
+    if (!source) return;
     tableRequest.current?.abort();
     const controller = new AbortController();
     tableRequest.current = controller;
     setPreviewPending(true);
     setPreviewError(null);
     try {
+      const workbook = source.getSnapshot();
       const result = await (mode === 'server' ? server : client).calculate(
         workbook,
         undefined,
         controller.signal,
       );
       if (!controller.signal.aborted)
-        setInsertion(
-          createDocumentInsertion(workbook, result, { mode: 'table', range: 'A1:C7', display }),
-        );
+        setInsertion(createDocumentInsertion(workbook, result, { mode: 'table', display }));
     } catch (error) {
       if (!controller.signal.aborted)
         setPreviewError(error instanceof Error ? error.message : 'Preview failed.');
@@ -166,7 +173,7 @@ export function FullLab() {
           presence={hosts[actorId === 'alex' ? 'alex' : 'morgan'].presence}
           getCommentLink={(id) => new URL(`?comment=${encodeURIComponent(id)}`, location.href).href}
           initialCommentId={new URLSearchParams(location.search).get('comment') ?? undefined}
-          onChange={setWorkbook}
+          editorRef={setSource}
           calculation={selectedMode}
           display={display}
           onInsert={showInsertion}
@@ -208,12 +215,7 @@ export function FullLab() {
           <Button isSelected={readOnly} onPress={() => setReadOnly(!readOnly)}>
             Read-only host
           </Button>
-          <Button
-            isDisabled={!session}
-            onPress={() =>
-              void session?.takeStored().then(() => setWorkbook(session.workbook() ?? sample))
-            }
-          >
+          <Button isDisabled={!session} onPress={() => void session?.takeStored()}>
             Reload saved workbook
           </Button>
           <Button
@@ -254,15 +256,20 @@ export function FullLab() {
           The live mode keeps the source workbook and its formulas. The normal table is a snapshot
           of calculated text.
         </p>
-        <Button onPress={previewTable} isDisabled={previewPending}>
+        <Button onPress={previewTable} isDisabled={!source || previewPending}>
           Preview full table
         </Button>
         <Button
-          onPress={() =>
-            showInsertion(
-              createDocumentInsertion(workbook, null, { mode: 'spreadsheet', range: 'A1:C7' }),
-            )
-          }
+          isDisabled={!source}
+          onPress={() => {
+            if (source)
+              showInsertion(
+                createDocumentInsertion(source.getSnapshot(), null, {
+                  mode: 'spreadsheet',
+                  range: 'A1:C7',
+                }),
+              );
+          }}
         >
           Preview live spreadsheet
         </Button>
@@ -272,6 +279,7 @@ export function FullLab() {
           <SpreadsheetEditor
             chrome="embedded"
             key={liveInsertionId}
+            editorRef={embedded}
             aria-label="Inserted live spreadsheet"
             defaultValue={insertion.workbook}
             initialSheetId={insertion.sheetId}

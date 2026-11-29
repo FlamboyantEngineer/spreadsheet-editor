@@ -23,7 +23,12 @@ const dayFraction = (call: EagerCall, seconds: number): NumericValue =>
 function date(call: EagerCall) {
   requireArity(call, 3);
   const { args } = call;
-  return calendarSerial(whole(call, args[0]), whole(call, args[1]), whole(call, args[2]));
+  const year = whole(call, args[0]);
+  return calendarSerial(
+    year >= 0 && year < 1900 ? year + 1900 : year,
+    whole(call, args[1]),
+    whole(call, args[2]),
+  );
 }
 
 function time(call: EagerCall) {
@@ -37,10 +42,10 @@ function time(call: EagerCall) {
 /** The pass's clock in the calculation's time zone, captured once for every TODAY and NOW. */
 function clockFields(call: EagerCall): Record<string, string> {
   const { evaluation } = call;
-  evaluation.clock ??= evaluation.host.now?.() ?? new Date();
-  return Object.fromEntries(
+  return (evaluation.clock ??= Object.fromEntries(
     new Intl.DateTimeFormat('en-US', {
       timeZone: evaluation.options.timeZone ?? 'UTC',
+      era: 'short',
       year: 'numeric',
       month: 'numeric',
       day: 'numeric',
@@ -49,14 +54,15 @@ function clockFields(call: EagerCall): Record<string, string> {
       second: 'numeric',
       hourCycle: 'h23',
     })
-      .formatToParts(evaluation.clock)
+      .formatToParts(evaluation.host.now?.() ?? new Date())
       .map((part) => [part.type, part.value]),
-  );
+  ));
 }
 
 function now(call: EagerCall) {
   requireArity(call, 0);
   const fields = clockFields(call);
+  if (fields.era !== 'AD') throw new CalculationError('#NUM!');
   const today = calendarSerial(Number(fields.year), Number(fields.month), Number(fields.day));
   if (call.name === 'TODAY') return today;
   const seconds = Number(fields.hour) * 3600 + Number(fields.minute) * 60 + Number(fields.second);

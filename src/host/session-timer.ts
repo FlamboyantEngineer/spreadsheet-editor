@@ -1,3 +1,6 @@
+// Browsers and Node clamp longer timeouts to a short delay.
+const MAX_TIMEOUT = 2 ** 31 - 1;
+
 /** A pending autosave or recovery write can change delay without losing its latest callback. */
 export function createSessionTimer(initialDelay: number) {
   let delay = initialDelay;
@@ -11,11 +14,20 @@ export function createSessionTimer(initialDelay: number) {
   function schedule(action: () => void) {
     stop();
     pending = action;
-    if (Number.isFinite(delay))
-      timer = setTimeout(() => {
-        stop();
-        action();
-      }, delay);
+    if (!Number.isFinite(delay)) return;
+    function arm(remaining: number) {
+      timer = setTimeout(
+        () => {
+          if (remaining > MAX_TIMEOUT) arm(remaining - MAX_TIMEOUT);
+          else {
+            stop();
+            action();
+          }
+        },
+        Math.min(remaining, MAX_TIMEOUT),
+      );
+    }
+    arm(delay);
   }
   return {
     stop,

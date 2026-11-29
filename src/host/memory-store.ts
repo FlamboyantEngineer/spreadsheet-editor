@@ -6,7 +6,7 @@ import type { HostError, SavedState, StoredWorkbook, WorkbookVersion } from './a
 export type MemoryRequest = 'load' | 'save' | 'versions' | 'drafts';
 
 interface Entry {
-  versions: (WorkbookVersion & { content: Workbook })[];
+  versions: Map<string, WorkbookVersion & { content: Workbook }>;
   saved: Set<(state: SavedState) => void>;
   notifications: SavedState[];
   changed: Set<() => void>;
@@ -58,9 +58,9 @@ export function createMemoryStore(
 ) {
   const failures = new Map<MemoryRequest, HostError[]>();
   const entries = new Map<string, Entry>();
-  const latest = (entry: Entry) => requireDefined(entry.versions[0]);
+  const latest = (entry: Entry) => requireDefined(entry.versions.get(`r${entry.versions.size}`));
   const record = (entry: Entry, content: Workbook, label: string | null) => {
-    const sequence = (entry.versions[0]?.sequence ?? 0) + 1;
+    const sequence = entry.versions.size + 1;
     const version = {
       revision: `r${sequence}`,
       sequence,
@@ -69,13 +69,13 @@ export function createMemoryStore(
       label,
       content: copy(content),
     };
-    entry.versions.unshift(version);
+    entry.versions.set(version.revision, version);
     return version;
   };
   const entryOf = (id: string) => {
     let entry = entries.get(id);
     if (!entry) {
-      entry = { versions: [], saved: new Set(), changed: new Set(), notifications: [] };
+      entry = { versions: new Map(), saved: new Set(), changed: new Set(), notifications: [] };
       entries.set(id, entry);
     }
     return entry;
@@ -102,7 +102,7 @@ export function createMemoryStore(
     },
     existing(id: string) {
       const entry = entries.get(id);
-      return entry?.versions.length ? entry : undefined;
+      return entry?.versions.size ? entry : undefined;
     },
   };
 }

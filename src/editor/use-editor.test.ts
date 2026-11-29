@@ -1018,3 +1018,81 @@ it('SE-REVIEW-1.1 keeps a protected draft and its selection when a comment canno
   expect(result.current.selection.x1).toBe(0);
   expect(result.current.activeCommentId).toBeNull();
 });
+
+it('SE-ADAPTERS-4.3 keeps a suggestion pending while a peer edits its target', () => {
+  const base = { defaultValue: createWorkbook([['before']]), workbookId: 'book', identity };
+  const { result, rerender } = renderHook(
+    (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
+    { initialProps: { ...base, capabilities: reviewer } as SpreadsheetEditorProps },
+  );
+  act(() => void result.current.proposeCells([['after']], 0, 0));
+  const id = requireDefined(result.current.workbook.suggestions)[0].id;
+  rerender({ ...base, presence: peerLock('peer', 'A1') });
+  act(() => result.current.decide(id, 'accepted'));
+  expect(result.current.sheet.data[0][0]).toBe('before');
+  expect(requireDefined(result.current.workbook.suggestions)[0].status).toBe('pending');
+  expect(result.current.notice).toContain('Morgan');
+  rerender(base);
+  act(() => result.current.decide(id, 'accepted'));
+  expect(result.current.sheet.data[0][0]).toBe('after');
+});
+
+it('SE-CHROME-2.1 restores a sheet selection after adding and deleting its neighbour', () => {
+  const workbook = createWorkbook([['A', 'B']]);
+  const { result } = renderHook(() => useSpreadsheetEditor({ defaultValue: workbook }));
+  const second = { x1: 1, x2: 1, y1: 0, y2: 0 };
+  const viewport = { left: 7, top: 32 };
+  result.current.attachGrid({
+    getViewport: () => viewport,
+    select: vi.fn(),
+    getAnchor: () => null,
+    releaseKeyboard: vi.fn(),
+  });
+  act(() => void result.current.select(second));
+  act(() => void result.current.sheetCommand('add'));
+  const added = result.current.sheet.id;
+  expect(result.current.selection.x1).toBe(0);
+  act(() => void result.current.activateSheet('sheet-1'));
+  expect(result.current.selection).toEqual(second);
+  expect(result.current.initialViewport).toEqual(viewport);
+  act(() => void result.current.activateSheet(added));
+  act(() => void result.current.sheetCommand('delete'));
+  expect(result.current.sheet.id).toBe('sheet-1');
+  expect(result.current.selection).toEqual(second);
+});
+
+it('SE-ADAPTERS-4.3 ignores deliveries queued by a replaced presence provider', () => {
+  const workbook = createWorkbook([['one', 'two']]);
+  let queued!: Parameters<PresenceAdapter['subscribe']>[1];
+  const oldPresence: PresenceAdapter = {
+    publish: vi.fn(),
+    subscribe(_id, receive) {
+      queued = receive;
+      return () => {};
+    },
+  };
+  const { result, rerender } = renderHook(
+    (presence) => useSpreadsheetEditor({ defaultValue: workbook, workbookId: 'book', presence }),
+    { initialProps: oldPresence },
+  );
+  rerender(peerLock('peer', 'A1'));
+  expect(result.current.peers).toHaveLength(1);
+  act(() => queued([]));
+  expect(result.current.peers).toHaveLength(1);
+  act(() => void result.current.proposeCells([['blocked']], 0, 0));
+  expect(result.current.sheet.data[0][0]).toBe('one');
+});
+
+it('SE-CHROME-2.1 expires a pending merge confirmation when the acting user changes', () => {
+  const workbook = createWorkbook([['one', 'two']]);
+  workbook.worksheets[0].mergeCells = { A1: [2, 1] };
+  const { result, rerender } = renderHook(
+    (user) => useSpreadsheetEditor({ defaultValue: workbook, identity: user }),
+    { initialProps: identity },
+  );
+  act(() => result.current.structure('column', 'delete'));
+  expect(result.current.dialog).toBe('confirm-structure');
+  rerender(createMemoryHost({ reader: { id: 'new', name: 'New' } }).identity);
+  act(() => result.current.applyDialog());
+  expect(result.current.sheet.data[0]).toEqual(['one', 'two']);
+});

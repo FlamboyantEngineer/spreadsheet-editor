@@ -165,3 +165,6 @@ export const STATISTICS_FUNCTIONS: Readonly<Record<string, FunctionImpl>> = {
   RANKAVG: rank,
   RANKEQ: rank,
 };
+
+/** Conditional aggregates inspect error cells as data before deciding which outputs to include. */
+export const isConditionalAggregate = (name: string) => STATISTICS_FUNCTIONS[name] === conditional;

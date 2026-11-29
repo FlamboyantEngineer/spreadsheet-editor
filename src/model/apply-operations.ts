@@ -33,8 +33,9 @@ function checkReferences(current: Workbook, transaction: Transaction) {
 function checkStructuralAnnotations(
   operation: Extract<WorkbookOperation, { kind: 'annotations' }>,
 ) {
+  const previous = new Map(operation.before.comments?.map((comment) => [comment.id, comment]));
   for (const comment of operation.after.comments ?? []) {
-    const before = operation.before.comments?.find((candidate) => candidate.id === comment.id);
+    const before = previous.get(comment.id);
     const moved = !before || before.range !== comment.range || before.sheetId !== comment.sheetId;
     if (comment.range && moved) throw new WorkbookOperationConflict('structural-comment-baseline');
   }
@@ -95,7 +96,6 @@ export function initializeWorkbookIdentities(
   workbook: Workbook,
   idFactory: WorkbookIdFactory = createWorkbookEntityId,
 ): Workbook {
-  assertWorkbook(workbook);
   const next = copyWorkbook(workbook);
   for (const sheet of next.worksheets) {
     const extent = worksheetExtent(sheet, next);
@@ -122,17 +122,25 @@ export function createWorkbookOperationBinding(
   if (!Number.isSafeInteger(capacity) || capacity < 1)
     throw new RangeError('Transaction memory capacity must be a positive integer.');
   const accepted = new Set<string>();
+  const applying = new Set<string>();
   return {
     applyTransaction(_next: Workbook, transaction: WorkbookChangeContext): Workbook {
-      if (host.hasTransaction?.(transaction.transactionId))
-        throw new WorkbookOperationConflict('transaction-id');
-      const next = applyWorkbookTransaction(host.getSnapshot(), transaction, {
-        appliedTransactionIds: accepted,
-      });
-      host.commit(next, transaction);
-      accepted.add(transaction.transactionId);
-      if (accepted.size > capacity) accepted.delete(requireDefined(accepted.values().next().value));
-      return next;
+      const id = transaction.transactionId;
+      if (applying.has(id)) throw new WorkbookOperationConflict('transaction-id');
+      applying.add(id);
+      try {
+        if (host.hasTransaction?.(id)) throw new WorkbookOperationConflict('transaction-id');
+        const next = applyWorkbookTransaction(host.getSnapshot(), transaction, {
+          appliedTransactionIds: accepted,
+        });
+        host.commit(next, transaction);
+        accepted.add(id);
+        if (accepted.size > capacity)
+          accepted.delete(requireDefined(accepted.values().next().value));
+        return next;
+      } finally {
+        applying.delete(id);
+      }
     },
   };
 }

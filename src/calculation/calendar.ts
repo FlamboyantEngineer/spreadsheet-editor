@@ -6,13 +6,12 @@ const epoch = Date.UTC(1899, 11, 31),
 export function calendarSerial(year: number, month: number, day: number): NumericValue {
   if (
     ![year, month, day].every(Number.isInteger) ||
-    year < 0 ||
+    year < 1899 ||
     year > 9999 ||
     Math.abs(month) > 120000 ||
     Math.abs(day) > 3660000
   )
     throw new CalculationError('#NUM!');
-  if (year < 1900) year += 1900;
   // Resolve month first, then offset in Excel serial space. Gregorian Date day
   // overflow alone skips the fictitious leap day (DATE(1900,1,60)).
   const monthStart = Date.UTC(year, month - 1, 1);

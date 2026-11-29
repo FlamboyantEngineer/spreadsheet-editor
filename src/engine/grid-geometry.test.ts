@@ -247,6 +247,17 @@ describe('SE-UI-1.1: local selection geometry', () => {
       );
     expect(reads).toBe(4);
   });
+  it('SE-PERF-1.1 measures only the perimeter corners around a merged cell', () => {
+    const { engine, sheet, viewport, records } = grid();
+    sheet.mergeCells = { B1: [1, 2] };
+    records[1][1].element.style.display = 'none';
+    vi.mocked(records[0][1].element.getBoundingClientRect).mockReturnValue(rect(160, 44, 100, 48));
+    expect(
+      measureGridSelection(engine, { sheet, selection: { x1: 0, y1: 0, x2: 2, y2: 1 } }, viewport),
+    ).toEqual([expect.objectContaining({ left: 50, top: 24, width: 300, height: 48 })]);
+    expect(records[0][1].element.getBoundingClientRect).not.toHaveBeenCalled();
+  });
+
   it('measures all four edges of a cell or reversed range in CSS pixels', () => {
     const { engine, sheet, viewport } = grid();
     expect(

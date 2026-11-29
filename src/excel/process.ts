@@ -19,6 +19,14 @@ export interface ExcelProcessOptions {
   formulaCapabilities?: ExcelFormulaCapabilities;
 }
 let exportsInFlight = 0;
+/** Preserve child_process's cancellation error before allocating the request or launching Node. */
+function checkCancellation(signal?: AbortSignal) {
+  if (signal?.aborted)
+    throw Object.assign(new Error('The operation was aborted', { cause: signal.reason }), {
+      name: 'AbortError',
+      code: 'ABORT_ERR',
+    });
+}
 /** Export the captured workbook and results in a bounded child, without evaluation or live data reads. */
 export async function exportXlsx(
   workbook: Workbook,
@@ -32,6 +40,7 @@ export async function importXlsx(
   bytes: Uint8Array,
   options: ExcelProcessOptions = {},
 ): Promise<XlsxImport> {
+  checkCancellation(options.signal);
   return JSON.parse(
     (
       await runChild('import', encodeImportRequest(bytes, options.formulaCapabilities), options)
@@ -48,6 +57,7 @@ export async function exportXlsxWithReport(
     throw Object.assign(new Error('Two Excel exports are already running. Try again.'), {
       status: 503,
     });
+  checkCancellation(options.signal);
   exportsInFlight++;
   try {
     const request = Buffer.from(

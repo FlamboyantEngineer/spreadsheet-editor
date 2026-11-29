@@ -34,8 +34,12 @@ export function useWorkbookPresence(
 
   useEffect(() => {
     if (!presence || workbookId === undefined) return;
-    const stop = presence.subscribe(workbookId, setPeers);
+    let active = true;
+    const stop = presence.subscribe(workbookId, (next) => {
+      if (active) setPeers(next);
+    });
     return () => {
+      active = false;
       stop();
       presence.publish(workbookId, null);
       setPeers(NO_PEERS);

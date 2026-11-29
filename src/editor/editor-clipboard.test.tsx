@@ -174,3 +174,64 @@ describe('SE-CHROME-3.1: native and host clipboard actions preserve ownership', 
     expect(result.current.notice).toContain('Remote is editing a cell');
   });
 });
+
+it('SE-CHROME-3.1 downgrades a delayed cut when a newer native edit starts at its source', async () => {
+  const clipboard = richClipboard();
+  const held = heldRead();
+  const write = clipboard.rich.write;
+  clipboard.rich.write = async (data) => {
+    await held.promise;
+    await write(data);
+  };
+  const workbook = createWorkbook([['source']]);
+  const { result } = renderHook(() => useSpreadsheetEditor({ defaultValue: workbook, clipboard }));
+  const cutting = result.current.copy(true);
+  act(() => result.current.setNativeDraft({ x: 0, y: 0, text: 'still editing' }));
+  await act(async () => {
+    held.resolve('');
+    await cutting;
+  });
+  expect(result.current.notice).toContain('Nothing was cut');
+  act(() => result.current.setNativeDraft(null));
+  act(() => void result.current.select(at(1)));
+  await act(() => result.current.paste());
+  expect(result.current.sheet.data[0]).toEqual(['source', 'source']);
+});
+
+it('SE-CHROME-3.1 copies the visible native draft as text and preserves its formula in a rich paste', async () => {
+  const clipboard = richClipboard();
+  const workbook = createWorkbook([['old']]);
+  const { result } = renderHook(() => useSpreadsheetEditor({ defaultValue: workbook, clipboard }));
+  act(() => result.current.setNativeDraft({ x: 0, y: 0, text: '=A2' }));
+  await act(() => result.current.copy());
+  expect(await clipboard.readText()).toBe('=A2');
+  act(() => result.current.setNativeDraft(null));
+  act(() => void result.current.select(at(1)));
+  await act(() => result.current.paste());
+  expect(result.current.sheet.data[0]).toEqual(['old', '=B2']);
+});
+
+it.each(['formula bar', 'grid'])(
+  'SE-CHROME-3.1 protects a newer %s edit inside a delayed multi-cell paste',
+  async (location) => {
+    const held = heldRead();
+    const workbook = createWorkbook([['A', 'B']]);
+    const clipboard = { readText: () => held.promise, writeText: async () => {} };
+    const { result } = renderHook(() =>
+      useSpreadsheetEditor({ defaultValue: workbook, clipboard }),
+    );
+    const pasting = result.current.paste();
+    act(() => void result.current.select(at(1)));
+    act(() => {
+      if (location === 'grid') result.current.setNativeDraft({ x: 1, y: 0, text: 'typing' });
+      else result.current.setDraftValue('typing');
+    });
+    await act(async () => {
+      held.resolve('older A\tolder B');
+      await pasting;
+    });
+    expect(result.current.sheet.data[0]).toEqual(['A', 'B']);
+    expect(result.current.draftCell?.text).toBe('typing');
+    expect(result.current.notice).toContain('destination');
+  },
+);

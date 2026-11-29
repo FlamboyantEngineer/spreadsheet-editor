@@ -325,3 +325,33 @@ test('SE-LABS-3.1: a delayed first export leaves the newer workbook download ava
   await expect.poll(() => first.failure()).not.toBeNull();
   await expect(page.getByRole('region', { name: 'Excel export' })).toContainText('remainder');
 });
+
+test('SE-UI-1.1: a native fill crossing a peer lock preserves every destination', async ({
+  page,
+}) => {
+  await open(page);
+  const editor = source(page);
+  const cells = [0, 1, 2, 3].map((x) => editor.locator(`td[data-x="${x}"][data-y="1"]`).first());
+  const values = await Promise.all(cells.map((cell) => cell.textContent()));
+  const lock = page.getByRole('button', { name: 'Show collaborator lock', exact: true });
+  const undo = editor.getByRole('button', { name: 'Undo', exact: true });
+  async function fill() {
+    await cells[0].click();
+    const handle = requireDefined(await editor.locator('.jss_corner').boundingBox());
+    const end = requireDefined(await cells[3].boundingBox());
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(end.x + end.width / 2, end.y + end.height / 2, { steps: 8 });
+    await page.mouse.up();
+  }
+  await lock.click();
+  await fill();
+  await expect(editor.getByRole('status').filter({ hasText: 'Morgan' })).toBeVisible();
+  for (const [index, cell] of cells.entries()) await expect(cell).toHaveText(values[index] ?? '');
+  await expect(undo).toBeDisabled();
+  await lock.click();
+  await fill();
+  for (const cell of cells) await expect(cell).toHaveText(requireDefined(values[0]));
+  await undo.click();
+  for (const [index, cell] of cells.entries()) await expect(cell).toHaveText(values[index] ?? '');
+});

@@ -6,7 +6,7 @@
 
 The selected range can become a normal table or a live spreadsheet. Payloads carry `schemaVersion: 1`, `sheetId` and normalized A1 range.
 
-- A table payload carries rows of calculated text cells with their merge spans (`rows`) and escaped HTML (`html`). Formulas are replaced by their current displayed values. Standalone HTML displays text cells with the same line breaks, tabs and repeated spaces as the captured rows. Empty cells remain valid paragraphs. It requires matching result dimensions. Callers of the headless helper supply results for the current workbook. The React editor checks that the canonical publication has a current result for every value the table uses, including merged anchors outside the selected range. The insertion button uses the same source-cell checks for partially ready publications, and a pending native or formula-bar edit disables it.
+- A table payload carries rows of calculated text cells with their merge spans (`rows`) and escaped HTML (`html`). Formulas are replaced by their current displayed values. Standalone HTML displays text cells with the same line breaks, tabs and repeated spaces as the captured rows. Parsing the HTML preserves carriage returns, including CRLF pairs. Empty cells remain valid paragraphs. It requires matching result dimensions. Callers of the headless helper supply results for the current workbook. The React editor checks that the canonical publication has a current result for every value the table uses, including merged anchors outside the selected range. The insertion button uses the same source-cell checks for partially ready publications, and a pending native or formula-bar edit disables it.
 - A live spreadsheet payload carries a deep copy of the entire source workbook, including raw formulas and referenced worksheets. It is independently editable. The selected range describes the intended document view; dependency data outside that selection is retained. The consumer owns its embedded node, React view, persistence and range presentation.
 
 Each output row lists the cells that start in it as `{ text, colspan, rowspan }`. Cells covered by a merge are omitted. A merge clipped by the selected range uses the intersection as its span and displays the value and format of the original merge anchor. An explicit range may address any cell within the grid and is limited to 50,000 cells. The default range covers the worksheet's authored data rows and columns.
@@ -21,7 +21,7 @@ Verification: `src/document/insertion.test.ts`, `src/editor/document-insertion.t
 
 ### SE-DOC-2.1 - Usable embedding demonstration
 
-Labs render the normal table as document content and the live payload as a second editable SpreadsheetEditor instance. Each live insertion opens a fresh editor from the captured workbook, including repeated insertions of the same source. Editing the embedded workbook must not mutate the original editor. Both instances can use client or server calculation independently.
+Labs render the normal table as document content and the live payload as a second editable SpreadsheetEditor instance. The full-table preview covers the authored extent of the displayed workbook’s first sheet. Both preview buttons capture the displayed workbook, including a historical version. Each live insertion opens a fresh editor on the captured sheet and range, including repeated insertions of the same source. Editing the embedded workbook must not mutate the original editor. Both instances can use client or server calculation independently.
 
 Implementation: `labs/src/main.tsx`.
 

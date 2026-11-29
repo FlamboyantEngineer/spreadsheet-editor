@@ -168,6 +168,40 @@ describe('SE-LABS-2.1: self-bootstrapping portable startup', () => {
       expect(calls(directory)).toHaveLength(1);
     },
   );
+  it.each([
+    ['react', 'jsx-runtime'],
+    ['react-dom', 'client'],
+    ['jspreadsheet-ce', 'dist/jspreadsheet.css'],
+    ['jsuites', 'dist/jsuites.css'],
+  ])(
+    'repairs a missing %s runtime even when its required subpath still exists',
+    (name, subpath) => {
+      const directory = checkout(true);
+      const lock = lockFor(directory);
+      const location = `node_modules/${name}`;
+      lock.packages[''].dependencies[name] = '1.0.0';
+      lock.packages[location] = { version: '1.0.0' };
+      writeJson(join(directory, 'package.json'), lock.packages['']);
+      writeJson(join(directory, 'package-lock.json'), lock);
+      delete lock.packages[''];
+      const healthy = join(directory, 'healthy');
+      writeJson(join(healthy, 'node_modules/.package-lock.json'), lock);
+      fakePackage(healthy, location, '1.0.0');
+      const pkg = join(healthy, location);
+      writeJson(join(pkg, 'package.json'), {
+        name,
+        version: '1.0.0',
+        type: 'module',
+        exports: { '.': './index.js', [`./${subpath}`]: './asset.js' },
+      });
+      writeFileSync(join(pkg, 'asset.js'), 'export {};');
+      cpSync(join(healthy, 'node_modules'), join(directory, 'node_modules'), { recursive: true });
+      rmSync(join(directory, location, 'index.js'));
+      expect(ensure(directory).status).toBe(0);
+      expect(existsSync(join(directory, location, 'index.js'))).toBe(true);
+      expect(calls(directory)).toHaveLength(1);
+    },
+  );
   it.each(['labs.mjs', 'build-labs.mjs'])(
     'installs before building %s from a fresh checkout, including under production/omit settings',
     (script) => {

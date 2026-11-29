@@ -123,6 +123,9 @@ const compoundTerms = (unit: string) =>
 export function resolveUnit(unit: string, options: NumericOptions = {}): ResolvedUnit {
   if (typeof unit !== 'string' || !unit || unit.length > 256) throw new CalculationError('#VALUE!');
   if (definitions[unit]) return atom(unit, options);
+  const single = UNIT_TERM.exec(unit);
+  if (single && Number(single[2] ?? 1) === 1)
+    return atom(single[1].replace('fl_oz', 'fl oz'), options);
   const math = createArithmetic(options),
     tokens = compoundTerms(unit);
   let dimension: Dimension = none,

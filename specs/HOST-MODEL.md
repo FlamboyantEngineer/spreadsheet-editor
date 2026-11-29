@@ -12,6 +12,8 @@ A bounded edit can address any row within the workbook limits. Deleting columns 
 
 Formatting, borders, merges, and comment anchors reject edits that would exceed the workbook limits. Formatting, borders, merges, resizing, and comment anchors also extend line identities when they reach beyond the saved extent. An editor worksheet created from an identified worksheet begins with identities for those same axes.
 
+Default row, column, sheet and transaction IDs are random version-four UUIDs. The default also works on ordinary HTTP pages where Web Crypto supplies random bytes but omits the UUID convenience method.
+
 Implementation: `src/model/workbook.ts`, `src/model/extent.ts`, `src/model/structure.ts`, `src/model/editing.ts`.
 
 Verification: `src/model/host-model.test.ts` (SE-HOST-MODEL-1.1), `src/model/structure.test.ts`.
@@ -26,6 +28,8 @@ Verification: `src/model/host-model.test.ts` (SE-HOST-MODEL-1.1), `src/model/str
 
 Reordering the keys of a cell’s JSON metadata produces no cell operation. Growth from an ordinary edit records extent-only identity changes without moving formulas or setting minimum dimensions. Explicit structure commands carry any viewport and identity preparation needed to replay them. Sparse cell changes preserve blank slots, row lengths, and optional map presence in the same coordinate frame. Legacy suggestions with recorded structure commands keep their line operations on acceptance. Transaction preflight recognizes leading whitespace before formulas and compares merge coverage on deleted lines. Contiguous line deletions replay as one span. An inverse undoes a compound transaction in reverse command order. Each line command restores its own formula and annotation references in its original coordinates. Inverting those undo records reproduces the forward edit, including after JSON transport. If a concurrent deletion leaves only lines the incoming command would delete, the operation rejects atomically. Different concurrently added canonical numeric overrides conflict as whole values, including their numeric provenance. A transaction may delete lines in a worksheet it just added. Deleting a worksheet requires a fresh baseline if someone updated a formatting or canonical-value proposal that refers to it.
 
+A cell's displayed input and canonical numeric override form one authored value. Concurrent incompatible changes to either part conflict. An independent presentation edit can still rebase onto the new value.
+
 Implementation: `src/model/operations.ts`.
 
 Verification: `src/model/host-model.test.ts` and `src/model/operation-roundtrip.test.ts` (SE-HOST-MODEL-2.1).
@@ -35,6 +39,8 @@ Verification: `src/model/host-model.test.ts` and `src/model/operation-roundtrip.
 ### SE-HOST-MODEL-3.1 - Authored clipboard blocks
 
 Internal copy snapshots primitive expressions and supported style, format, canonical input and contributor provenance. A copied block tiles a destination only when both destination dimensions are exact multiples of the source. Smaller and nonmultiple destinations receive one complete block from their top-left. Every copied formula translates against its original source coordinates, preserving absolute axes. Copy, structural edits and worksheet renaming recognize numeric arcminute and arcsecond suffixes, so a quote used as a unit leaves subsequent cell references visible. A cut moves its block once, clears the source atomically and rejects a stale source before mutation. Source row and column identities must match when both are complete. Otherwise, the whole source worksheet must still match the snapshot. JSON object key order is immaterial to both comparisons. Delimited text serialization preserves a final single-cell blank row when the block is read back. A trailing line terminator consumes no cell from the clipboard budget. Foreign delimited text is bounded by transport, cell count, column count and field length limits before workbook mutation.
+
+A host-supplied copy block can span the full paste budget in one column.
 
 Implementation: `src/model/clipboard.ts`, `src/model/editing.ts`.
 

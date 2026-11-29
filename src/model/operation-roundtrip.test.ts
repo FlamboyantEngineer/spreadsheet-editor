@@ -403,3 +403,31 @@ describe('SE-HOST-5.1: transaction conflicts and bulk structure', () => {
     }
   });
 });
+
+it.each(['row', 'column'] as const)(
+  'SE-REVIEW-2.1: accepts a proposed %s at the edge of the implicit viewport with its saved line identities',
+  (axis) => {
+    const before = createWorkbook([['only']]);
+    const makeId = idFactory();
+    const change = { axis, kind: 'insert' as const, index: axis === 'row' ? 100 : 26, count: 1 };
+    const sheetId = before.worksheets[0].id;
+    const proposed = changeWorkbookStructureWithOperations(
+      before,
+      { sheetId, idFactory: makeId },
+      change,
+    ).workbook;
+    const review = proposeWorkbookChange(
+      before,
+      { proposed, operation: { sheetId, change }, summary: 'Append' },
+      stamp('s'),
+    );
+    const saved = JSON.parse(JSON.stringify(review));
+    const decision = decideSuggestionWithOperations(
+      saved,
+      { id: 's', decision: 'accepted', idFactory: makeId },
+      stamp('accept'),
+    );
+    expect(decision.workbook.worksheets).toEqual(proposed.worksheets);
+    roundtrip(saved, { workbook: decision.workbook, operations: decision.operations ?? [] });
+  },
+);

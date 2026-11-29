@@ -2,6 +2,7 @@ import { type CallNode, deeper, hostValue, type LazyCall } from './builtin-call.
 import { BUILTIN_FUNCTIONS } from './builtin-functions.js';
 import { CONTROL_FUNCTIONS } from './control-functions.js';
 import { EXTENDED_FUNCTION_TABLE, FUNCTION_ALIASES } from './extended-functions.js';
+import { isConditionalAggregate } from './extended-statistics.js';
 import type { Value } from './function-call.js';
 import { CalculationError, errorValue } from './values.js';
 import type { Frame, WorkbookEvaluation } from './workbook-evaluation.js';
@@ -52,7 +53,13 @@ export function evaluateCall(evaluation: WorkbookEvaluation, node: CallNode, fra
     node,
     frame,
     name,
-    run: (index) => evaluation.evaluate(node.args[index], deeper(frame)),
+    run: (index) => {
+      const arg = node.args[index];
+      const childFrame = deeper(frame);
+      if (arg.kind === 'reference' && !arg.end && isConditionalAggregate(name))
+        childFrame.rangeArgument = true;
+      return evaluation.evaluate(arg, childFrame);
+    },
   };
   const control = CONTROL_FUNCTIONS[name];
   if (control) return control(call);

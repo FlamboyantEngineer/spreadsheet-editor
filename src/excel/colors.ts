@@ -128,3 +128,11 @@ export function excelColor(
   if (!hex || !/^[a-f\d]{6}$/i.test(hex)) return;
   return value.tint ? tinted(hex, value.tint) : '#' + hex.toLowerCase();
 }
+
+/** Expand CSS short hex to the eight-digit opaque ARGB used in OOXML. */
+export function argb(color: string) {
+  const hex = color.replace('#', '');
+  return {
+    argb: 'FF' + (/^#[a-f\d]{3}$/i.test(color) ? hex.replace(/./g, (digit) => digit + digit) : hex),
+  };
+}

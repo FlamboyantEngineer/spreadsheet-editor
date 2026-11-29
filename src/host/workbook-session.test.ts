@@ -40,6 +40,107 @@ function host() {
 afterEach(() => vi.useRealTimers());
 
 describe('SE-SESSION-1.1: opening a stored workbook', () => {
+  it('catches up when a notified revision is initially ahead of the store read', async () => {
+    const memory = host();
+    const older = await memory.workbooks.load('book');
+    const load = vi
+      .fn(memory.workbooks.load)
+      .mockResolvedValueOnce(older)
+      .mockResolvedValueOnce(older);
+    const session = createWorkbookSession({
+      workbooks: { ...memory.workbooks, load },
+      workbookId: 'book',
+    });
+    try {
+      await session.ready;
+      await memory.workbooks.save('book', {
+        baseRevision: 'r1',
+        content: createWorkbook([['remote']]),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(session.status().revision).toBe('r2');
+      expect(load).toHaveBeenCalledTimes(3);
+    } finally {
+      session.close();
+    }
+  });
+  it('keeps an intermediate clean reload when a newer notification precedes a failed opening', async () => {
+    const memory = host();
+    const oldest = await memory.workbooks.load('book');
+    await memory.workbooks.save('book', {
+      baseRevision: 'r1',
+      content: createWorkbook([['second']]),
+    });
+    const second = await memory.workbooks.load('book');
+    let release = () => {};
+    const opening = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const load = vi
+      .fn(memory.workbooks.load)
+      .mockImplementationOnce(async () => {
+        await opening;
+        return { ok: false, error: { kind: 'unavailable' } };
+      })
+      .mockResolvedValueOnce(second)
+      .mockResolvedValue(oldest);
+    const session = createWorkbookSession({
+      workbooks: { ...memory.workbooks, load },
+      workbookId: 'book',
+    });
+    try {
+      await memory.workbooks.save('book', {
+        baseRevision: 'r2',
+        content: createWorkbook([['third']]),
+      });
+      await session.takeStored();
+      expect(session.status()).toMatchObject({ phase: 'saved', revision: 'r2' });
+      release();
+      expect(await session.ready).toBe(true);
+      expect(session.workbook()?.worksheets[0].data).toEqual([['second']]);
+    } finally {
+      release();
+      session.close();
+    }
+  });
+  it('honors subscriptions and lifecycle saves after explicitly recovering from a failed opening', async () => {
+    const memory = host();
+    memory.memory.failNext('load', { kind: 'unavailable' });
+    const session = createWorkbookSession({
+      workbooks: memory.workbooks,
+      workbookId: 'book',
+      lifecycle: memory.lifecycle,
+      autosaveDelay: Infinity,
+    });
+    try {
+      expect(await session.ready).toBe(false);
+      await session.takeStored();
+      await memory.workbooks.save('book', {
+        baseRevision: 'r1',
+        content: createWorkbook([['remote']]),
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(session.status().revision).toBe('r2');
+      change(session, 'mine');
+      memory.memory.emitLifecycle('hidden');
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(session.status()).toMatchObject({ phase: 'saved', revision: 'r3' });
+    } finally {
+      session.close();
+    }
+  });
+  it('stops delivering to retired listeners during a synchronous session notification', async () => {
+    const memory = host();
+    const session = createWorkbookSession({ workbooks: memory.workbooks, workbookId: 'book' });
+    await session.ready;
+    const obsolete = vi.fn();
+    const stopFirst = session.subscribe(() => stopSecond());
+    const stopSecond = session.subscribe(obsolete);
+    change(session, 'local');
+    stopFirst();
+    session.close();
+    expect(obsolete).not.toHaveBeenCalled();
+  });
   it('settles opening on close even if the store ignores cancellation', async () => {
     const memory = host();
     let release = () => {};
@@ -284,6 +385,107 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
 });
 
 describe('SE-SESSION-1.2: causal save coverage', () => {
+  it('protects a dirty discard with the revision read for an unsuccessful Keep Mine', async () => {
+    const memory = host();
+    const older = await memory.workbooks.load('book');
+    const load = vi.fn(memory.workbooks.load);
+    const save = vi
+      .fn(memory.workbooks.save)
+      .mockResolvedValueOnce({ ok: false, error: { kind: 'conflict' } })
+      .mockResolvedValueOnce({ ok: false, error: { kind: 'unavailable' } });
+    const session = createWorkbookSession({
+      workbooks: { load, save },
+      workbookId: 'book',
+      autosaveDelay: Infinity,
+    });
+    try {
+      await session.ready;
+      change(session, 'local');
+      await memory.workbooks.save('book', {
+        baseRevision: 'r1',
+        content: createWorkbook([['remote']]),
+      });
+      await expect(session.save()).rejects.toThrow('conflict');
+      await expect(session.keepMine()).rejects.toThrow('unavailable');
+      expect(save).toHaveBeenLastCalledWith(
+        'book',
+        expect.objectContaining({ baseRevision: 'r2' }),
+      );
+      load.mockResolvedValue(older);
+      await expect(session.takeStored()).rejects.toThrow('older');
+      expect(session.status().dirty).toBe(true);
+      expect(session.workbook()?.worksheets[0].data).toEqual([['local']]);
+      load.mockImplementation(memory.workbooks.load);
+      await session.takeStored();
+      expect(session.status()).toMatchObject({ revision: 'r2', dirty: false });
+    } finally {
+      session.close();
+    }
+  });
+  it.each(['conflict', 'announcement'])(
+    'keeps local edits when Take Stored returns older data than the %s',
+    async (known) => {
+      const memory = host();
+      const older = await memory.workbooks.load('book');
+      const load = vi.fn<WorkbookStoreAdapter['load']>().mockResolvedValue(older);
+      const workbooks: WorkbookStoreAdapter = {
+        load,
+        save: memory.workbooks.save,
+        ...(known === 'announcement' ? { subscribe: memory.workbooks.subscribe } : {}),
+      };
+      const session = createWorkbookSession({
+        workbooks,
+        workbookId: 'book',
+        autosaveDelay: Infinity,
+      });
+      try {
+        await session.ready;
+        change(session, 'local');
+        await memory.workbooks.save('book', {
+          baseRevision: 'r1',
+          content: createWorkbook([['remote']]),
+        });
+        if (known === 'conflict') await expect(session.save()).rejects.toThrow();
+        await expect(session.takeStored()).rejects.toThrow('older');
+        expect(session.workbook()?.worksheets[0].data).toEqual([['local']]);
+        expect(session.status().dirty).toBe(true);
+        load.mockImplementation(memory.workbooks.load);
+        await session.takeStored();
+        expect(session.status()).toMatchObject({ revision: 'r2', dirty: false });
+        expect(session.workbook()?.worksheets[0].data).toEqual([['remote']]);
+      } finally {
+        session.close();
+      }
+    },
+  );
+  it('waits for finite autosave and recovery delays beyond the native timer limit', async () => {
+    vi.useFakeTimers();
+    const memory = host(),
+      limit = 2 ** 31 - 1;
+    const save = vi.fn(memory.workbooks.save),
+      put = vi.fn(memory.drafts.put);
+    const session = createWorkbookSession({
+      workbookId: 'book',
+      workbooks: { ...memory.workbooks, save },
+      drafts: { ...memory.drafts, put },
+      draftDelay: limit + 16,
+      autosaveDelay: limit + 32,
+    });
+    try {
+      await session.ready;
+      change(session, 'later');
+      await vi.advanceTimersByTimeAsync(limit + 15);
+      expect(put).not.toHaveBeenCalled();
+      expect(save).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(put).toHaveBeenCalledOnce();
+      expect(save).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(16);
+      expect(save).toHaveBeenCalledOnce();
+    } finally {
+      session.close();
+    }
+  });
   it('never applies a save receipt after closing between asynchronous continuations', async () => {
     for (let turns = 0; turns < 8; turns++) {
       const memory = host();
@@ -561,6 +763,39 @@ describe('SE-SESSION-1.2: causal save coverage', () => {
     expect(session.status()).toMatchObject({ phase: 'saved', dirty: false });
   });
 
+  it.each([false, true])(
+    'stops retrying an acknowledged autosave, with a later edit: %s',
+    async (later) => {
+      vi.useFakeTimers();
+      const memory = host();
+      memory.memory.failNext('save', { kind: 'unavailable' });
+      const save = vi.fn(memory.workbooks.save);
+      const session = createWorkbookSession({
+        workbookId: 'book',
+        workbooks: { ...memory.workbooks, save },
+        lifecycle: memory.lifecycle,
+        autosaveDelay: Infinity,
+      });
+      try {
+        await session.ready;
+        const accepted = change(session, 'accepted');
+        memory.memory.emitLifecycle('hidden');
+        await vi.advanceTimersByTimeAsync(0);
+        if (later) change(session, 'later');
+        session.acknowledge(accepted);
+        await vi.advanceTimersByTimeAsync(500);
+        expect(save).toHaveBeenCalledTimes(1);
+        expect(session.status()).toMatchObject({ phase: later ? 'dirty' : 'saved', dirty: later });
+        if (later) {
+          await session.flush();
+          expect(save).toHaveBeenCalledTimes(2);
+          expect(save.mock.calls[1][1].content.worksheets[0].data).toEqual([['later']]);
+        }
+      } finally {
+        session.close();
+      }
+    },
+  );
   it('retries an unavailable store while autosaving, keeping newer edits dirty', async () => {
     vi.useFakeTimers();
     const memory = host();

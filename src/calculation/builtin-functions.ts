@@ -2,6 +2,7 @@ import { AGGREGATE_FUNCTIONS } from './aggregate-functions.js';
 import { type EagerCall, type EagerFunction, requireArity } from './builtin-call.js';
 import { CALENDAR_FUNCTIONS } from './calendar-functions.js';
 import { flat, truth } from './function-call.js';
+import { scalar as isScalarNumber } from './quantity-core.js';
 import { CalculationError, isNumeric, type NumericValue } from './values.js';
 
 const constant =
@@ -60,6 +61,15 @@ const textOf =
     requireArity(call, 1);
     return transform(call, call.evaluation.values.text(call.args[0]));
   };
+
+const valueOf: EagerFunction = (call) => {
+  requireArity(call, 1);
+  const { math, values } = call.evaluation;
+  const value = values.checked(values.scalar(call.args[0]));
+  if (!isNumeric(value)) return math.parse(values.text(value));
+  if (!isScalarNumber(value)) throw new CalculationError('#VALUE!');
+  return value;
+};
 
 /** A count of characters. */
 const countAt = (call: EagerCall, index: number) =>
@@ -197,11 +207,11 @@ export const BUILTIN_FUNCTIONS: Readonly<Record<string, EagerFunction>> = {
   ISBLANK: valueKind,
   CONCAT: concat,
   CONCATENATE: concat,
-  VALUE: textOf((call, source) => call.evaluation.math.parse(source)),
+  VALUE: valueOf,
   LEN: textOf((call, source) => call.evaluation.math.parse(String(source.length))),
   LOWER: textOf((_, source) => source.toLowerCase()),
   UPPER: textOf((_, source) => source.toUpperCase()),
-  TRIM: textOf((_, source) => source.trim().replace(/ +/g, ' ')),
+  TRIM: textOf((_, source) => source.replace(/ +/g, ' ').replace(/^ | $/g, '')),
   LEFT: edge,
   RIGHT: edge,
   MID: mid,

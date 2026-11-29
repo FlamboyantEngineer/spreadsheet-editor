@@ -401,3 +401,108 @@ describe('SE-REVIEW-8.1: bounded proposal data', () => {
     expect(() => assertWorkbook(review)).toThrow();
   });
 });
+
+it('SE-REVIEW-1.1: rejects invalid comments at the edit that creates them', () => {
+  const base = createWorkbook();
+  const long = 'x'.repeat(50_001);
+  const thread = addWorkbookComment(base, 'Opening', stamp('thread'));
+  expect(() => addWorkbookComment(base, long, stamp('long'))).toThrow('comment entry');
+  expect(() => replyToComment(thread, { id: 'thread', text: 'Reply' }, stamp('thread'))).toThrow(
+    'comment thread',
+  );
+  expect(() =>
+    editCommentEntry(
+      thread,
+      { threadId: 'thread', postId: 'thread' },
+      {
+        actorId: alex.id,
+        text: long,
+        time: stamp('edit').time,
+      },
+    ),
+  ).toThrow('comment entry');
+  expect(thread.comments?.[0].entries).toHaveLength(1);
+});
+
+it('SE-REVIEW-2.1: updating a proposed value clears its old canonical override; formatting retains it', () => {
+  const base = createWorkbook([['0.3']]);
+  const candidate = copyWorkbook(base);
+  const exact = { kind: 'number' as const, numerator: '1', denominator: '3', approximate: false };
+  candidate.worksheets[0].inputValues = { A1: exact };
+  const proposal = proposeWorkbookChange(
+    base,
+    { proposed: candidate, summary: 'Exact value' },
+    stamp('s'),
+  );
+  const update = (proposed: typeof base) =>
+    decideSuggestion(
+      proposeWorkbookChange(proposal, { proposed, summary: 'Update' }, stamp('update')),
+      { id: 's', decision: 'accepted' },
+      stamp('accept'),
+    ).worksheets[0];
+  const styled = copyWorkbook(proposal);
+  styled.worksheets[0].style = { A1: 'font-weight: bold' };
+  expect(update(styled).inputValues?.A1).toEqual(exact);
+  const typed = update(writeCells(proposal, [['4']], { sheetId: 'sheet-1', x: 0, y: 0 }));
+  expect(typed.data[0][0]).toBe('4');
+  expect(typed.inputValues?.A1).toBeUndefined();
+});
+
+it.each(['row', 'column'] as const)(
+  'SE-REVIEW-2.1: preserves proposed %s IDs and detaches the recorded command',
+  (axis) => {
+    const source = createWorkbook([
+      ['a', 'b'],
+      ['c', 'd'],
+    ]);
+    source.worksheets[0].rowIds = ['r1', 'r2'];
+    source.worksheets[0].columnIds = ['c1', 'c2'];
+    const operation = {
+      sheetId: 'sheet-1',
+      change: { axis, kind: 'insert' as const, index: 1, count: 1 },
+    };
+    const proposed = changeWorkbookStructure(source, operation.sheetId, {
+      ...operation.change,
+      ids: ['planned'],
+    });
+    const review = proposeWorkbookChange(
+      source,
+      { proposed, operation, summary: 'Insert' },
+      stamp('s'),
+    );
+    operation.change.index = 0;
+    const stored = JSON.parse(JSON.stringify(review));
+    const accepted = decideSuggestion(
+      stored,
+      { id: 's', decision: 'accepted', idFactory: () => 'regenerated' },
+      stamp('a'),
+    );
+    expect(accepted.worksheets).toEqual(proposed.worksheets);
+  },
+);
+
+it('SE-REVIEW-2.1: rejects oversized suggestion discussions and invalid decision timestamps at the command', () => {
+  const source = createWorkbook([['old']]);
+  const proposed = createWorkbook([['new']]);
+  const suggest = (summary: string) =>
+    proposeWorkbookChange(source, { proposed, summary }, stamp('s'));
+  expect(() => suggest('x'.repeat(50_001))).toThrow('comment entry');
+  const review = suggest('Edit');
+  expect(() =>
+    decideSuggestion(
+      review,
+      { id: 's', decision: 'rejected' },
+      { ...stamp('decision'), time: 'unknown' },
+    ),
+  ).toThrow();
+  expect(review.suggestions?.[0].status).toBe('pending');
+});
+
+it('SE-REVIEW-2.1: rejects a valid workbook edit that exceeds the per-proposal cell limit', () => {
+  const source = createWorkbook();
+  const proposed = createWorkbook(Array.from({ length: 16_667 }, () => ['x', 'y', 'z']));
+  expect(() =>
+    proposeWorkbookChange(source, { proposed, summary: 'Bulk update' }, stamp('bulk')),
+  ).toThrow('Invalid suggestion');
+  expect(source.suggestions).toBeUndefined();
+});

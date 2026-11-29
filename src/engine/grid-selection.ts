@@ -21,7 +21,7 @@ interface SelectionSpan {
   lastY: number;
   lastX: number;
   frozenCount: number;
-  hasMerges: boolean;
+  crossesFrozenBoundary: boolean;
 }
 
 /** Parse the worksheet's merge rectangles once for all the outlines in a frame. */
@@ -36,7 +36,11 @@ function mergedRanges(sheet: Worksheet): CellSelection[] {
 }
 
 /** Extend a selection through all intersected merges, including ones its new bounds reach. */
-function expandMergedSelection(selection: CellSelection, merges: CellSelection[]) {
+function expandMergedSelection(
+  selection: CellSelection,
+  merges: CellSelection[],
+  frozenCount: number,
+) {
   const range = {
     x1: Math.min(selection.x1, selection.x2),
     y1: Math.min(selection.y1, selection.y2),
@@ -44,12 +48,12 @@ function expandMergedSelection(selection: CellSelection, merges: CellSelection[]
     y2: Math.max(selection.y1, selection.y2),
   };
   let changed: boolean;
-  let hasMerges = false;
+  let crossesFrozenBoundary = false;
   do {
     changed = false;
     for (const { x1, y1, x2, y2 } of merges) {
       if (x1 > range.x2 || y1 > range.y2 || x2 < range.x1 || y2 < range.y1) continue;
-      hasMerges = true;
+      if (x1 < frozenCount && x2 >= frozenCount) crossesFrozenBoundary = true;
       if (x1 >= range.x1 && y1 >= range.y1 && x2 <= range.x2 && y2 <= range.y2) continue;
       range.x1 = Math.min(range.x1, x1);
       range.y1 = Math.min(range.y1, y1);
@@ -58,7 +62,7 @@ function expandMergedSelection(selection: CellSelection, merges: CellSelection[]
       changed = true;
     }
   } while (changed);
-  return { range, hasMerges };
+  return { range, crossesFrozenBoundary };
 }
 
 /** Measures each engine cell once; a hidden cell measures as null. */
@@ -89,7 +93,7 @@ const including = (box: Box | undefined, rect: DOMRect): Box =>
 function selectionSpan(
   engine: JSpreadsheetWorksheetInstance,
   sheet: Worksheet,
-  { range, hasMerges }: ReturnType<typeof expandMergedSelection>,
+  { range, crossesFrozenBoundary }: ReturnType<typeof expandMergedSelection>,
 ): SelectionSpan {
   // Detached rows lie outside the viewport; the attached rows bound what can be seen.
   const attached = gridRowWindow(engine);
@@ -102,7 +106,7 @@ function selectionSpan(
     firstY: Math.max(0, range.y1, attached?.start ?? 0),
     lastX: Math.min(range.x2, (engine.cols?.length ?? range.x2 + 1) - 1),
     frozenCount: sheet.freezeColumns ?? 0,
-    hasMerges,
+    crossesFrozenBoundary,
   };
 }
 
@@ -116,8 +120,8 @@ function partBox(
   const firstX = Math.max(0, range.x1, part === 1 ? frozenCount : 0),
     endX = Math.min(lastX, part === 0 ? frozenCount - 1 : lastX);
   if (endX < firstX || lastY < firstY) return undefined;
-  // Ordinary rectangular grids need only their corners, independent of selected area.
-  const corners = span.hasMerges
+  // Each pane is rectangular unless a merged cell straddles the frozen boundary.
+  const corners = span.crossesFrozenBoundary
     ? []
     : [
         [firstX, firstY],
@@ -194,7 +198,7 @@ export function measureGridSelection(
 ): CSSProperties[] {
   const { body, lefts, rectAt, merges } =
     geometry ?? gridSelectionGeometry(engine, gridBodyBounds(engine, viewport), sheet);
-  const expanded = expandMergedSelection(selection, merges);
+  const expanded = expandMergedSelection(selection, merges, sheet.freezeColumns ?? 0);
   const span = selectionSpan(engine, sheet, expanded);
   const boxes = ([0, 1] as const).map((part) =>
     partBox(rectAt, { span, range: expanded.range }, part),

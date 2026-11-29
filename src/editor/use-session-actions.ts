@@ -57,7 +57,7 @@ export function useSessionActions({
   }
   async function resolveConflict(choice: 'mine' | 'stored') {
     const current = live.current.props.session;
-    if (!current) return;
+    if (!alive.current || !current || (choice === 'mine' && !live.current.canEdit)) return;
     try {
       await (choice === 'mine' ? current.keepMine() : current.takeStored());
       if (alive.current) setNotice(null);

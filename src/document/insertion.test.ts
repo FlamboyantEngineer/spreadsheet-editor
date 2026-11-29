@@ -66,6 +66,29 @@ describe('SE-DOC-1.1: document insertion modes', () => {
     expect(insertion.rows).toEqual([[{ text: '12.50%', colspan: 2, rowspan: 2 }], []]);
     expect(insertion.html).toContain('<td colspan="2" rowspan="2">12.50%</td>');
   });
+  it('projects adjacent clipped merges independently across row boundaries', () => {
+    const workbook = createWorkbook([
+      ['Left', '', 'Right', ''],
+      ['', '', 'Visible', 'Also visible'],
+    ]);
+    workbook.worksheets[0].mergeCells = { A1: [2, 2], C1: [3, 1] };
+    const capture = createDocumentInsertion(workbook, calculateWorkbook(workbook), {
+      mode: 'table',
+      range: 'B1:D2',
+    });
+    expect(capture).toMatchObject({
+      rows: [
+        [
+          { text: 'Left', colspan: 1, rowspan: 2 },
+          { text: 'Right', colspan: 2, rowspan: 1 },
+        ],
+        [
+          { text: 'Visible', colspan: 1, rowspan: 1 },
+          { text: 'Also visible', colspan: 1, rowspan: 1 },
+        ],
+      ],
+    });
+  });
   it('captures an explicit cell near the end of a tall valid worksheet', () => {
     const workbook = createWorkbook(Array.from({ length: 140_000 }, () => []));
     workbook.worksheets[0].data[139_999] = ['Last'];

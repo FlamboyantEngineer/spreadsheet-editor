@@ -21,19 +21,13 @@ function capturing({ latest, suppress }: ConfigContext): boolean {
   return !(suppress.current || current.readOnly || (current.reviewMode && !current.onReviewChange));
 }
 
-/**
- * A batch has already changed CE's presentation. Reconcile it with the
- * accepted workbook after host preflight refuses the complete command.
- */
-function refuseCapture(context: ConfigContext, error: unknown) {
-  const current = context.latest.current;
+/** Surface a preflight error that interrupted an engine command. */
+function reportCaptureError(current: WorkbookGridProps, error: unknown) {
   if (current.onError) current.onError(error);
   else
     current.onBlockedAction?.(
       error instanceof Error ? error.message : 'The cell changes could not be applied.',
     );
-  context.applied.current = null;
-  context.setRevision((value) => value + 1);
 }
 
 function capture(context: ConfigContext, changes: readonly CellChange[]) {
@@ -45,14 +39,18 @@ function capture(context: ConfigContext, changes: readonly CellChange[]) {
   const current = context.latest.current;
   try {
     const next = captureWorksheetCellChanges(current.worksheet, changes, current.idFactory);
-    if (next !== current.worksheet)
-      current.onChange(next, {
-        kind: 'cells',
-        addresses: changes.map(({ x, y }) => formatSpreadsheetAddress(Number(x), Number(y))),
-      });
+    if (next === current.worksheet) return;
+    const accepted = current.onChange(next, {
+      kind: 'cells',
+      addresses: changes.map(({ x, y }) => formatSpreadsheetAddress(Number(x), Number(y))),
+    });
+    if (accepted !== false) return;
   } catch (error) {
-    refuseCapture(context, error);
+    reportCaptureError(current, error);
   }
+  // CE already painted the batch. Restore every destination after refusal.
+  context.applied.current = null;
+  context.setRevision((value) => value + 1);
 }
 
 /** Sends cell values to the host's review, or writes them to the worksheet. */
@@ -124,12 +122,13 @@ function beforeChange(context: ConfigContext, args: readonly unknown[]): CellInp
   const [, , x, y, value] = args as [unknown, unknown, number, number, CellInput];
   const current = context.latest.current;
   if (current.readOnly) return authoredAt(current, x, y) ?? '';
-  const locked = lockedBy(current, x, y);
-  if (locked && !context.suppress.current) {
+  if (context.suppress.current) return undefined;
+  // A native fill's destinations reach workbook lock preflight as one change.
+  const locked = context.inCell.current && lockedBy(current, x, y);
+  if (locked) {
     current.onBlockedAction?.(`${locked.name} is editing this cell.`);
     return authoredAt(current, x, y) ?? '';
   }
-  if (context.suppress.current) return undefined;
   return editedValue(context, { x, y, value });
 }
 

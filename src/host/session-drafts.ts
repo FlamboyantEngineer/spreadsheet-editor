@@ -24,7 +24,7 @@ function queueWrite(adapter: DraftsAdapter, workbookId: string, draft: WorkbookD
 }
 
 /** Describe the recovery offer without exposing its stored content to subscribers. */
-export function describeDraft(
+function describeDraft(
   draft: WorkbookDraft | null,
   revision: string | undefined,
 ): WorkbookDraftOffer | null {
@@ -45,6 +45,8 @@ export function createSessionDrafts({
   now = () => new Date().toISOString(),
 }: WorkbookSessionOptions) {
   const timer = createSessionTimer(draftDelay);
+  const reading = new AbortController();
+  let offer: WorkbookDraft | null = null;
   function write(draft: Omit<WorkbookDraft, 'savedAt'> | null) {
     timer.stop();
     if (adapter && draft)
@@ -55,7 +57,22 @@ export function createSessionDrafts({
       });
   }
   return {
-    stop: timer.stop,
+    describe: (revision: string | undefined) => describeDraft(offer, revision),
+    restoreOffer() {
+      if (!offer) return null;
+      const restored = { content: copyWorkbook(offer.content), baseRevision: offer.baseRevision };
+      offer = null;
+      return restored;
+    },
+    dismissOffer() {
+      const present = offer !== null;
+      offer = null;
+      return present;
+    },
+    stop() {
+      reading.abort();
+      timer.stop();
+    },
     setDelay: timer.setDelay,
     write,
     schedule(read: () => Omit<WorkbookDraft, 'savedAt'> | null) {
@@ -63,16 +80,22 @@ export function createSessionDrafts({
       timer.schedule(() => write(read()));
     },
     clear() {
+      reading.abort();
+      offer = null;
       timer.stop();
       if (adapter) queueWrite(adapter, workbookId, null);
     },
-    async read(signal: AbortSignal) {
-      if (!adapter) return null;
+    async loadOffer(eligible: () => boolean, notify: () => void) {
+      const { signal } = reading;
+      if (!adapter || signal.aborted) return;
       const result = await answer(async () => {
         await pendingWrites.get(adapter)?.get(workbookId);
         return signal.aborted ? { ok: true, value: null } : adapter.get(workbookId);
       }, signal);
-      return result.ok ? result.value : null;
+      if (!signal.aborted && result.ok && result.value && eligible()) {
+        offer = result.value;
+        notify();
+      }
     },
   };
 }

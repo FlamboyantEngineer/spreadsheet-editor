@@ -17,6 +17,8 @@ The UI shall use shared CommentThread, CommentThreadReply, CommentComposer, Attr
 
 The workbook and its annotations are immutable inputs; mutations return independent snapshots through `onChange`. Save/reload, JSON export and live insertion retain the data. Storage and server authorization belong to the host; no application comment API, fixed URL or browser storage is required.
 
+Comment commands enforce the persisted limits on post text and thread entries before returning the edited workbook. Duplicate post IDs and invalid timestamps fail the originating command.
+
 Implementation: `src/model/review.ts`, `src/editor/review-panels.tsx`, `src/editor/use-person-names.ts`, `src/engine/cell-renderer.ts`.
 
 Verification: `src/model/review.test.ts`, `src/editor/host-integration.test.tsx`, `e2e/full-editor.spec.ts`.
@@ -28,6 +30,8 @@ Verification: `src/model/review.test.ts`, `src/editor/host-integration.test.tsx`
 Reviewing shall stage cell, paste, formula and formatting changes as suggestions, preserving canonical data and calculations until acceptance while privately calculating the local reviewer’s preview. Each proposal carries its author/time, original/proposed values or structural snapshots and a pending/accepted/rejected status. Decisions retain actor/time metadata. Rejection leaves data unchanged; acceptance verifies every affected baseline before applying, and reports a conflict without partial writes if data or formatting diverged. Equivalent JSON object key orderings leave the proposal and its baseline unchanged. Structural acceptance moves current comments, including comments added after the proposal, by the recorded structural operation.
 
 Deleted anchors shall mark proposals outdated and disable acceptance. Already decided proposals cannot be applied again. The side pane shows before/after values or formatting/structure summaries, filters by decision state and navigates to affected cells. Pending proposals mark their cells. A merged cell counts each thread and each pending suggestion once, even when several covered cells belong to it. Unmerging returns each marker to its coordinate. Withdrawing a host tooltip restores the current review marker title. A structural proposal with a recorded operation marks A1 on the worksheet that operation names. Normal document tables project canonical calculated values; live spreadsheet insertions retain pending review state.
+
+Structural proposals capture a detached command. Acceptance retains the worksheet dimensions and line identities recorded by the proposal, including lines first identified in the grid's initial viewport. An updated proposal takes its displayed input and canonical override from the same edit. A formatting-only refresh retains the earlier proposed value. Proposal creation and decisions validate the review record before returning it.
 
 Implementation: `src/model/review.ts`, `src/model/structure.ts`, `src/editor/use-editor.ts`, `src/editor/review-panels.tsx`, `src/engine/workbook-grid.tsx`.
 
