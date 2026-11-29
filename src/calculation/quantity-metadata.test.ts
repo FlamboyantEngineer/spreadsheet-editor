@@ -132,6 +132,45 @@ describe('SE-CALC-4.1: complete quantity metadata and registry', () => {
     expect(() => math.multiply(a, { ...b, provenance: { constants: '2018' } })).toThrow('#VALUE!');
     expect(evaluate('=1E-25')).toMatchObject({ numerator: '1', approximate: false });
   });
+  it('keeps revision provenance for every number compared by selection and rank aggregates', () => {
+    const calls = [
+      'MIN(A1:A3)',
+      'MAX(A1:A3)',
+      'MINIFS(A1:A3,A1:A3,">0")',
+      'MAXIFS(A1:A3,A1:A3,">0")',
+      'MEDIAN(A1:A3)',
+      'SMALL(A1:A3,1)',
+      'LARGE(A1:A3,1)',
+      'RANK.AVG(2,A1:A3)',
+      'RANK.EQ(2,A1:A3)',
+    ];
+    const workbook = createWorkbook([['1', ...calls.map((call) => '=' + call)], ['2'], ['3']]);
+    const inputs = {
+      A2: { ...numeric.parse('2'), provenance: { a: 'one' } },
+      A3: { ...numeric.parse('3'), provenance: { b: 'two' } },
+    };
+    workbook.worksheets[0].inputValues = inputs;
+    const results = () => calculateWorkbook(workbook).worksheets[0].values[0].slice(1);
+    for (const result of results())
+      expect(result).toMatchObject({ provenance: { a: 'one', b: 'two' } });
+    workbook.worksheets[0].inputValues.A3 = { ...numeric.parse('3'), provenance: { a: 'two' } };
+    for (const result of results()) expect(result).toMatchObject({ code: '#VALUE!' });
+  });
+  it('enforces the revision namespace limit on the union of aggregate inputs', () => {
+    const value = numeric.parse('1');
+    const workbook = createWorkbook([['1', '2', '=MIN(A1:B1)']]);
+    const full = Object.fromEntries(
+      Array.from({ length: 128 }, (_, index) => [String(index), 'r1']),
+    );
+    workbook.worksheets[0].inputValues = {
+      A1: { ...value, provenance: full },
+      B1: { ...value, provenance: { extra: 'r1' } },
+    };
+    expect(calculateWorkbook(workbook).worksheets[0].values[0][2]).toEqual({
+      kind: 'error',
+      code: '#LIMIT!',
+    });
+  });
   it('validates all numeric metadata and bounded opaque JSON at ingress', () => {
     const value: NumericValue = { ...numeric.parse('2'), provenance: { constants: '2022' } };
     expect(() => assertNumericValue(value)).not.toThrow();

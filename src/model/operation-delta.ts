@@ -9,7 +9,7 @@ export class WorkbookOperationConflict extends Error {
 }
 
 /** Equality by ordered JSON, so key order never makes two authored values differ. */
-export const equal = (a: unknown, b: unknown) => orderedJson(a) === orderedJson(b);
+export const equal = (a: unknown, b: unknown) => a === b || orderedJson(a) === orderedJson(b);
 
 /** The state an operation saw before it ran, and the state it left. */
 interface DeltaSides {

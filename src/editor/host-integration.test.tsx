@@ -459,6 +459,23 @@ describe('SE-HOST-1.1 and SE-HOST-2.1: accepted transactions and session lifecyc
 });
 
 describe('SE-HOST-3.1 and SE-HOST-4.1: authoritative values, drafts and result search', () => {
+  it('keeps an unavailable publication unavailable when the host sends an empty message', () => {
+    const workbook = createWorkbook([['1']]);
+    const snapshot: ExternalCalculationSnapshot = {
+      inputKey: workbookCalculationKey(workbook),
+      revision: 1,
+      status: 'unavailable',
+      error: '',
+    };
+    const { result } = renderHook(() =>
+      useSpreadsheetEditor({ value: workbook, calculation: { mode: 'external', snapshot } }),
+    );
+    expect(result.current.calculation).toMatchObject({
+      status: 'unavailable',
+      result: null,
+      error: 'Calculation unavailable.',
+    });
+  });
   it('blocks captures until a pending canonical-only input has a current value', async () => {
     const workbook = createWorkbook([[null]]);
     workbook.worksheets[0].inputValues = {

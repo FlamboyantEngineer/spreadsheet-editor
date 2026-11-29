@@ -48,7 +48,10 @@ export function useCalculation(
     if (!request.enabled) return;
     const controller = new AbortController();
     Promise.resolve()
-      .then(() => request.provider.calculate(request.workbook, request.options, controller.signal))
+      .then(() => {
+        controller.signal.throwIfAborted();
+        return request.provider.calculate(request.workbook, request.options, controller.signal);
+      })
       .then((result) => {
         if (controller.signal.aborted) return;
         if (!request.trusted) assertCalculationResult(result, request.workbook);
@@ -59,7 +62,7 @@ export function useCalculation(
           setSettled({
             request,
             result: null,
-            error: error instanceof Error ? error.message : 'Calculation failed.',
+            error: error instanceof Error && error.message ? error.message : 'Calculation failed.',
           });
       });
     return () => controller.abort();

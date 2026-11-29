@@ -50,8 +50,13 @@ async function versionAction(
   }
 }
 
-function versionStore(props: () => SpreadsheetEditorProps) {
-  const { versions, workbookId } = props();
+function versionStore(
+  props: () => SpreadsheetEditorProps,
+  capability: 'history' | 'saveVersion' | 'edit',
+) {
+  const { versions, workbookId, capabilities } = props();
+  if (capabilities?.[capability] === false)
+    throw new Error('The current permissions do not allow this version action.');
   if (!versions || workbookId === undefined) throw new Error('This workbook has no versions.');
   return { versions, workbookId };
 }
@@ -64,20 +69,21 @@ function unwrap<T>(result: HostResult<T>, fallback: string): T {
 /** Saves pending changes unless a version is shown, then loads `version`'s content. */
 async function loadVersion(context: VersionContext, version: WorkbookVersion, viewing: boolean) {
   if (!viewing) await settleChanges(context);
-  const { versions, workbookId } = versionStore(context.props);
+  const { versions, workbookId } = versionStore(context.props, 'history');
   const assertCurrent = context.capture();
   const content = unwrap(
     await versions.load(workbookId, version.revision),
     'Could not open the version.',
   );
   assertCurrent();
+  versionStore(context.props, 'history');
   return content;
 }
 
 /** Saves pending changes, then saves the workbook as a new version named `label`. */
 async function createVersion(context: VersionContext, label: string | null) {
   const content = await settleChanges(context);
-  const { versions, workbookId } = versionStore(context.props);
+  const { versions, workbookId } = versionStore(context.props, 'saveVersion');
   if (!versions.create) throw new Error('This workbook cannot save versions.');
   unwrap(await versions.create(workbookId, { content, label }), 'Could not save the version.');
 }
@@ -87,7 +93,7 @@ async function renameStoredVersion(
   version: WorkbookVersion,
   label: string | null,
 ) {
-  const { versions, workbookId } = versionStore(context.props);
+  const { versions, workbookId } = versionStore(context.props, 'saveVersion');
   if (!versions.rename) throw new Error('This workbook cannot rename versions.');
   return unwrap(
     await versions.rename(workbookId, version.revision, label),
@@ -102,7 +108,7 @@ async function restoreStoredVersion(
   viewing: boolean,
 ) {
   if (!viewing) await settleChanges(context);
-  const { versions, workbookId } = versionStore(context.props);
+  const { versions, workbookId } = versionStore(context.props, 'edit');
   if (!versions.restore) throw new Error('This workbook cannot restore versions.');
   const assertCurrent = context.capture();
   unwrap(await versions.restore(workbookId, version.revision), 'Could not restore the version.');

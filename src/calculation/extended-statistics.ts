@@ -2,17 +2,16 @@ import {
   arity,
   checked,
   fail,
-  flagged,
   flat,
   type FunctionCall,
   type FunctionImpl,
-  integer,
   number,
   oneOf,
   scalar,
   type Value,
   zeroOf,
 } from './function-call.js';
+import { keepProvenance } from './quantity-core.js';
 import { type CellValue, isNumeric, type NumericValue } from './values.js';
 import { compileCriterion } from './wildcard.js';
 
@@ -42,11 +41,13 @@ function combineSelected(call: FunctionCall, selected: readonly CellValue[]) {
   const { name, math } = call;
   selected.forEach(checked);
   const numbers = selected.filter(isNumeric);
-  if (name.startsWith('MAX') || name.startsWith('MIN'))
-    return numbers.reduce(
+  if (name.startsWith('MAX') || name.startsWith('MIN')) {
+    const result = numbers.reduce(
       (a, b) => (call.compare(a, b) > 0 === name.startsWith('MAX') ? a : b),
       numbers[0] ?? zeroOf(call),
     );
+    return keepProvenance(result, ...numbers);
+  }
   return name.startsWith('AVERAGE')
     ? math.average(numbers)
     : numbers.reduce(math.add, zeroOf(call));
@@ -96,14 +97,21 @@ function median(call: FunctionCall) {
   arity(call, 1, 255);
   const values = sortedNumbers(call, call.args.flatMap(flat));
   const mid = Math.floor(values.length / 2);
-  return values.length % 2 ? values[mid] : call.math.average([values[mid - 1], values[mid]]);
+  const result =
+    values.length % 2 ? values[mid] : call.math.average([values[mid - 1], values[mid]]);
+  return keepProvenance(result, ...values);
 }
 
 function kth(call: FunctionCall) {
   arity(call, 2);
   const values = sortedNumbers(call, flat(call.args[0]));
-  const k = integer(call, call.args[1], [1, values.length]);
-  return values[call.name === 'SMALL' ? k - 1 : values.length - k];
+  const position = number(call, call.args[1]);
+  const k = call.math.integer(position, 1, values.length);
+  return keepProvenance(
+    values[call.name === 'SMALL' ? k - 1 : values.length - k],
+    position,
+    ...values,
+  );
 }
 
 function rank(call: FunctionCall) {
@@ -111,19 +119,22 @@ function rank(call: FunctionCall) {
   const { args, math } = call;
   const values = sortedNumbers(call, flat(args[1]));
   const target = number(call, args[0]),
-    ascending = flagged(call, args[2]);
+    order = args[2] === undefined ? zeroOf(call) : number(call, args[2]),
+    ascending = order.numerator !== '0';
   const positions = values
     .map((value, index) =>
       call.compare(value, target) === 0 ? (ascending ? index + 1 : values.length - index) : 0,
     )
     .filter(Boolean);
   if (!positions.length) fail('#N/A');
-  return call.name === 'RANKAVG'
-    ? math.divide(
-        math.parse(String(positions.reduce((a, b) => a + b, 0))),
-        math.parse(String(positions.length)),
-      )
-    : math.parse(String(Math.min(...positions)));
+  const result =
+    call.name === 'RANKAVG'
+      ? math.divide(
+          math.parse(String(positions.reduce((a, b) => a + b, 0))),
+          math.parse(String(positions.length)),
+        )
+      : math.parse(String(Math.min(...positions)));
+  return keepProvenance(result, target, order, ...values);
 }
 
 export const STATISTICS_FUNCTIONS: Readonly<Record<string, FunctionImpl>> = {

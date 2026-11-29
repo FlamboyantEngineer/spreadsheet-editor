@@ -1,6 +1,7 @@
 import type ExcelJS from 'exceljs';
 import { resolveUnit } from '../calculation/units.js';
 import type { CellFormat } from '../model/review.js';
+import { borderStroke, excelBorder } from './borders.js';
 import { excelColor } from './colors.js';
 
 const LOCALE_IDS: Record<string, string> = {
@@ -138,6 +139,18 @@ export function importNumberFormat(code: string | undefined): {
     lossy: section.hasModifiers || Boolean(section.literal && format?.kind !== 'unit'),
   };
 }
+/** A workbook generally repeats the same few number masks across many cells. */
+export function createNumberFormatReader() {
+  const masks = new Map<string | undefined, ReturnType<typeof importNumberFormat>>();
+  return (code: string | undefined) => {
+    const known = masks.get(code);
+    if (known) return known;
+    const parsed = importNumberFormat(code);
+    masks.set(code, parsed);
+    return parsed;
+  };
+}
+
 /** Excel only has a finite locale-ID vocabulary; unsupported locale metadata is reported, not invented. */
 export function numberFormatLoss(format?: CellFormat): string | null {
   if (format?.locale && !Object.hasOwn(LOCALE_IDS, format.locale))
@@ -184,8 +197,11 @@ type Color = (value: Parameters<typeof excelColor>[0]) => string | undefined;
 function importFont(values: Record<string, string>, font: Partial<ExcelJS.Font>, color: Color) {
   if (font.bold) values['font-weight'] = 'bold';
   if (font.italic) values['font-style'] = 'italic';
-  if (font.strike) values['text-decoration'] = 'line-through';
-  if (font.underline) values['text-decoration'] = 'underline';
+  const decorations = [
+    font.underline && font.underline !== 'none' && 'underline',
+    font.strike && 'line-through',
+  ].filter(Boolean);
+  if (decorations.length) values['text-decoration'] = decorations.join(' ');
   if (font.name && font.name !== 'Calibri') values['font-family'] = font.name;
   if (font.size && font.size !== 11) values['font-size'] = `${(font.size * 4) / 3}px`;
   const foreground = color(font.color);
@@ -217,7 +233,9 @@ export function importCellStyle(
   importAlignment(values, style.alignment ?? {});
   for (const side of SIDES) {
     const border = style.border?.[side];
-    if (border?.style) values[`border-${side}`] = `1px solid ${color(border.color) ?? '#000000'}`;
+    if (border?.style)
+      values[`border-${side}`] =
+        `${borderStroke(border.style) ?? '1px solid'} ${color(border.color) ?? '#000000'}`;
   }
   return values;
 }
@@ -228,8 +246,9 @@ function exportFont(properties: Record<string, string>): Partial<ExcelJS.Font> {
   const font: Partial<ExcelJS.Font> = {};
   if (properties['font-weight'] === 'bold') font.bold = true;
   if (properties['font-style'] === 'italic') font.italic = true;
-  if (properties['text-decoration'] === 'line-through') font.strike = true;
-  if (properties['text-decoration'] === 'underline') font.underline = true;
+  const decorations = properties['text-decoration']?.split(/\s+/);
+  if (decorations?.includes('line-through')) font.strike = true;
+  if (decorations?.includes('underline')) font.underline = true;
   if (properties['font-family']) font.name = properties['font-family'];
   if (properties['font-size']) font.size = (Number.parseFloat(properties['font-size']) * 3) / 4;
   if (properties.color) font.color = argb(properties.color);
@@ -243,6 +262,8 @@ function exportAlignment(properties: Record<string, string>): Partial<ExcelJS.Al
   if (properties['vertical-align'])
     alignment.vertical = properties['vertical-align'] as ExcelJS.Alignment['vertical'];
   if (properties['white-space'] === 'pre-wrap') alignment.wrapText = true;
+  const indent = /^(\d+)em$/.exec(properties['text-indent'] ?? '');
+  if (indent) alignment.indent = Number(indent[1]);
   return alignment;
 }
 
@@ -251,8 +272,7 @@ export function exportCellStyle(properties: Record<string, string>): Partial<Exc
   for (const side of SIDES) {
     const value = properties[`border-${side}`];
     if (!value) continue;
-    const match = /#[a-f0-9]{6}/i.exec(value);
-    border[side] = { style: 'thin', color: { argb: 'FF' + (match?.[0].slice(1) ?? '000000') } };
+    border[side] = excelBorder(value);
   }
   const background = properties['background-color'];
   return {

@@ -3,6 +3,8 @@ import { UiProvider } from '@flamboyantengineer/ui-components/core';
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { FULL_CAPABILITIES } from '../host/capabilities.js';
+import { createMemoryHost } from '../host/memory-host.js';
 import { invertWorkbookOperations } from '../model/operations.js';
 import { requireDefined } from '../model/require-defined.js';
 import { createWorkbook } from '../model/workbook.js';
@@ -24,6 +26,37 @@ function Panels(props: SpreadsheetEditorProps) {
 }
 
 describe('SE-HOST-1.1: panel commands use accepted host capabilities', () => {
+  it('SE-CHROME-1.1 shows properties for tall valid worksheets', () => {
+    const rows: string[][] = Array.from({ length: 140_000 }, () => []);
+    rows[139_999] = ['last'];
+    render(
+      <Panels value={createWorkbook(rows)} calculation={{ mode: 'external', snapshot: null }} />,
+    );
+    expect(screen.getByText('140000')).toBeDefined();
+    expect(screen.getByText('Columns').nextElementSibling?.textContent).toBe('1');
+  });
+
+  it('SE-ADAPTERS-5.1 returns to local editing history when the host removes history access', () => {
+    const host = createMemoryHost();
+    const props = { value: createWorkbook(), versions: host.versions, workbookId: 'book' };
+    const { rerender } = render(<Panels {...props} />);
+    expect(screen.getByRole('heading', { name: 'Version history' })).toBeDefined();
+    rerender(<Panels {...props} capabilities={{ ...FULL_CAPABILITIES, history: false }} />);
+    expect(screen.getByRole('heading', { name: 'Editing history' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: 'Refresh history' })).toBeNull();
+  });
+
+  it('ignores delegated history commands the host has disabled', () => {
+    const host = { canUndo: false, canRedo: false, undo: vi.fn(), redo: vi.fn() };
+    const { result } = renderHook(() => useSpreadsheetEditor({ undo: host }));
+    act(() => {
+      result.current.undo();
+      result.current.redo();
+    });
+    expect(host.undo).not.toHaveBeenCalled();
+    expect(host.redo).not.toHaveBeenCalled();
+  });
+
   it('refreshes an untouched title from the host while retaining a local title draft', async () => {
     const user = userEvent.setup();
     const workbook = { ...createWorkbook(), name: 'Initial title' };

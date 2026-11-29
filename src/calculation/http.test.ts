@@ -100,6 +100,18 @@ describe('SE-CALC-3.1: interchangeable server calculation', () => {
         .status,
     ).toBe(413);
   });
+  it('compares the entire JSON media type while accepting its parameters', async () => {
+    const body = { schemaVersion: 1, requestId: '1', workbook: createWorkbook() };
+    for (const [mediaType, status] of [
+      ['Application/JSON; charset=utf-8', 200],
+      ['application/json-seq', 415],
+      ['application/jsonp', 415],
+    ] as const) {
+      const incoming = request(body);
+      incoming.headers.set('content-type', mediaType);
+      expect((await handleCalculationRequest(incoming)).status).toBe(status);
+    }
+  });
   it('enforces server limits even when the client requests more', async () => {
     const response = await handleCalculationRequest(
       request({

@@ -4,17 +4,17 @@
 
 ### SE-UI-1.1 - React editor and shared controls
 
-The editor renders the full reusable editor chrome using the base component library and a canonical React Jspreadsheet host. It supports controlled or local workbook state, the menu bar, formatting tools, raw-value formula bar, sheet actions, search/replace, right panels, save status, accessible selection statistics, sheet-bar zoom and a bounded 50-step undo/redo history. Read-only mode locks content and review mutation in every input path. A host-controlled workbook replacement resets available history. [EDITOR-CHROME.md](EDITOR-CHROME.md) and [REVIEW.md](REVIEW.md) specify the controls, comments and tracked suggestions.
+The editor renders the full reusable editor chrome using the base component library and a canonical React Jspreadsheet host. It supports controlled or local workbook state, the menu bar, formatting tools, raw-value formula bar, sheet actions, search/replace, right panels, save status, accessible selection statistics, sheet-bar zoom and a bounded 50-step undo/redo history. Read-only mode locks content and review mutation in every input path. A host-controlled workbook replacement resets available history. An equivalent controlled snapshot retains undo and redo even when the host reordered JSON object keys. [EDITOR-CHROME.md](EDITOR-CHROME.md) and [REVIEW.md](REVIEW.md) specify the controls, comments and tracked suggestions.
 
 Implementation: `src/editor/spreadsheet-editor.tsx`, `src/editor/editor-toolbar.tsx`, `src/editor/use-editor.ts`, `src/engine/workbook-grid.tsx`, `src/engine/jspreadsheet-host.tsx`.
 
-Verification: `e2e/editor.spec.ts` (SE-UI-1.1, SE-UI-3.1), `e2e/full-editor.spec.ts`, `src/model/workbook.test.ts`.
+Verification: `e2e/editor.spec.ts` (SE-UI-1.1, SE-UI-3.1), `e2e/full-editor.spec.ts`, `src/model/workbook.test.ts`, `src/editor/editor-lifecycle.test.tsx`.
 
 ## SE-UI-2 - Interchangeable calculation location
 
 ### SE-UI-2.1 - Interchangeable calculation location
 
-Each editor instance selects client calculation or an explicit asynchronous server provider. Pending results and failures are visible. Formula cells show a placeholder while pending and Unavailable after a provider failure. Exporting a normal document table requires current results. Failure must not fall back to local calculation. Changing workbook, provider or options invalidates old results immediately; aborted or stale responses cannot replace a newer result. Unmount cancels pending work.
+Each editor instance selects client calculation or an explicit asynchronous server provider. Pending results and failures are visible. Formula cells show a placeholder while pending and Unavailable after a provider failure. Exporting a normal document table requires current results. Failure must not fall back to local calculation. Changing workbook, provider or options invalidates old results immediately; aborted or stale responses cannot replace a newer result. Unmount cancels pending work. A request cancelled before it starts never calls the provider. A failure without a message shows the default calculation failure message.
 
 Implementation: `src/editor/use-calculation.ts`, `src/calculation/provider.ts`, `src/calculation/http.ts`, `src/engine/cell-renderer.ts`.
 
@@ -24,7 +24,7 @@ Verification: `src/editor/use-calculation.test.ts`, `src/calculation/http.test.t
 
 ### SE-UI-3.1 - Instance isolation and authored data
 
-The grid receives a copy of authored data and preserves formula text and decimal/scientific literals. Rendering calculated text never changes raw data. Multiple instances may coexist; live document insertions and undo snapshots do not mutate their source workbooks.
+The grid receives a copy of authored data and preserves formula text and decimal/scientific literals. Rendering calculated text never changes raw data. Multiple instances may coexist. Closing one grid preserves pointer and keyboard input in every remaining grid. Live document insertions and undo snapshots do not mutate their source workbooks.
 
 Native multi-cell commands publish one accepted workbook transaction and one undo step, including Delete, Backspace and fill operations. Capturing those commands preserves sparse authored data and untouched canonical inputs. A host refusal restores the vendor display to accepted state. Active single-cell drafts retain preflight before the native editor closes. Finishing an unchanged native edit preserves the authored primitive type and canonical input; opening a logical cell and pressing Enter cannot turn it into text.
 

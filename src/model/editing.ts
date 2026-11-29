@@ -1,8 +1,20 @@
+import {
+  type CellFormatting,
+  formatSelectedCells,
+  parseCellStyle,
+  worksheetOf,
+  writeCellStyle,
+} from './cell-styles.js';
 import { extendWorksheetIdentities, type WorkbookIdFactory } from './extent.js';
 import { requireDefined } from './require-defined.js';
-import type { CellFormat } from './review.js';
 import { formatSpreadsheetAddress, parseSpreadsheetAddress } from './spreadsheet-addressing.js';
-import { assertWorkbook, type CellInput, copyWorkbook, type Workbook } from './workbook.js';
+import {
+  assertWorkbook,
+  type CellInput,
+  copyWorkbook,
+  DEFAULT_WORKBOOK_LIMITS,
+  type Workbook,
+} from './workbook.js';
 
 export interface CellSelection {
   x1: number;
@@ -71,14 +83,17 @@ export function writeCells(
   const next = copyWorkbook(workbook),
     sheet = next.worksheets.find((sheet) => sheet.id === sheetId);
   if (!sheet) throw new RangeError('Unknown worksheet.');
-  const width = Math.max(0, ...values.map((row) => row.length));
+  const width = values.reduce((widest, row) => Math.max(widest, row.length), 0);
   normalizeSelection({
     x1: x,
     y1: y,
     x2: x + Math.max(0, width - 1),
     y2: y + Math.max(0, values.length - 1),
   });
-  if (y + values.length > 50_000 || width * values.length > 50_000)
+  if (
+    y + values.length > DEFAULT_WORKBOOK_LIMITS.maxCells ||
+    Math.max(1, width) * values.length > 50_000
+  )
     throw new RangeError('Paste exceeds the cell limit.');
   values.forEach((row, dy) => {
     while (sheet.data.length <= y + dy) sheet.data.push([]);
@@ -107,71 +122,18 @@ export function readSelection(
   );
 }
 
-export function parseCellStyle(style: string | undefined): Record<string, string> {
-  const properties: Record<string, string> = {};
-  for (const declaration of style?.split(';') ?? []) {
-    const colon = declaration.indexOf(':');
-    if (colon >= 0)
-      properties[declaration.slice(0, colon).trim()] = declaration.slice(colon + 1).trim();
-  }
-  return properties;
-}
-/** The one spelling of a cell style: `key: value` pairs joined by `; `. */
-export function serializeCellStyle(properties: Record<string, string>): string {
-  return Object.entries(properties)
-    .map(([key, value]) => `${key}: ${value}`)
-    .join('; ');
-}
-/** Store a cell's style, removing the entry when no property is left. */
-function writeCellStyle(
-  styles: Record<string, string>,
-  address: string,
-  properties: Record<string, string>,
-): void {
-  const serialized = serializeCellStyle(properties);
-  if (serialized) styles[address] = serialized;
-  else delete styles[address];
-}
-function worksheetOf(workbook: Workbook, sheetId: string) {
-  const sheet = workbook.worksheets.find((sheet) => sheet.id === sheetId);
-  if (!sheet) throw new RangeError('Unknown worksheet.');
-  return sheet;
-}
-/** Style properties to set (a string) or remove (null), and a number format to set or clear. */
-export interface CellFormatting {
-  properties: Record<string, string | null>;
-  format?: CellFormat | null | undefined;
-}
+export { type CellFormatting, parseCellStyle, serializeCellStyle } from './cell-styles.js';
 
 export function formatCells(
   workbook: Workbook,
-  { sheetId, range, idFactory }: SheetRange,
-  { properties, format }: CellFormatting,
+  target: SheetRange,
+  formatting: CellFormatting,
 ): Workbook {
-  const next = copyWorkbook(workbook),
-    sheet = worksheetOf(next, sheetId);
-  sheet.style = { ...sheet.style };
-  sheet.formats = { ...sheet.formats };
-  for (const { address } of selectionCells(range)) {
-    const style = parseCellStyle(sheet.style[address]);
-    for (const [property, value] of Object.entries(properties))
-      if (value === null) delete style[property];
-      else style[property] = value;
-    writeCellStyle(sheet.style, address, style);
-    if (format === null) delete sheet.formats[address];
-    else if (format)
-      sheet.formats[address] = {
-        ...format,
-        ...(format.kind === 'unit'
-          ? {
-              inputUnit:
-                sheet.formats[address]?.inputUnit ?? sheet.formats[address]?.unit ?? format.unit,
-            }
-          : {}),
-      };
-  }
-  extendWorksheetIdentities(sheet, idFactory);
-  return next;
+  return formatSelectedCells(
+    workbook,
+    { ...target, cells: selectionCells(target.range) },
+    formatting,
+  );
 }
 export function clearSelection(
   workbook: Workbook,

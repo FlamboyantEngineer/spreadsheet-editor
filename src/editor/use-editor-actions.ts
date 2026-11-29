@@ -64,6 +64,7 @@ import {
   stampOf,
 } from './editor-transactions.js';
 import type { SheetCommand } from './sheet-commands.js';
+import { toggleStyle } from './toggle-style.js';
 
 /** The editor's workbook changes and cell commands, bound to this render's core. */
 export function useEditorEditActions(core: EditorCore) {
@@ -90,7 +91,7 @@ export function useEditorEditActions(core: EditorCore) {
     format: (properties: Record<string, string | null>, format?: CellFormat | null) =>
       formatSelection(core, properties, format),
     toggleFormat: (property: string, value: string) =>
-      formatSelection(core, { [property]: core.display.style[property] === value ? null : value }),
+      formatSelection(core, toggleStyle(core.display.style, property, value)),
     border: (kind: BorderKind) => borderSelection(core, kind),
     clear: (formatting = false) => clearCells(core, formatting),
     merge: (unmerge = false) => mergeCells(core, unmerge),

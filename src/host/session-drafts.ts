@@ -40,11 +40,9 @@ export function createSessionDrafts({
       stop();
       enqueue(null);
     },
-    async read(revision: string) {
+    async read() {
       const answer = await adapter?.get(workbookId).catch(() => null);
-      if (!answer?.ok || !answer.value) return null;
-      const { content, baseRevision, savedAt } = answer.value;
-      return { content, details: { baseRevision, savedAt, stale: baseRevision !== revision } };
+      return answer?.ok ? answer.value : null;
     },
   };
 }

@@ -115,7 +115,7 @@ export function commitChange(
 }
 
 /** Why a change cannot be made now, already shown to the reader, or null when it can. */
-function refusedChange(core: EditorCore, next: Workbook) {
+export function refusedChange(core: EditorCore, next: Workbook) {
   const { workbook } = core;
   const { canWrite, canEdit, peers } = core.live.current;
   if (!core.canWrite || !canWrite || core.canEdit !== canEdit) {

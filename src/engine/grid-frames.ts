@@ -108,7 +108,7 @@ function selectionStylesOf(
   { worksheet, viewport, body }: { worksheet: Worksheet; viewport: HTMLElement; body: Body },
 ): SelectionStyles {
   const offset = { left: body.left - body.origin.left, top: body.top - body.origin.top };
-  const geometry = gridSelectionGeometry(sheet, body, worksheet.freezeColumns ?? 0);
+  const geometry = gridSelectionGeometry(sheet, body, worksheet);
   return (range) =>
     measureGridSelection(sheet, { sheet: worksheet, selection: range, geometry }, viewport).map(
       (style) => ({
@@ -197,6 +197,7 @@ export function useReferenceFrames(
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frameRequest.current);
+      frameRequest.current = 0;
       cancelAnimationFrame(base.focusRequest.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- observes once for the grid's life; scheduleReferences reads refs only

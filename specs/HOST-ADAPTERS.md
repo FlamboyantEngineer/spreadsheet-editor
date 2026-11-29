@@ -105,7 +105,7 @@ Verification: `src/host/memory-host.test.ts`
 
 ### SE-ADAPTERS-3.6 - Driving an in-memory host
 
-The in-memory host's `memory` controls shall fail the next requests of a kind (`load`, `save`, `versions`, `drafts`) with a given error (`failNext`), give the reader other capabilities and tell the subscribers (`setCapabilities`), and tell the lifecycle subscribers of a lifecycle change (`emitLifecycle`), for labs and tests.
+The in-memory host's `memory` controls shall fail the next requests, including mutations, of a kind (`load`, `save`, `versions`, `drafts`) with a given error (`failNext`), give the reader other capabilities and tell the subscribers (`setCapabilities`), and tell the lifecycle subscribers of a lifecycle change (`emitLifecycle`), for labs and tests.
 
 Implementation: `src/host/memory-host.ts`
 Verification: `src/host/memory-host.test.ts`
@@ -121,7 +121,7 @@ Verification: `src/host/memory-host.test.ts`
 
 ### SE-ADAPTERS-4.2 - In-memory presence
 
-`createMemoryPresenceRoom()` shall keep presence in memory for everyone who joins it (`join(person)`), each seeing the others sorted by name, and the subscriber shall be told the current peers when it subscribes. A memory host joins the room `options.presence` names, or a room of its own.
+`createMemoryPresenceRoom()` shall keep presence in memory for everyone who joins it (`join(person)`), each seeing the others sorted by name, and the subscriber shall be told the current peers when it subscribes. Each subscriber receives an isolated copy of the peer data. A memory host joins the room `options.presence` names, or a room of its own.
 
 Implementation: `src/host/memory-presence.ts`, `src/host/memory-host.ts`
 Verification: `src/host/memory-host.test.ts`
@@ -130,7 +130,7 @@ Verification: `src/host/memory-host.test.ts`
 
 Given a `presence` adapter and a `workbookId`, the editor shall subscribe to the other people in that workbook and publish the reader's place: `at` is the active worksheet and the selected range, and `editLock` is the same place while the reader is writing in a cell, otherwise null. It shall publish again when the place, the lock or the status changes, and withdraw (`publish(workbookId, null)`) when it unmounts or the adapter or workbook id changes. The reader is `away` while the page is hidden and `active` otherwise. Without either prop the editor has no peers and publishes nothing.
 
-Peers are placed on the workbook before they are shown: the reader and peers without an id or a name are left out, and a place on a worksheet the workbook lacks or in a malformed range is dropped rather than trusted. The toolbar lists the peers with their status, following one moves to their selection, their selections and locks are drawn on the grid in a colour slot from their id (the base library's `getColorIndex` over eight slots, so a person has the slot its avatars and the other editors give the same id), and a lock refuses the reader's writes to those cells (advisory; the host enforces its own policy). A new `workbookId` also starts a new editor session, as a new `sessionKey` does.
+Peers are placed on the workbook before they are shown: the reader and peers without an id or a name are left out, and a place on a worksheet the workbook lacks or in a malformed range is dropped rather than trusted. The toolbar lists the peers with their status, following one moves to their selection, their selections and locks are drawn on the grid in a colour slot from their id (the base library's `getColorIndex` over eight slots, so a person has the slot its avatars and the other editors give the same id), and a lock refuses the reader's writes to those cells (advisory; the host enforces its own policy). Local undo and redo honor a peer's edit lock and keep the step available until the lock clears. A new `workbookId` also starts a new editor session, as a new `sessionKey` does.
 
 Implementation: `src/editor/use-workbook-presence.ts`, `src/editor/use-editor.ts`, `src/model/presence.ts`, `src/editor/editor-toolbar.tsx`, `src/engine/workbook-grid.tsx`, `src/engine/collaborator-color.ts`
 Verification: `src/editor/host-integration.test.tsx`, `src/model/presence.test.ts`, `src/engine/collaborator-color.test.ts`, `src/editor/use-editor.test.ts`, `e2e/interaction-parity.spec.ts` (collaboration)
@@ -139,9 +139,9 @@ Verification: `src/editor/host-integration.test.tsx`, `src/model/presence.test.t
 
 ### SE-ADAPTERS-5.1 - The editor's versions
 
-Given a `versions` adapter, a `workbookId` and the `history` capability, the history pane shall list the workbook's versions while it is open, newest first, each with who saved it (named through the identity adapter, the id otherwise), when, and its name or "Saved automatically". It lists them again when the store reports a change and on Refresh, shows only the latest answer, and shows a failed list as an error. Without the adapter or the capability the pane shows the session's editing history instead.
+Given a `versions` adapter, a `workbookId` and the `history` capability, the history pane shall list the workbook's versions while it is open, newest first, each with who saved it (named through the identity adapter, the id otherwise), when, and its name or "Saved automatically". It lists them again when the store reports a change and on Refresh, shows only the latest answer, and shows a failed list as an error. Without the adapter or the capability the pane shows the session's editing history instead, including when the host removes history access while the pane is open.
 
-Viewing a version (its context menu) shall commit the active draft and flush the session first, and stay on the current workbook when that fails or a newer change is unsaved. The editor then loads the version's content and shows it in place of the workbook, read-only whatever the capabilities, with a `.se-editor__historical` banner naming the version and a button back to the current workbook. A failed load is shown as a notice. The handle's `getSnapshot` returns the workbook shown.
+Viewing a version (its context menu) shall commit the active draft and flush the session first, and stay on the current workbook when that fails or a newer change is unsaved. The editor then loads the version's content and shows it in place of the workbook, read-only whatever the capabilities, with a `.se-editor__historical` banner naming the version and a button back to the current workbook. A failed load is shown as a notice. Version actions recheck the relevant capability after a pending flush, and a version load that finishes after history access is removed leaves the current workbook open. The handle's `getSnapshot` returns the workbook shown.
 
 Where the store allows it: with `saveVersion` and `create`, the pane saves the workbook as a version under an optional name, after flushing the session; with `saveVersion` and `rename`, a version's context menu names it again, and an empty name takes its name away; with `edit` and `restore`, a version's context menu and the banner make it the current content, after which the editor takes the stored workbook from the session and returns to it.
 

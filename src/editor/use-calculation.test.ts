@@ -7,6 +7,29 @@ import { createWorkbook } from '../model/workbook.js';
 import { useCalculation } from './use-calculation.js';
 
 describe('SE-UI-2.1: calculation lifecycle', () => {
+  it('only sends active requests to the provider when effects restart', async () => {
+    const workbook = createWorkbook([['1']]);
+    const calculate = vi.fn<CalculationProvider['calculate']>(async () =>
+      calculateWorkbook(workbook),
+    );
+    const provider = { calculate };
+    const { result } = renderHook(() => useCalculation(workbook, provider), {
+      reactStrictMode: true,
+    });
+    await waitFor(() => expect(result.current.result).not.toBeNull());
+    expect(calculate).toHaveBeenCalledOnce();
+    expect(calculate.mock.calls[0][2]?.aborted).toBe(false);
+  });
+
+  it('reports provider failures that do not carry a message', async () => {
+    const workbook = createWorkbook([['1']]);
+    const provider = { calculate: vi.fn().mockRejectedValue(new Error()) };
+    const { result } = renderHook(() => useCalculation(workbook, provider));
+    await waitFor(() => expect(result.current.pending).toBe(false));
+    expect(result.current.error).toBe('Calculation failed.');
+    expect(result.current.result).toBeNull();
+  });
+
   it('retains pending and ready calculations through changes that do not affect authored calculation inputs', async () => {
     const workbook = createWorkbook([['=1/3']]);
     let finish!: (result: CalculationResult) => void;

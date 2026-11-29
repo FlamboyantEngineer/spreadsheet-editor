@@ -9,6 +9,7 @@ import {
 } from './editing.js';
 import { extendWorksheetIdentities } from './extent.js';
 import { translateFormulaReferences } from './formula-references.js';
+import { equal } from './operation-delta.js';
 import { type AuthoredCellState, authoredCellState } from './operations.js';
 import { formatSpreadsheetAddress } from './spreadsheet-addressing.js';
 import {
@@ -96,7 +97,11 @@ function assertOriginalCutLines(source: Sheet, copy: SpreadsheetCopy) {
     copy.columnIds?.some((id, offset) => source.columnIds?.[copy.selection.x1 + offset] !== id)
   )
     throw new Error('A cut source row or column moved. Copy it again before moving.');
-  if (copy.legacySource !== undefined && JSON.stringify(source) !== copy.legacySource)
+  if (
+    copy.legacySource !== undefined &&
+    JSON.stringify(source) !== copy.legacySource &&
+    !equal(source, JSON.parse(copy.legacySource))
+  )
     throw new Error('The cut source worksheet changed. Copy it again before moving.');
 }
 
@@ -110,7 +115,7 @@ function clearCutSource(next: Workbook, copy: SpreadsheetCopy) {
     const dy = y - copy.selection.y1,
       dx = x - copy.selection.x1;
     const expected = copy.cellStates?.[dy]?.[dx] ?? { value: copy.cells[dy]?.[dx] ?? null };
-    if (JSON.stringify(authoredCellState(source, address)) !== JSON.stringify(expected))
+    if (!equal(authoredCellState(source, address), expected))
       throw new Error('A cut source cell changed. Copy it again before moving.');
   }
   for (const { address } of cells) writeAuthoredCellState(source, address, { value: null });

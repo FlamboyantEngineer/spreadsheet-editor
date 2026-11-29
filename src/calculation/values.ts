@@ -1,3 +1,4 @@
+import { integerDigitCount } from './integer-digits.js';
 import type { Dimension } from './quantity-core.js';
 /**
  * Text order for calculation: one fixed collation, so a client and a server compare and sort text the
@@ -107,7 +108,7 @@ function validMagnitude(cell: NumericValue, maxDigits: number): boolean {
     cell.kind === 'number' &&
     typeof cell.numerator === 'string' &&
     typeof cell.denominator === 'string' &&
-    cell.numerator.length <= maxDigits + 1 &&
+    integerDigitCount(cell.numerator) <= maxDigits &&
     cell.denominator.length <= maxDigits &&
     /^-?(?:0|[1-9]\d*)$/.test(cell.numerator) &&
     /^[1-9]\d*$/.test(cell.denominator)
@@ -177,11 +178,13 @@ export function mergeNumericProvenance(
   ...values: NumericValue[]
 ): Record<string, string> | undefined {
   const provenance: Record<string, string> = Object.create(null) as Record<string, string>;
-  for (const value of values)
-    for (const [key, revision] of Object.entries(value.provenance ?? {})) {
+  for (const value of values) {
+    if (!value.provenance) continue;
+    for (const [key, revision] of Object.entries(value.provenance)) {
       if (Object.hasOwn(provenance, key) && provenance[key] !== revision)
         throw new CalculationError('#VALUE!');
       provenance[key] = revision;
     }
+  }
   return Object.keys(provenance).length ? { ...provenance } : undefined;
 }

@@ -1,7 +1,7 @@
+import { formatSelectedCells, type StyleChange } from '../model/cell-styles.js';
 import {
   borderCells,
   clearSelection,
-  formatCells,
   mergeSelection,
   selectionAddress,
   selectionCells,
@@ -21,6 +21,7 @@ import {
   mutateChange,
   mutateWithDraftChange,
   publishChange,
+  refusedChange,
 } from './editor-transactions.js';
 import { redoStep, undoStep } from './history.js';
 
@@ -92,7 +93,7 @@ export function proposeCells(
 
 export function formatSelection(
   core: EditorCore,
-  properties: Record<string, string | null>,
+  properties: StyleChange,
   format?: CellFormat | null,
 ) {
   const { props, sheet, selection } = core;
@@ -100,17 +101,18 @@ export function formatSelection(
     throw new Error('The host does not support this number format.');
   if (format?.decimals !== undefined && props.formatting?.decimalPlaces === false)
     throw new Error('The host does not support decimal-place overrides.');
+  const cells = selectionCells(selection);
   mutateWithDraftChange(
     core,
     (base) =>
-      formatCells(
+      formatSelectedCells(
         base,
-        { sheetId: sheet.id, range: selection, idFactory: props.idFactory },
+        { sheetId: sheet.id, cells, idFactory: props.idFactory },
         { properties, format },
       ),
     {
       label: `Format ${selectionAddress(selection)}`,
-      written: new Map([[sheet.id, selectionCells(selection).map((cell) => cell.address)]]),
+      written: new Map([[sheet.id, cells.map((cell) => cell.address)]]),
     },
   );
 }
@@ -156,6 +158,7 @@ export function historyStep(core: EditorCore, direction: 'undo' | 'redo') {
   if (!core.canWrite) return;
   const host = core.props.undo;
   if (host) {
+    if (!(direction === 'undo' ? host.canUndo : host.canRedo)) return;
     attemptAction(core, () => (direction === 'undo' ? host.undo() : host.redo()));
     return;
   }
@@ -163,7 +166,7 @@ export function historyStep(core: EditorCore, direction: 'undo' | 'redo') {
     direction === 'undo'
       ? undoStep(core.currentHistory, core.workbook)
       : redoStep(core.currentHistory, core.workbook);
-  if (!step) return;
+  if (!step || refusedChange(core, step.target)) return;
   publishChange(core, step.target, { operations: step.operations, source: direction });
   core.setDraft(null);
   core.setHistory(step.history);

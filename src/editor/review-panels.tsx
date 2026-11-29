@@ -7,7 +7,7 @@ import { InlineError } from '@flamboyantengineer/ui-components/inline-error';
 import { Menu } from '@flamboyantengineer/ui-components/menu';
 import { Spinner } from '@flamboyantengineer/ui-components/progress-bar';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { WorkbookVersion } from '../host/adapters.js';
 import { selectionAddress } from '../model/editing.js';
 import { editorCommandMetadata } from './editor-commands.js';
@@ -18,6 +18,11 @@ type Renaming = { revision: string; label: string } | null;
 
 export function PropertiesPanel({ editor: e }: { editor: SpreadsheetEditorController }) {
   const [titleDraft, setTitleDraft] = useState<string | null>(null);
+  const rows = e.sheet.data;
+  const columns = useMemo(
+    () => rows.reduce((widest, row) => Math.max(widest, row.length), 0),
+    [rows],
+  );
   const title = titleDraft ?? e.workbook.name ?? 'Untitled spreadsheet';
   return (
     <div className="se-properties">
@@ -45,7 +50,7 @@ export function PropertiesPanel({ editor: e }: { editor: SpreadsheetEditorContro
         <dt>Rows</dt>
         <dd>{e.sheet.data.length}</dd>
         <dt>Columns</dt>
-        <dd>{Math.max(0, ...e.sheet.data.map((row) => row.length))}</dd>
+        <dd>{columns}</dd>
         <dt>Selection</dt>
         <dd>{selectionAddress(e.selection)}</dd>
         <dt>Calculations</dt>
@@ -56,7 +61,8 @@ export function PropertiesPanel({ editor: e }: { editor: SpreadsheetEditorContro
 }
 
 export function HistoryPanel({ editor: e }: { editor: SpreadsheetEditorController }) {
-  if (e.props.versions && e.props.workbookId !== undefined) return <VersionsPanel editor={e} />;
+  if (e.hostCapabilities.history && e.props.versions && e.props.workbookId !== undefined)
+    return <VersionsPanel editor={e} />;
   return (
     <div className="se-history">
       <h3>Editing history</h3>
@@ -201,7 +207,7 @@ function VersionsPanel({ editor: e }: EditorProps) {
             key={version.revision}
             data-current={e.viewedVersion?.revision === version.revision || undefined}
           >
-            {renaming?.revision === version.revision ? (
+            {e.canRenameVersion && renaming?.revision === version.revision ? (
               <RenameVersionForm
                 editor={e}
                 version={version}

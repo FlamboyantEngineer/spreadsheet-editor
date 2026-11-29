@@ -27,6 +27,17 @@ describe('SE-CHROME-2.1, SE-CALC-2.1: formula reference tokens', () => {
     );
   });
 
+  it('parses remainder before an operand and percent before an additive operator', () => {
+    for (const operand of ['{{rate}}', 'Été!A1', '𐐀!A1', '#DIV/0!']) {
+      expect(parseFormula('11 % ' + operand)).toMatchObject({ kind: 'binary', operator: '%' });
+    }
+    expect(parseFormula('25% + 1')).toMatchObject({
+      kind: 'binary',
+      operator: '+',
+      left: { kind: 'unary', operator: '%' },
+    });
+  });
+
   it('renames a qualified reference without changing the spacing after its qualifier', () => {
     const workbook = createWorkbook([["='Other sheet'! \t$A$1 : A3"]]);
     workbook.worksheets.push({ id: 'other', name: 'Other sheet', data: [['1']] });

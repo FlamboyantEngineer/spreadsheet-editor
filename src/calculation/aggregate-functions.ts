@@ -1,4 +1,5 @@
 import { type EagerCall, type EagerFunction, requireArity } from './builtin-call.js';
+import { keepProvenance } from './quantity-core.js';
 import {
   CalculationError,
   type CellValue,
@@ -80,7 +81,11 @@ const extreme: EagerFunction = (call) => {
   const { math, values } = call.evaluation;
   const list = prepare(call),
     min = call.name === 'MIN';
-  return list.reduce((a, b) => (math.compare(a, b) > 0 === min ? b : a), list[0] ?? values.zero);
+  const result = list.reduce(
+    (a, b) => (math.compare(a, b) > 0 === min ? b : a),
+    list[0] ?? values.zero,
+  );
+  return keepProvenance(result, ...list);
 };
 
 /** VAR.S, VAR.P, STDEV.S and STDEV.P; the `.S` forms divide by one less than the count. */

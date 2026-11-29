@@ -128,6 +128,35 @@ describe('SE-CHROME-1.1: capability and preview boundaries', () => {
     });
     expect(requireDefined(result.current.workbook.suggestions)[0].status).toBe('pending'); // controlled host must publish the result
   });
+  it('SE-ADAPTERS-4.3 retains a local undo or redo step while a peer edits its target', () => {
+    const workbook = createWorkbook([['before']]);
+    const { result, rerender } = renderHook(
+      (locked: boolean) =>
+        useSpreadsheetEditor({
+          defaultValue: workbook,
+          workbookId: 'book',
+          ...(locked && { presence: peerLock('peer', 'A1') }),
+        }),
+      { initialProps: false },
+    );
+    act(() => {
+      result.current.proposeCells([['after']], 0, 0);
+    });
+    rerender(true);
+    act(() => result.current.undo());
+    expect(result.current.sheet.data[0][0]).toBe('after');
+    expect(result.current.notice).toContain('Morgan');
+    rerender(false);
+    act(() => result.current.undo());
+    expect(result.current.sheet.data[0][0]).toBe('before');
+    rerender(true);
+    act(() => result.current.redo());
+    expect(result.current.sheet.data[0][0]).toBe('before');
+    rerender(false);
+    act(() => result.current.redo());
+    expect(result.current.sheet.data[0][0]).toBe('after');
+  });
+
   it('records provenance for authored changes and refuses writes to an advisory peer lock', () => {
     const { result } = renderHook(() =>
       useSpreadsheetEditor({
@@ -316,6 +345,30 @@ describe('SE-SESSION-1.4: saving through the session', () => {
     expect(store.save).toHaveBeenCalledTimes(2);
     expect(result.current.viewedVersion).toEqual(version);
   });
+  it.each(['formula bar', 'grid'])(
+    'SE-XLSX-1.1 keeps a newer %s draft when an Excel import completes',
+    async (location) => {
+      let resolveImport!: (value: ReturnType<typeof createWorkbook>) => void;
+      const onImportXlsx = () =>
+        new Promise<ReturnType<typeof createWorkbook>>((resolve) => {
+          resolveImport = resolve;
+        });
+      const { result } = renderHook(() => useSpreadsheetEditor({ onImportXlsx }));
+      const original = result.current.workbook;
+      const importing = result.current.importExcel();
+      act(() => {
+        if (location === 'formula bar') result.current.setDraftValue('new draft');
+        else result.current.setNativeDraft({ x: 0, y: 0, text: 'new draft' });
+      });
+      await act(async () => {
+        resolveImport(createWorkbook([['imported']]));
+        await expect(importing).rejects.toThrow('workbook changed');
+      });
+      expect(result.current.workbook).toBe(original);
+      expect(result.current.draftCell?.text).toBe('new draft');
+    },
+  );
+
   it('does not open a historical snapshot after a failed save or commit stale import results', async () => {
     const versions = versionStore();
     let resolveImport!: (value: ReturnType<typeof createWorkbook>) => void;
@@ -852,4 +905,20 @@ describe('SE-PERF-2.1: recalculating after an edit', () => {
     await act(async () => replies[1].finish(calculateWorkbook(replies[1].workbook)));
     expect(result.current.output?.[0][1]).toMatchObject({ numerator: '4' });
   });
+});
+
+it('SE-CHROME-1.1 toggles only strikethrough on each cell of a mixed selection', () => {
+  const workbook = createWorkbook([['one', 'two']]);
+  workbook.worksheets[0].style = { A1: 'text-decoration: underline' };
+  const { result } = renderHook(() => useSpreadsheetEditor({ defaultValue: workbook }));
+  act(() => {
+    result.current.select({ x1: 0, x2: 1, y1: 0, y2: 0 });
+  });
+  act(() => result.current.toggleFormat('text-decoration', 'line-through'));
+  expect(result.current.sheet.style).toEqual({
+    A1: 'text-decoration: underline line-through',
+    B1: 'text-decoration: line-through',
+  });
+  act(() => result.current.toggleFormat('text-decoration', 'line-through'));
+  expect(result.current.sheet.style).toEqual({ A1: 'text-decoration: underline' });
 });

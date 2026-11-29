@@ -2,8 +2,8 @@
 
 import { type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { IdentityAdapter } from '../host/adapters.js';
-import { equal } from '../model/cell-operations.js';
 import { type CellSelection, INITIAL_SELECTION, selectionAddress } from '../model/editing.js';
+import { equal } from '../model/operation-delta.js';
 import { placePeers, selectionLock } from '../model/presence.js';
 import type { ReviewActor } from '../model/review.js';
 import { copyWorkbook, createWorkbook, type Workbook } from '../model/workbook.js';

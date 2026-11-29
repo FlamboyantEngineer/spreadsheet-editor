@@ -1,4 +1,4 @@
-import { authoredAddresses, authoredCellState, equal } from './cell-operations.js';
+import { authoredAddresses, authoredCellState } from './cell-operations.js';
 import {
   createWorkbookEntityId,
   materializeWorksheetExtent,
@@ -7,6 +7,7 @@ import {
   worksheetExtent,
 } from './extent.js';
 import { moveAddress, rewriteStructureReferences } from './formula-references.js';
+import { equal } from './operation-delta.js';
 import type {
   LinePreparation,
   WorkbookCellChange,
@@ -17,7 +18,7 @@ import type {
 import { requireDefined } from './require-defined.js';
 import { createReviewReferenceMove, type ReviewReferenceMove } from './review-reference-move.js';
 import { formatSpreadsheetAddress, parseSpreadsheetAddress } from './spreadsheet-addressing.js';
-import { changeWorkbookStructure, type StructureChange } from './structure.js';
+import { boundedChange, changeWorkbookStructure, type StructureChange } from './structure.js';
 import { copyWorkbook, type Workbook, type Worksheet } from './workbook.js';
 
 type LinesOperation = Extract<WorkbookOperation, { kind: 'lines' }>;
@@ -233,10 +234,10 @@ export function changeWorkbookStructureWithOperations(
       : copyWorkbook(workbook),
     sheet = requireDefined(materialized.worksheets.find((sheet) => sheet.id === sheetId));
   const extent = worksheetExtent(sheet, materialized);
-  identifyLines(sheet, extent, idFactory);
   const extentSize = change.axis === 'row' ? extent.rows : extent.columns;
-  const count = change.kind === 'delete' ? Math.min(change.count, extentSize - 1) : change.count;
+  const { count } = boundedChange(change, extentSize);
   if (!count) return { workbook: copyWorkbook(workbook), operations: [] };
+  identifyLines(sheet, extent, idFactory);
   const { ids, oldIds } = changedLineIds(sheet, { change, count, extentSize }, idFactory);
   const actual = { ...change, count, ...(change.kind === 'insert' ? { ids } : {}) };
   const next = changeWorkbookStructure(materialized, sheetId, actual);

@@ -37,7 +37,6 @@ function checkChange(change: StructureChange) {
     !Number.isSafeInteger(change.index) ||
     !Number.isSafeInteger(change.count) ||
     change.index < 0 ||
-    change.index > 50_000 ||
     change.count < 1 ||
     change.count > 50_000
   )
@@ -45,7 +44,8 @@ function checkChange(change: StructureChange) {
 }
 
 /** The change within the sheet's extent; a deletion always leaves one line. */
-function boundedChange(change: StructureChange, axisExtent: number): StructureChange {
+export function boundedChange(change: StructureChange, axisExtent: number): StructureChange {
+  checkChange(change);
   if (change.index > axisExtent || (change.kind === 'delete' && change.index >= axisExtent))
     throw new RangeError('Structural change is outside the worksheet extent.');
   if (change.kind === 'delete' && change.index + change.count > axisExtent)
@@ -64,15 +64,17 @@ function resize(sheet: Worksheet, extent: WorksheetExtent, change: StructureChan
   if (columns > 16384 || rows > 1048576 || columns * rows > DEFAULT_WORKBOOK_LIMITS.maxCells)
     throw new RangeError('Worksheet exceeds the cell limit.');
   sheet.minDimensions = [columns, rows];
+  if (sheet.freezeColumns !== undefined && sheet.freezeColumns > columns)
+    sheet.freezeColumns = columns;
 }
 
 function invalidIds(ids: readonly string[], change: StructureChange, existing?: string[]) {
+  if (change.kind !== 'insert' || ids.length !== change.count) return true;
+  const inserted = new Set(ids);
   return (
-    change.kind !== 'insert' ||
-    ids.length !== change.count ||
     ids.some((id) => typeof id !== 'string' || !id || id.length > 256) ||
-    new Set(ids).size !== ids.length ||
-    ids.some((id) => existing?.includes(id))
+    inserted.size !== ids.length ||
+    (existing?.some((id) => inserted.has(id)) ?? false)
   );
 }
 
@@ -169,7 +171,6 @@ export function changeWorkbookStructure(
   sheetId: string,
   requested: StructureChange,
 ): Workbook {
-  checkChange(requested);
   const next = copyWorkbook(workbook),
     sheet = next.worksheets.find((sheet) => sheet.id === sheetId);
   if (!sheet) throw new RangeError('Unknown worksheet.');

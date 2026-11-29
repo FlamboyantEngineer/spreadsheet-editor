@@ -4,7 +4,6 @@ import { requireDefined } from '../model/require-defined.js';
 import { createWorkbook } from '../model/workbook.js';
 import {
   clipGridSelectionHandle,
-  expandMergedSelection,
   gridBodyBounds,
   gridZoomScale,
   restoreGridScroll,
@@ -12,7 +11,7 @@ import {
   syncFrozenColumnOffsets,
   syncFrozenColumns,
 } from './grid-geometry.js';
-import { measureGridSelection } from './grid-selection.js';
+import { gridSelectionGeometry, measureGridSelection } from './grid-selection.js';
 import type { JSpreadsheetWorksheetInstance } from './jspreadsheet-types.js';
 import { gridRowWindow, revealGridRows, windowGridRows } from './row-window.js';
 import { syncWorksheetPresentation } from './worksheet-presentation.js';
@@ -275,12 +274,6 @@ describe('SE-UI-1.1: local selection geometry', () => {
     records[1][0].element.style.display = 'none';
     records[1][1].element.style.display = 'none';
     vi.mocked(records[0][0].element.getBoundingClientRect).mockReturnValue(rect(60, 44, 200, 48));
-    expect(expandMergedSelection({ x1: 1, y1: 1, x2: 1, y2: 1 }, sheet)).toEqual({
-      x1: 0,
-      y1: 0,
-      x2: 1,
-      y2: 1,
-    });
     expect(
       measureGridSelection(engine, { sheet, selection: { x1: 1, y1: 1, x2: 1, y2: 1 } }, viewport),
     ).toEqual([expect.objectContaining({ left: 50, top: 24, width: 200, height: 48 })]);
@@ -327,5 +320,56 @@ describe('SE-UI-1.1: local selection geometry', () => {
     expect(viewport.scrollLeft).toBe(190);
     expect(viewport.scrollTop).toBe(104);
     expect(outerScroll).not.toHaveBeenCalled();
+  });
+  it('SE-CHROME-5.1 keeps an oversized cell in view on repeated reveals', () => {
+    const { engine, records, viewport } = grid();
+    vi.mocked(records[1][2].element.getBoundingClientRect).mockImplementation(() =>
+      rect(500 - viewport.scrollLeft, 500 - viewport.scrollTop, 600, 600),
+    );
+    scrollGridCellIntoView(engine, 2, 1);
+    expect([viewport.scrollLeft, viewport.scrollTop]).toEqual([440, 456]);
+    scrollGridCellIntoView(engine, 2, 1);
+    expect([viewport.scrollLeft, viewport.scrollTop]).toEqual([440, 456]);
+    viewport.scrollLeft += 30;
+    viewport.scrollTop += 30;
+    scrollGridCellIntoView(engine, 2, 1);
+    expect([viewport.scrollLeft, viewport.scrollTop]).toEqual([470, 486]);
+  });
+
+  it('SE-CHROME-5.1 expands through a second merge reached by the first merge', () => {
+    const { engine, records, viewport, sheet } = grid();
+    sheet.mergeCells = { A2: [2, 1], B1: [2, 1] };
+    records[0][2].element.style.display = 'none';
+    records[1][1].element.style.display = 'none';
+    vi.mocked(records[0][1].element.getBoundingClientRect).mockReturnValue(rect(160, 44, 200, 24));
+    vi.mocked(records[1][0].element.getBoundingClientRect).mockReturnValue(rect(60, 68, 200, 24));
+    // C1:C2 first reaches B1:C1. Its new left edge then reaches A2:B2.
+    expect(
+      measureGridSelection(
+        engine,
+        {
+          sheet,
+          selection: { x1: 2, x2: 2, y1: 0, y2: 1 },
+        },
+        viewport,
+      ),
+    ).toEqual([expect.objectContaining({ left: 50, top: 24, width: 300, height: 48 })]);
+  });
+
+  it('SE-CHROME-5.1 shares parsed merges across outlines in one frame', () => {
+    const { engine, viewport, sheet } = grid();
+    const enumerate = vi.fn(Reflect.ownKeys);
+    sheet.mergeCells = new Proxy<Record<string, [number, number]>>(
+      { Z99: [2, 2] },
+      { ownKeys: enumerate },
+    );
+    const geometry = gridSelectionGeometry(engine, gridBodyBounds(engine, viewport), sheet);
+    for (const x of [0, 1, 2]) {
+      const selection = { x1: x, x2: x, y1: 0, y2: 0 };
+      expect(measureGridSelection(engine, { sheet, selection, geometry }, viewport)).toHaveLength(
+        1,
+      );
+    }
+    expect(enumerate).toHaveBeenCalledTimes(1);
   });
 });

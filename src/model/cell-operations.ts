@@ -1,5 +1,6 @@
 import { type CellPlacement, writeCells } from './editing.js';
 import { collectCellShape } from './operation-cell-shape.js';
+import { equal } from './operation-delta.js';
 import type {
   AuthoredCellState,
   WorkbookCellChange,
@@ -24,9 +25,6 @@ export function authoredCellState(sheet: Worksheet, address: string): AuthoredCe
       ? { provenance: sheet.cellProvenance[address] }
       : {}),
   });
-}
-export function equal(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
 }
 export function authoredAddresses(sheet: Worksheet, includeBlanks = false): Set<string> {
   const addresses = new Set<string>();
