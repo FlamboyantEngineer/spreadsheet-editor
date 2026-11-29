@@ -1,11 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import {
-  createWorkbookSession,
-  type WorkbookSession,
-  type WorkbookSessionOptions,
-} from '../host/workbook-session.js';
+import { StoredWorkbookSession } from '../host/stored-workbook-session.js';
+import type { WorkbookSession, WorkbookSessionOptions } from '../host/workbook-session.js';
 
 /**
  * Opens a workbook session while the component is mounted, and a new one when the store, the
@@ -21,22 +18,24 @@ export function useWorkbookSession(options: WorkbookSessionOptions): WorkbookSes
       workbookId,
       drafts,
       lifecycle,
-      autosaveDelay,
-      draftDelay,
     }),
-    [workbooks, workbookId, drafts, lifecycle, autosaveDelay, draftDelay],
+    [workbooks, workbookId, drafts, lifecycle],
   );
   const [opened, setOpened] = useState<{
     configuration: typeof configuration;
-    session: WorkbookSession;
+    session: StoredWorkbookSession;
   } | null>(null);
   useEffect(() => {
-    const session = createWorkbookSession({ ...configuration, now });
+    const session = new StoredWorkbookSession({ ...configuration, autosaveDelay, draftDelay, now });
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the session is an external resource opened by this effect
     setOpened({ configuration, session });
     return () => session.close();
-    // `now` is read once per session.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new clock does not reopen the session
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- timing updates in place below; the clock is read once per session
   }, [configuration]);
-  return opened?.configuration === configuration ? opened.session : null;
+  const session = opened?.configuration === configuration ? opened.session : null;
+  useEffect(
+    () => session?.setDelays(autosaveDelay, draftDelay),
+    [session, autosaveDelay, draftDelay],
+  );
+  return session;
 }

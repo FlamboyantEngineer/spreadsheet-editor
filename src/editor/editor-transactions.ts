@@ -11,6 +11,7 @@ import { proposeWorkbookChange, type ReviewStamp } from '../model/review.js';
 import { formatSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
 import type { StructureChange } from '../model/structure.js';
 import { assertWorkbook, copyWorkbook, type Workbook } from '../model/workbook.js';
+import { changedDraft, draftAt } from './cell-draft.js';
 import { commandOperations } from './command-operations.js';
 import { type CellTargets, immutableBaseline, mergeTargets } from './edit-targets.js';
 import type { DraftText, EditorCore } from './editor-core.js';
@@ -31,6 +32,7 @@ export interface MutateOptions extends CommitOptions {
 export interface DraftMutateOptions {
   operation?: StructureOperation | undefined;
   written?: CellTargets | undefined;
+  draft?: DraftText;
 }
 
 export function stampOf({ actor }: EditorCore): ReviewStamp {
@@ -130,11 +132,7 @@ export function commitChange(
 /** Why a change cannot be made now, already shown to the reader, or null when it can. */
 export function refusedChange(core: EditorCore, next: Workbook) {
   const { workbook } = core;
-  const { canWrite, canEdit, peers } = core.live.current;
-  if (!core.canWrite || !canWrite || core.canEdit !== canEdit) {
-    core.warn('This workbook is read-only.');
-    return true;
-  }
+  const { peers } = core.live.current;
   if (core.latestWorkbook.current !== workbook) {
     core.setNotice('The workbook changed before this action completed. Try again.');
     return true;
@@ -153,6 +151,11 @@ export function mutateChange(
   next: Workbook,
   { label, operation, operations, targets }: MutateOptions & { label: string },
 ) {
+  const { canWrite, canEdit } = core.live.current;
+  if (!core.canWrite || !canWrite || core.canEdit !== canEdit) {
+    core.warn('This workbook is read-only.');
+    return false;
+  }
   if (!core.alive.current || refusedChange(core, next)) return false;
   const { workbook, canSuggest, actor } = core;
   const accepted = canSuggest
@@ -178,24 +181,20 @@ export function mutateChange(
   return true;
 }
 
-/** Whether `pending` is a dirty formula-bar draft of the selected cell. */
-const isDirtyDraft = (core: EditorCore, pending: DraftText): pending is NonNullable<DraftText> =>
-  pending?.key === core.display.draftKey && pending.value !== String(core.display.authored);
-
 /** The workbook with the selected cell's pending draft written, or null when it is locked. */
 function withPendingDraft(
   core: EditorCore,
   pending: DraftText,
   operation: StructureOperation | undefined,
 ) {
-  const { workbook, sheet, selection, props, peers, actor } = core;
+  const { workbook, props, peers, actor } = core;
   const draftTargets: CellTargets = new Map();
-  if (!isDirtyDraft(core, pending)) return { base: workbook, draftTargets };
-  draftTargets.set(sheet.id, [formatSpreadsheetAddress(selection.x1, selection.y1)]);
-  let base = writeCells(workbook, [[pending.value]], {
-    sheetId: sheet.id,
-    x: selection.x1,
-    y: selection.y1,
+  if (!changedDraft(core.display.previewWorkbook, pending)) return { base: workbook, draftTargets };
+  draftTargets.set(pending.sheetId, [formatSpreadsheetAddress(pending.x, pending.y)]);
+  let base = writeCells(workbook, [[pending.text]], {
+    sheetId: pending.sheetId,
+    x: pending.x,
+    y: pending.y,
     idFactory: props.idFactory,
   });
   const locked = lockedChange(workbook, base, peers);
@@ -219,9 +218,9 @@ function withPendingDraft(
 export function mutateWithDraftChange(
   core: EditorCore,
   transform: (base: Workbook) => Workbook | WorkbookCommandResult | null,
-  { label, operation, written }: DraftMutateOptions & { label: string },
+  { label, operation, written, draft }: DraftMutateOptions & { label: string },
 ): boolean {
-  const pending = core.draftRef.current;
+  const pending = draft ?? draftAt(core.draftRef.current, core.sheet.id, core.selection);
   const prepared = withPendingDraft(core, pending, operation);
   if (!prepared) return false;
   const { base, draftTargets } = prepared;
@@ -238,8 +237,7 @@ export function mutateWithDraftChange(
     targets: written && mergeTargets(written, draftTargets),
   });
   if (!changed) return false;
-  if (core.draftRef.current === pending && pending?.key === core.display.draftKey)
-    core.setDraft(null);
+  if (pending && core.draftRef.current === pending) core.setDraft(null);
   return true;
 }
 
@@ -283,9 +281,14 @@ export function attemptAction(core: EditorCore, action: () => unknown) {
 
 /** Commits the selected cell's dirty formula-bar draft. */
 export function applyFormula(core: EditorCore): boolean {
-  if (!isDirtyDraft(core, core.draftRef.current)) return true;
+  const draft = core.draftRef.current;
+  if (!changedDraft(core.display.previewWorkbook, draft)) return true;
+  const address = draftAt(draft, core.sheet.id, core.selection)
+    ? selectionAddress(core.selection)
+    : formatSpreadsheetAddress(draft.x, draft.y);
   return mutateWithDraftChange(core, (base) => base, {
-    label: `Edit ${selectionAddress(core.selection)}`,
+    label: `Edit ${address}`,
+    draft,
     written: new Map(),
   });
 }

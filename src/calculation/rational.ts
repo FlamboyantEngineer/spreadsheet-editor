@@ -1,5 +1,5 @@
 import { Decimal } from 'decimal.js';
-import { integerDigitCount } from './integer-digits.js';
+import { DEFAULT_INTEGER_DIGITS, integerDigitCount } from './integer-digits.js';
 import { CalculationError, mergeNumericProvenance, type NumericValue } from './values.js';
 
 export interface NumericOptions {
@@ -142,7 +142,7 @@ function stepsAway(
 
 function numericLimits(options: NumericOptions) {
   const precision = options.precision ?? 80;
-  const maxDigits = options.maxIntegerDigits ?? 10_000;
+  const maxDigits = options.maxIntegerDigits ?? DEFAULT_INTEGER_DIGITS;
   if (
     !Number.isInteger(precision) ||
     precision < 16 ||

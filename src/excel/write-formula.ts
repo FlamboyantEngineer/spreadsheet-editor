@@ -1,7 +1,12 @@
 import type ExcelJS from 'exceljs';
 import type { CalculationResult } from '../calculation/evaluator.js';
 import { type CellValue, isError } from '../calculation/values.js';
-import { type FormulaNode, FormulaSyntaxError, parseFormula } from '../model/formula-parser.js';
+import {
+  type FormulaNode,
+  type FormulaSpan,
+  FormulaSyntaxError,
+  parseFormulaSource,
+} from '../model/formula-parser.js';
 import { capturedText, excelTextProblem } from './captured-text.js';
 import type { ExcelHostFunction } from './contracts.js';
 import { EXCEL_ERRORS, excelValue, numericTextWarning, unsupportedCall } from './export-values.js';
@@ -21,6 +26,7 @@ interface FormulaCell {
 interface FormulaExport {
   result: CalculationResult;
   functions: ReadonlyMap<string, ExcelHostFunction>;
+  sheetNames: ReadonlyMap<string, string>;
   warn: Warn;
 }
 
@@ -91,7 +97,8 @@ function formulaWithCache(formula: string, value: CellValue, warn: Warn): ExcelJ
 
 function parseExportFormula(formula: string, warn: Warn) {
   try {
-    return parseFormula(formula);
+    const powers = new Map<FormulaNode, FormulaSpan>();
+    return { node: parseFormulaSource(formula, powers), powers };
   } catch (error) {
     if (!(error instanceof FormulaSyntaxError)) throw error;
     const limited = error.token === '#LIMIT!';
@@ -114,14 +121,17 @@ export function exportFormula(
 ): ExcelJS.CellValue {
   const { warn, result, functions } = options;
   const formula = raw.trimStart().slice(1);
-  const node = parseExportFormula(formula, warn);
-  if (!node) return raw;
+  const parsed = parseExportFormula(formula, warn);
+  if (!parsed) return raw;
+  const { node, powers } = parsed;
   const value = projectFormulaResult(node, target.value, options);
   if (value === undefined) return raw;
 
   const losses: FormulaWarning[] = [];
   const inlined = inlineHostOperands(node, {
     formula,
+    powers,
+    sheetNames: options.sheetNames,
     sheetId: target.sheetId,
     x: target.x,
     y: target.y,

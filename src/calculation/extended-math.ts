@@ -43,8 +43,8 @@ function convert(call: FunctionCall) {
   arity(call, 3);
   const from = text(call.args[1]),
     to = text(call.args[2]);
-  const value = makeQuantity(scalarNumber(call, 0), CONVERT_CODES[from] ?? from);
-  return quantityInUnit(value, CONVERT_CODES[to] ?? to);
+  const value = makeQuantity(scalarNumber(call, 0), CONVERT_CODES[from] ?? from, call.options);
+  return quantityInUnit(value, CONVERT_CODES[to] ?? to, call.options);
 }
 
 function angle(call: FunctionCall) {

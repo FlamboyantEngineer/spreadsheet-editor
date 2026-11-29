@@ -1,12 +1,7 @@
 import type { FormulaNode } from '../model/formula-parser.js';
+import { inputNumber } from './cell-evaluation.js';
 import type { Value } from './function-call.js';
-import {
-  assertNumericValue,
-  CalculationError,
-  type CellValue,
-  isNumeric,
-  normalizeNumericValue,
-} from './values.js';
+import { CalculationError, type CellValue, isNumeric } from './values.js';
 import type { Frame, WorkbookEvaluation } from './workbook-evaluation.js';
 
 export type CallNode = Extract<FormulaNode, { kind: 'call' }>;
@@ -40,9 +35,8 @@ export function requireArity(call: LazyCall, min: number, max = min): void {
 export const deeper = (frame: Frame): Frame => ({ ...frame, depth: frame.depth + 1 });
 
 /** A value the host supplies, for a name or a host function, checked like authored input. */
-export function hostValue(value: CellValue | undefined): CellValue {
+export function hostValue(value: CellValue | undefined, maxDigits?: number): CellValue {
   if (value === undefined) throw new CalculationError('#NAME?');
   if (!isNumeric(value)) return value;
-  assertNumericValue(value);
-  return normalizeNumericValue(value);
+  return inputNumber(value, maxDigits);
 }

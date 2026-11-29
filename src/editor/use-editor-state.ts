@@ -31,9 +31,22 @@ export function useEditorWorkbook(
   const subscribed = useSessionState(provided ? undefined : (props.session ?? undefined));
   const session = provided ?? subscribed;
   /** A saved version the reader opened, shown read-only in place of the workbook (SE-ADAPTERS-5.1). */
-  const [viewedVersion, setViewedVersion] = useState<ViewedVersion>(null);
+  const [opened, setViewedVersion] = useState<ViewedVersion>(null);
+  const viewedVersion =
+    opened &&
+    opened.store === props.versions &&
+    opened.workbookId === props.workbookId &&
+    props.capabilities?.history !== false
+      ? opened
+      : null;
+  if (opened && !viewedVersion) setViewedVersion(null);
   const workbook = viewedVersion?.content ?? props.value ?? session.workbook ?? local;
-  const [history, setHistory] = useState<EditorHistory>({ head: null, past: [], future: [] });
+  const [history, setHistoryState] = useState<EditorHistory>({ head: null, past: [], future: [] });
+  const acceptedHistory = useRef(history);
+  function setHistory(next: EditorHistory) {
+    acceptedHistory.current = next;
+    setHistoryState(next);
+  }
   const controlled = !!props.value;
   const currentHistory = useMemo(() => {
     if (history.head === workbook) return history;
@@ -53,6 +66,7 @@ export function useEditorWorkbook(
     workbook,
     currentHistory,
     setHistory,
+    acceptedHistory,
   };
 }
 
@@ -133,12 +147,7 @@ export function useEditorDrafts(props: SpreadsheetEditorProps, sheetId: string) 
   function setDraft(next: DraftText) {
     draftRef.current = next;
     setDraftState(next);
-    const target = next && /^(.*):(\d+):(\d+)$/.exec(next.key);
-    props.onDraftChange?.(
-      next && target
-        ? { sheetId: target[1], x: Number(target[2]), y: Number(target[3]), text: next.value }
-        : null,
-    );
+    props.onDraftChange?.(next ? { ...next } : null);
   }
   const [nativeDraft, setNativeDraftState] = useState<NativeDraft>(null);
   const nativeDraftRef = useRef(nativeDraft);

@@ -73,6 +73,11 @@ test('SE-PERF-1.1: enlarging the viewport attaches newly visible rows without sc
   );
   await expect(cell).toHaveText(`Item ${nextRow + 1}.4`);
   expect(await viewport.evaluate((content) => content.scrollTop)).toBe(0);
+  await viewport.evaluate((content) => {
+    content.style.height = '400px';
+    content.style.minHeight = '400px';
+  });
+  await expect(cell).toHaveCount(0);
 });
 
 test('SE-PERF-1.1: keyboard moves past the attached rows scroll to the selected cell', async ({
@@ -104,12 +109,14 @@ test('SE-PERF-1.1: rows attached after a zoom change carry the zoomed text metri
     .click();
   await expect.poll(async () => Number.parseFloat(await fontSize(near))).toBeGreaterThan(base);
   const zoomed = await fontSize(near);
+  const headerSize = await fontSize(editor.locator('td.jss_row[data-y="2"]'));
   await editor.locator('.jss_content').evaluate((content) => {
     content.scrollTop = content.scrollHeight;
   });
   const far = editor.locator(`td[data-x="3"][data-y="${ROWS - 1}"]`);
   await expect(far).toBeInViewport();
   expect(await fontSize(far)).toBe(zoomed);
+  expect(await fontSize(editor.locator(`td.jss_row[data-y="${ROWS - 1}"]`))).toBe(headerSize);
 });
 
 test('SE-PERF-1.1: frozen columns stay aligned through resize and viewport changes', async ({

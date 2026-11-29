@@ -1,4 +1,5 @@
 import type ExcelJS from 'exceljs';
+import { readXlsxXml } from './xlsx-xml.js';
 
 // ECMA-376 indexed palette. Theme indices use light/dark order, unlike clrScheme XML.
 const palette = `000000 FFFFFF FF0000 00FF00 0000FF FFFF00 FF00FF 00FFFF
@@ -9,31 +10,66 @@ const palette = `000000 FFFFFF FF0000 00FF00 0000FF FFFF00 FF00FF 00FFFF
 00CCFF CCFFFF CCFFCC FFFF99 99CCFF FF99CC CC99FF FFCC99
 3366FF 33CCCC 99CC00 FFCC00 FF9900 FF6600 666699 969696
 003366 339966 003300 333300 993300 993366 333399 333333`.split(/\s+/);
-export function readThemeColors(xml: string): string[] {
-  return [
-    'lt1',
-    'dk1',
-    'lt2',
-    'dk2',
-    'accent1',
-    'accent2',
-    'accent3',
-    'accent4',
-    'accent5',
-    'accent6',
-    'hlink',
-    'folHlink',
-  ].map((name) => {
-    const part = new RegExp(`<a:${name}>([\\s\\S]*?)</a:${name}>`).exec(xml)?.[1] ?? '';
-    return /\b(?:lastClr|val)="([\da-f]{6})"/i.exec(part)?.[1] ?? '';
+const themeOrder = [
+  'lt1',
+  'dk1',
+  'lt2',
+  'dk2',
+  'accent1',
+  'accent2',
+  'accent3',
+  'accent4',
+  'accent5',
+  'accent6',
+  'hlink',
+  'folHlink',
+];
+export interface WorkbookColors {
+  theme: string[];
+  indexed: string[];
+}
+
+/** Read the theme's actual colour scheme using XML local names, including system colour fallbacks. */
+export function readThemeColors(bytes: Uint8Array): string[] {
+  const colors: string[] = [];
+  let scheme = false,
+    slot = -1;
+  readXlsxXml(bytes, {
+    open(name, attr, depth) {
+      if (depth === 3) scheme = name === 'clrScheme';
+      if (!scheme) return;
+      if (depth === 4) slot = themeOrder.indexOf(name);
+      if (depth === 5 && slot >= 0 && (name === 'sysClr' || name === 'srgbClr'))
+        colors[slot] = name === 'sysClr' ? attr.lastClr : attr.val;
+    },
   });
+  return colors;
+}
+
+/** A workbook can redefine the first 64 indexed colours in its style sheet. */
+export function readIndexedColors(bytes: Uint8Array): string[] {
+  const colors: string[] = [];
+  let inColors = false,
+    indexed = false;
+  readXlsxXml(bytes, {
+    open(name, attr, depth) {
+      if (depth === 2) inColors = name === 'colors';
+      if (depth === 3) indexed = inColors && name === 'indexedColors';
+      if (depth === 4 && indexed && name === 'rgbColor' && colors.length < 64)
+        colors.push(attr.rgb?.slice(-6) ?? '');
+    },
+  });
+  return colors;
 }
 type SpreadsheetColor = Partial<ExcelJS.Color> & { indexed?: number; tint?: number };
 
 /** The colour's six hex digits: an explicit ARGB, else an indexed, else a theme colour. */
-function baseHex(value: SpreadsheetColor, theme: readonly string[]): string | undefined {
-  const indexed = value.indexed === undefined ? undefined : palette[value.indexed],
-    themed = value.theme === undefined ? undefined : theme[value.theme];
+function baseHex(value: SpreadsheetColor, colors: WorkbookColors): string | undefined {
+  const indexed =
+      value.indexed === undefined
+        ? undefined
+        : (colors.indexed[value.indexed] ?? palette[value.indexed]),
+    themed = value.theme === undefined ? undefined : colors.theme[value.theme];
   return value.argb?.slice(-6) ?? indexed ?? themed;
 }
 
@@ -86,9 +122,9 @@ function tinted(hex: string, tintValue: number): string {
 
 export function excelColor(
   value: SpreadsheetColor | undefined,
-  theme: readonly string[] = [],
+  colors: WorkbookColors,
 ): string | undefined {
-  const hex = value && baseHex(value, theme);
+  const hex = value && baseHex(value, colors);
   if (!hex || !/^[a-f\d]{6}$/i.test(hex)) return;
   return value.tint ? tinted(hex, value.tint) : '#' + hex.toLowerCase();
 }

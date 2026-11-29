@@ -39,16 +39,15 @@ function formatsExactDecimals(): boolean {
 }
 
 /** Rounds half up to the format's fraction digits, dropping zeros beyond the minimum. */
-function roundedDecimal(text: string, options: Intl.NumberFormatOptions): string {
+function roundedDecimal(text: string, options: Intl.ResolvedNumberFormatOptions): string {
   const D = Decimal.clone({
     precision: Math.max(text.length + 110, 128),
     rounding: Decimal.ROUND_HALF_UP,
   });
   let amount = new D(text);
   if (options.style === 'percent') amount = amount.mul(100);
-  const minimum = options.minimumFractionDigits ?? (options.style === 'currency' ? 2 : 0);
-  const fallbackMaximum = options.style === 'currency' ? 2 : options.style === 'percent' ? 0 : 3;
-  const maximum = options.maximumFractionDigits ?? Math.max(minimum, fallbackMaximum);
+  const minimum = options.minimumFractionDigits ?? 0,
+    maximum = options.maximumFractionDigits ?? minimum;
   let rounded = amount.toFixed(maximum);
   if (maximum > minimum) {
     while (
@@ -92,7 +91,7 @@ export function formatExactDecimal(
 ): string {
   const formatter = new Intl.NumberFormat(locale, options);
   if (formatsExactDecimals() && !forceFallback) return formatter.format(text as unknown as number);
-  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(roundedDecimal(text, options));
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(roundedDecimal(text, formatter.resolvedOptions()));
   if (!match) throw new TypeError('Invalid exact decimal text.');
   const numeric = localDigits(match, locale, options);
   // The sign, currency and percent come from formatting ±1; the number parts are replaced.

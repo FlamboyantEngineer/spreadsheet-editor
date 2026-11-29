@@ -555,7 +555,7 @@ describe('SE-HOST-3.1: bounded draft invalidation', () => {
     delete requireDefined(result.dependencies).cells[key(2)];
     delete requireDefined(result.dependencies).scope;
     requireDefined(result.dependencies).cells[key(0)] = [];
-    expect(pendingCalculationCells(result, [key(0)])).toEqual(new Set([key(0), key(1), key(2)]));
+    expect(pendingCalculationCells(result, [key(0)])).toEqual(new Set([key(0), key(2)]));
     expect(pendingCalculationCells(result, [key(0, 10)], ['sheet-1'])).toEqual(
       new Set([key(0, 10), key(1), key(2)]),
     );

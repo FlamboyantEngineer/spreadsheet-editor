@@ -34,6 +34,7 @@ function hostFunction(call: LazyCall, args: readonly Value[]): Value {
   const values = evaluation.values.flattened(args).map(evaluation.values.checked);
   const value = hostValue(
     evaluation.host.callFunction?.(name, values, evaluation.formulaContext(frame)),
+    evaluation.options.maxIntegerDigits,
   );
   evaluation.rememberOperand(call.node, frame, { name, value });
   return value;
@@ -58,7 +59,13 @@ export function evaluateCall(evaluation: WorkbookEvaluation, node: CallNode, fra
   const args = node.args.map((_, index) => argument(call, index));
   const extended = EXTENDED_FUNCTION_TABLE[name];
   if (extended)
-    return extended({ name, args, math: evaluation.math, compare: evaluation.values.compare });
+    return extended({
+      name,
+      args,
+      math: evaluation.math,
+      compare: evaluation.values.compare,
+      options: evaluation.options,
+    });
   const builtin = BUILTIN_FUNCTIONS[name];
   if (builtin) return builtin({ ...call, args, flat: evaluation.values.flattened(args) });
   return hostFunction(call, args);

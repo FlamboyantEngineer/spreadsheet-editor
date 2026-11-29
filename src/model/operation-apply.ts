@@ -97,6 +97,8 @@ function deleteLines(state: ApplyState, ids: string[], operation: Operation<'lin
     ids.length = remaining.length;
     return;
   }
+  if (ids.every((id) => targets.has(id)))
+    throw new WorkbookOperationConflict(`last-line/${operation.sheetId}/${operation.axis}`);
   let end = ids.length;
   while (end > 0) {
     if (!targets.has(ids[end - 1])) {

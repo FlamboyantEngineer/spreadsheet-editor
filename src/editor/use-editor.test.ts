@@ -992,3 +992,29 @@ it('SE-CHROME-1.1 toggles only strikethrough on each cell of a mixed selection',
   act(() => result.current.toggleFormat('text-decoration', 'line-through'));
   expect(result.current.sheet.style).toEqual({ A1: 'text-decoration: underline' });
 });
+
+it('SE-REVIEW-1.1 keeps a protected draft and its selection when a comment cannot be reached', () => {
+  const workbook = createWorkbook([['A', 'B']]);
+  const { result, rerender } = renderHook(
+    (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
+    { initialProps: { defaultValue: workbook, workbookId: 'book' } as SpreadsheetEditorProps },
+  );
+  act(() => {
+    result.current.select({ x1: 1, x2: 1, y1: 0, y2: 0 });
+  });
+  act(() => {
+    result.current.beginComment();
+    result.current.postComment('On B');
+  });
+  const id = requireDefined(result.current.activeCommentId);
+  act(() => {
+    result.current.setActiveCommentId(null);
+    result.current.select({ x1: 0, x2: 0, y1: 0, y2: 0 });
+  });
+  act(() => result.current.setDraftValue('protected'));
+  rerender({ defaultValue: workbook, workbookId: 'book', presence: peerLock('peer', 'A1') });
+  act(() => result.current.openComment(id));
+  expect(result.current.draftValue).toBe('protected');
+  expect(result.current.selection.x1).toBe(0);
+  expect(result.current.activeCommentId).toBeNull();
+});

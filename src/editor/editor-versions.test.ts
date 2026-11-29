@@ -164,3 +164,108 @@ describe('SE-ADAPTERS-5.1: saved versions through the version store', () => {
     expect(result.current.notice).toMatch(/gone/);
   });
 });
+
+it.each(['store', 'permission'] as const)(
+  'SE-ADAPTERS-5.1 closes the open historical workbook when its %s changes',
+  async (kind) => {
+    const { props, result, rerender, edit } = await openVersions();
+    act(() => result.current.openPanel('history'));
+    await waitFor(() => expect(result.current.versionList.versions).toHaveLength(1));
+    const first = result.current.versionList.versions[0];
+    edit('current');
+    await act(() => result.current.openVersion(first));
+    expect(result.current.sheet.data[0][0]).toBe('first');
+    rerender(
+      kind === 'permission'
+        ? { ...props, capabilities: { ...FULL_CAPABILITIES, history: false } }
+        : {
+            ...props,
+            versions: {
+              list: async () => ({ ok: true, value: [] }),
+              load: async () => ({ ok: false, error: { kind: 'not-found' } }),
+            },
+          },
+    );
+    expect(result.current.viewedVersion).toBeNull();
+    expect(result.current.handle.getSnapshot().worksheets[0].data[0][0]).toBe('current');
+    rerender(props);
+    expect(result.current.viewedVersion).toBeNull();
+  },
+);
+
+it('SE-ADAPTERS-5.1 reports an immediately thrown list error in the History pane', async () => {
+  const { result, props, host, rerender } = await openVersions();
+  const list = vi.fn(() => {
+    throw new Error('Store unavailable');
+  });
+  rerender({ ...props, versions: { ...host.versions, list } });
+  act(() => result.current.openPanel('history'));
+  await waitFor(() => expect(result.current.versionList.error).toBe('Store unavailable'));
+  expect(result.current.versionList.loading).toBe(false);
+});
+
+it('SE-ADAPTERS-5.1 ignores a rename answer belonging to the previous version store', async () => {
+  const { result, host, props, rerender } = await openVersions();
+  let answer!: (result: HostResult<WorkbookVersion>) => void;
+  const rename = vi.fn(
+    () =>
+      new Promise<HostResult<WorkbookVersion>>((resolve) => {
+        answer = resolve;
+      }),
+  );
+  rerender({ ...props, versions: { ...host.versions, rename } });
+  act(() => result.current.openPanel('history'));
+  await waitFor(() => expect(result.current.versionList.versions).toHaveLength(1));
+  const first = result.current.versionList.versions[0];
+  await act(() => result.current.openVersion(first));
+  const renaming = result.current.renameVersion(first, 'Old store label');
+  rerender(props);
+  await act(() => result.current.openVersion(first));
+  await act(async () => {
+    answer({ ok: true, value: { ...first, label: 'Old store label' } });
+    await renaming;
+  });
+  expect(result.current.viewedVersion?.label).toBe(first.label);
+});
+
+it('SE-ADAPTERS-5.1 keeps a successful version visible without showing a superseded load error', async () => {
+  const { result, props, host, rerender } = await openVersions();
+  let answer!: (result: HostResult<ReturnType<typeof createWorkbook>>) => void;
+  const load = vi.fn(host.versions.load).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+  );
+  rerender({ ...props, versions: { ...host.versions, load } });
+  act(() => result.current.openPanel('history'));
+  await waitFor(() => expect(result.current.versionList.versions).toHaveLength(1));
+  const first = result.current.versionList.versions[0];
+  const opening = result.current.openVersion(first);
+  await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
+  await act(() => result.current.openVersion(first));
+  await act(async () => {
+    answer({ ok: false, error: { kind: 'unavailable', message: 'Obsolete failure' } });
+    expect(await opening).toBe(false);
+  });
+  expect(result.current.viewedVersion).toEqual(first);
+  expect(result.current.notice).toBeNull();
+});
+
+it('SE-REVIEW-1.1 falls back to the author ID when directory lookup throws during listing', async () => {
+  const { result, props, rerender } = await openVersions();
+  const resolvePeople = vi.fn(() => {
+    throw new Error('Directory offline');
+  });
+  rerender({
+    ...props,
+    identity: {
+      ...createMemoryHost().identity,
+      currentPerson: () => ({ id: 'other', name: 'Reader' }),
+      resolvePeople,
+    },
+  });
+  act(() => result.current.openPanel('history'));
+  await waitFor(() => expect(resolvePeople).toHaveBeenCalledWith(['alex']));
+  expect(result.current.personName('alex')).toBe('alex');
+});

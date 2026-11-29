@@ -10,6 +10,7 @@ export type XmlCellValue =
 
 export interface WorksheetXml {
   rows: number[];
+  merges: string[];
   cells: Map<string, XmlCellValue | undefined>;
   features: Set<string>;
   hyperlinks: { count: number; locations: string[] };
@@ -72,23 +73,30 @@ function xmlValue(cell: CellXml): XmlCellValue | undefined {
 /** Track explicit cells and geometry and retain authored number and ISO date lexemes. */
 export function readWorksheetXml(bytes: Uint8Array, cellLimit: number): WorksheetXml {
   const rows: number[] = [],
+    merges: string[] = [],
     cells: WorksheetXml['cells'] = new Map(),
     features = new Set<string>(),
     hyperlinks: WorksheetXml['hyperlinks'] = { count: 0, locations: [] };
   let section: string | undefined;
   let cell: CellXml | undefined;
   let readingValue = false;
+  const feature = (name: string, ref: string) => {
+    if (section === 'mergeCells' && name === 'mergeCell') merges.push(ref);
+    if (section === 'hyperlinks' && name === 'hyperlink') {
+      hyperlinks.count++;
+      addWarningLocation(hyperlinks.locations, ref);
+    }
+  };
   readXlsxXml(bytes, {
     open(name, attributes, depth) {
       if (depth === 2) {
         features.add(name);
         section = name;
       }
-      if (section === 'hyperlinks' && depth === 3 && name === 'hyperlink') {
-        hyperlinks.count++;
-        addWarningLocation(hyperlinks.locations, attributes.ref);
+      if (section !== 'sheetData') {
+        if (depth === 3) feature(name, attributes.ref);
+        return;
       }
-      if (section !== 'sheetData') return;
       if (depth === 3 && name === 'row') {
         const row = rowWithGeometry(attributes);
         if (row !== undefined) rows.push(row);
@@ -110,5 +118,5 @@ export function readWorksheetXml(bytes: Uint8Array, cellLimit: number): Workshee
       if (readingValue && cell) cell.value = (cell.value ?? '') + value;
     },
   });
-  return { rows, cells, features, hyperlinks };
+  return { rows, merges, cells, features, hyperlinks };
 }

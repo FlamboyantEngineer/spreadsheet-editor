@@ -108,3 +108,24 @@ for (const theme of ['light', 'dark'])
       await expect(cell).toHaveText('Visible text');
       expect(await geometry()).toEqual(before);
     });
+
+test('SE-UI-3.1: a merge keeps the anchor visible and restores covered cells on unmerge', async ({
+  page,
+}) => {
+  await page.goto('/full.html');
+  const editor = page.getByRole('region', { name: 'Spreadsheet editor', exact: true });
+  const cell = (x: number, y: number) => editor.locator(`td[data-x="${x}"][data-y="${y}"]`).first();
+  const anchor = cell(0, 0);
+  await expect(anchor).toHaveText('Example');
+  const covered = cell(1, 1);
+  const value = requireDefined(await covered.textContent());
+  await anchor.click();
+  await covered.click({ modifiers: ['Shift'] });
+  await editor.getByRole('button', { name: 'Merge cells', exact: true }).click();
+  await expect(anchor).toHaveAttribute('colspan', '2');
+  await expect(anchor).toHaveText('Example');
+  await editor.getByRole('button', { name: 'Unmerge cells', exact: true }).click();
+  await expect(anchor).toHaveText('Example');
+  await expect(cell(0, 1)).toHaveText('Small number');
+  await expect(covered).toHaveText(value);
+});

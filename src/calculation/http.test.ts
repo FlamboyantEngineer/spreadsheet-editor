@@ -164,3 +164,62 @@ describe('SE-CALC-3.1: interchangeable server calculation', () => {
     });
   });
 });
+
+it('SE-CALC-3.1: requires a formula-scoped remote dependency index to cover exactly the authored formulas', () => {
+  const workbook = createWorkbook([['1', ' =A1']]);
+  const result = calculateWorkbook(workbook);
+  const deps = requireDefined(result.dependencies);
+  const formula = '["sheet-1",1,0]',
+    literal = '["sheet-1",0,0]';
+  for (const cells of [{}, { [literal]: [] }, { [formula]: [], [literal]: [] }]) {
+    expect(() =>
+      assertCalculationResult({ ...result, dependencies: { ...deps, cells } }, workbook),
+    ).toThrow('scope');
+  }
+  expect(() =>
+    assertCalculationResult({ ...result, dependencies: { cells: {} } }, workbook),
+  ).not.toThrow();
+  expect(() => assertCalculationResult(result, workbook)).not.toThrow();
+});
+
+it('SE-CALC-3.1: an already-cancelled provider request never starts transport', async () => {
+  let requests = 0;
+  const provider = createHttpCalculator('http://localhost/calculate', {
+    fetch: async () => {
+      requests++;
+      return Response.json({});
+    },
+  });
+  const reason = new Error('Caller closed');
+  await expect(provider.calculate(createWorkbook(), {}, AbortSignal.abort(reason))).rejects.toBe(
+    reason,
+  );
+  expect(requests).toBe(0);
+});
+it('SE-CALC-3.1: classifies an unknown time zone as an invalid option', async () => {
+  const response = await handleCalculationRequest(
+    request({
+      schemaVersion: 1,
+      requestId: 'zone',
+      workbook: createWorkbook(),
+      options: { timeZone: 'Area/Unknown' },
+    }),
+  );
+  expect(response.status).toBe(400);
+});
+
+it('SE-CALC-5.1: unsupported TEXT masks return typed errors that survive provider transport', async () => {
+  const workbook = createWorkbook([
+    ['=TEXT(1,"constructor")', '=TEXT(1,"__proto__")', '=TEXT(1,"yyyy-mm-dd")'],
+  ]);
+  const server = createHttpCalculator('http://localhost/calculate', {
+    fetch: (url, init) => handleCalculationRequest(new Request(url, init)),
+  });
+  const expected = [
+    { kind: 'error', code: '#VALUE!' },
+    { kind: 'error', code: '#VALUE!' },
+    '1900-01-01',
+  ];
+  expect(calculateWorkbook(workbook).worksheets[0].values[0]).toEqual(expected);
+  expect((await server.calculate(workbook)).worksheets[0].values[0]).toEqual(expected);
+});

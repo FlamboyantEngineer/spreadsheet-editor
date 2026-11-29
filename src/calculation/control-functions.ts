@@ -1,5 +1,6 @@
 import { type LazyCall, type LazyFunction, requireArity } from './builtin-call.js';
 import type { Value } from './function-call.js';
+import { referenceBounds } from './reference-evaluation.js';
 import { CalculationError, type FormulaErrorCode, isError } from './values.js';
 
 function conditional(call: LazyCall): Value {
@@ -82,6 +83,24 @@ function position(call: LazyCall): Value {
   return math.parse(String((row ? reference.start.y : reference.start.x) + 1));
 }
 
+/** Direct coordinates have a shape even when they contain the calling cell or errors. */
+function size(call: LazyCall): Value {
+  requireArity(call, 1);
+  const node = call.node.args[0],
+    rows = call.name === 'ROWS';
+  let count: number;
+  if (node.kind === 'reference' || node.kind === 'lines') {
+    call.evaluation.tick(call.frame.depth + 1);
+    const { bounds } = referenceBounds(call.evaluation, node, call.frame);
+    const axis = rows ? 'y' : 'x';
+    count = Math.abs(bounds.end[axis] - bounds.start[axis]) + 1;
+  } else {
+    const value = call.run(0);
+    count = Array.isArray(value) ? (rows ? value.length : (value[0]?.length ?? 0)) : 1;
+  }
+  return call.evaluation.math.parse(String(count));
+}
+
 /** Functions that evaluate only the arguments they need. */
 export const CONTROL_FUNCTIONS: Readonly<Record<string, LazyFunction>> = {
   IF: conditional,
@@ -93,6 +112,8 @@ export const CONTROL_FUNCTIONS: Readonly<Record<string, LazyFunction>> = {
   SWITCH: switchCase,
   IFS: ifs,
   CHOOSE: chooseIndex,
+  ROWS: size,
+  COLUMNS: size,
   ROW: position,
   COLUMN: position,
 };

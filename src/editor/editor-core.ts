@@ -1,9 +1,10 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import type { WorkbookVersion } from '../host/adapters.js';
+import type { VersionStoreAdapter, WorkbookVersion } from '../host/adapters.js';
 import type { CellSelection } from '../model/editing.js';
 import type { SpreadsheetCollaborator } from '../model/presence.js';
 import type { ReviewActor } from '../model/review.js';
 import type { Workbook, Worksheet } from '../model/workbook.js';
+import type { CellDraft } from './cell-draft.js';
 import type { ClipboardCopy } from './clipboard-payload.js';
 import type { GridController, SpreadsheetEditorProps, SpreadsheetMode } from './contracts.js';
 import type { editorAccess } from './editor-access.js';
@@ -12,9 +13,14 @@ import type { useCellDisplay } from './use-cell-display.js';
 
 export type EditorDialog =
   'row-height' | 'column-width' | 'import' | 'export' | 'confirm-structure' | null;
-export type DraftText = { key: string; value: string } | null;
+export type DraftText = CellDraft | null;
 export type NativeDraft = { x: number; y: number; text: string } | null;
-export type ViewedVersion = { version: WorkbookVersion; content: Workbook } | null;
+export type ViewedVersion = {
+  version: WorkbookVersion;
+  content: Workbook;
+  store: VersionStoreAdapter;
+  workbookId: string;
+} | null;
 /** Where the reader left a worksheet, restored when they return to it. */
 export interface SheetView {
   selection: CellSelection;
@@ -38,6 +44,7 @@ export interface EditorCore extends ReturnType<typeof editorAccess> {
   workbook: Workbook;
   viewedVersion: ViewedVersion;
   currentHistory: EditorHistory;
+  acceptedHistory: RefObject<EditorHistory>;
   setHistory(next: EditorHistory): void;
   setLocal(next: Workbook): void;
   setLocalMode(mode: SpreadsheetMode): void;

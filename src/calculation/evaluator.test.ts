@@ -290,3 +290,97 @@ describe('SE-4: evaluation cost does not depend on reading order', () => {
     expect(second.elapsed).toBeLessThan(1_000);
   });
 });
+
+it('SE-CALC-2.1: canonical inputs and direct host operands share the numeric digit budget', () => {
+  const big = {
+    kind: 'number' as const,
+    numerator: '1'.repeat(33),
+    denominator: '1',
+    approximate: false,
+  };
+  const workbook = createWorkbook([['1', '=HOSTVALUE', '=HOSTCALL()', '=A1', '=HOSTVALUE+1']]);
+  workbook.worksheets[0].inputValues = { A1: big };
+  const result = calculateWorkbook(
+    workbook,
+    { maxIntegerDigits: 32 },
+    { readName: () => big, callFunction: () => big },
+  );
+  expect(result.worksheets[0].values[0]).toEqual(
+    Array.from({ length: 5 }, () => ({ kind: 'error', code: '#LIMIT!' })),
+  );
+});
+
+describe('SE-CALC-5.1: direct references give their physical dimensions', () => {
+  it.each([false, true])('counts the same coordinates with a merge present: %s', (merged) => {
+    const workbook = createWorkbook([
+      ['=ROWS(A1:C2)', '=COLUMNS(C2:A1)', '=ROWS(B2)', '=COLUMNS(A1)'],
+      ['', '=1/0'],
+    ]);
+    if (merged) workbook.worksheets[0].mergeCells = { A1: [3, 2] };
+    const result = calculateWorkbook(workbook);
+    expect(result.worksheets[0].values[0].map((v) => formatCellValue(v))).toEqual([
+      '2',
+      '3',
+      '1',
+      '1',
+    ]);
+    expect(
+      Object.values(result.dependencies?.cells ?? {}).every((reads) => reads.length === 0),
+    ).toBe(true);
+  });
+  it('checks sheet and grid validity, and counts legal ranges beyond the read budget', () => {
+    const workbook = createWorkbook([
+      [
+        '=ROWS(B1:B1048576)',
+        '=COLUMNS(A1:XFD1)',
+        '=ROWS(XFE1)',
+        '=COLUMNS(Gone!A1)',
+        '=ROWS(#REF!)',
+      ],
+    ]);
+    const result = calculateWorkbook(workbook);
+    expect(result.worksheets[0].values[0].map((v) => formatCellValue(v))).toEqual([
+      '1048576',
+      '16384',
+      '#REF!',
+      '#REF!',
+      '#REF!',
+    ]);
+    expect(
+      Object.values(result.dependencies?.cells ?? {}).every((reads) => reads.length === 0),
+    ).toBe(true);
+  });
+  it('keeps empty-sheet and merge extents plus the normal expression depth limit', () => {
+    const workbook = createWorkbook([['=ROWS(Blank!A:A)', '=COLUMNS(Blank!1:1)']]);
+    workbook.worksheets.push({ id: 'empty', name: 'Blank', data: [] });
+    const shown = () =>
+      calculateWorkbook(workbook).worksheets[0].values[0].map((v) => formatCellValue(v));
+    expect(shown()).toEqual(['1', '1']);
+    workbook.worksheets[1].mergeCells = { C4: [3, 2] };
+    expect(shown()).toEqual(['5', '5']);
+    expect(calculateWorkbook(workbook, { maxDepth: 1 }).worksheets[0].values[0][0]).toMatchObject({
+      code: '#LIMIT!',
+    });
+  });
+  it('keeps extent dependencies for whole lines and evaluates computed arguments normally', () => {
+    const workbook = createWorkbook([
+      ['=ROWS(A:A)', '=COLUMNS(1:1)', '=ROWS(INDEX(B2:C3,0,1))', '=ROWS(MISSING())'],
+      ['', '2', '3'],
+      ['', '4', '5'],
+    ]);
+    const callFunction = vi.fn();
+    const result = calculateWorkbook(workbook, {}, { callFunction });
+    expect(result.worksheets[0].values[0].map((v) => formatCellValue(v))).toEqual([
+      '3',
+      '4',
+      '2',
+      '#NAME?',
+    ]);
+    expect(result.dependencies?.extents).toEqual({
+      '["sheet-1",0,0]': ['sheet-1'],
+      '["sheet-1",1,0]': ['sheet-1'],
+    });
+    expect(result.dependencies?.cells['["sheet-1",2,0]']).toHaveLength(4);
+    expect(callFunction).toHaveBeenCalledOnce();
+  });
+});

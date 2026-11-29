@@ -119,6 +119,13 @@ export function kindsFromPowers(powers: Record<string, number>): string | undefi
       .join('*') || undefined
   );
 }
+/** Earlier workbooks may spell a product's non-SI factors in a different order. */
+export function sameQuantityKind(a?: string, b?: string): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const canonical = kindsFromPowers(nonSIKindPowers(a));
+  return canonical !== undefined && canonical === kindsFromPowers(nonSIKindPowers(b));
+}
 export function combineKinds(
   a: NumericValue,
   b: NumericValue,
@@ -156,7 +163,6 @@ export function attach(
 /** Keeps every source revision that contributed to a numerical result. */
 export function keepProvenance(result: NumericValue, ...sources: NumericValue[]): NumericValue {
   const provenance = mergeNumericProvenance(result, ...sources);
-  if (provenance && Object.keys(provenance).length > 128) throw new CalculationError('#LIMIT!');
   return provenance ? { ...result, provenance } : result;
 }
 export function canonicalDimension(expression: string): Dimension {

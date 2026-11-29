@@ -1,4 +1,5 @@
 import type { FormulaErrorCode } from '../calculation/values.js';
+import { formulaNumberAt } from './formula-number.js';
 import { type CellCoords, formulaReferenceAt, quotedTextEnd } from './formula-reference-token.js';
 
 export interface FormulaSpan {
@@ -31,7 +32,6 @@ function fail(): never {
 }
 const MAX_NESTING = 256;
 const COMPARISON_OPERATORS: readonly ComparisonOperator[] = ['<=', '>=', '<>', '=', '<', '>'];
-const NUMBER_PATTERN = /^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/;
 const ERROR_LITERAL_PATTERN =
   /^#(?:NULL!|DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A|ERROR!|LIMIT!|CYCLE!)/i;
 const IDENTIFIER_PATTERN = /^[A-Za-z_][A-Za-z0-9_.]*/;
@@ -50,17 +50,14 @@ function readStringLiteral(
       };
 }
 
-const UNIT_ATOM = String.raw`(?:fl oz|[\p{L}µΩ°′″'"]+)(?:\^[+-]?\d+|[²³])?(?![\p{L}\p{N}_.$!]|\s*\()`;
-const UNIT_SUFFIX_PATTERN = new RegExp(
-  `^\\s*(${UNIT_ATOM}(?:(?:\\s*[*/]\\s*|\\s+)${UNIT_ATOM})*)`,
-  'u',
-);
-
 /** A recursive-descent parser over one formula; `index` is the read position. */
 class FormulaParser {
   private index = 0;
   private nesting = 0;
-  constructor(private readonly source: string) {}
+  constructor(
+    private readonly source: string,
+    private readonly powers?: Map<FormulaNode, FormulaSpan>,
+  ) {}
 
   parse(): FormulaNode {
     const tree = this.parseComparison();
@@ -140,13 +137,12 @@ class FormulaParser {
   }
   /** A number, with a unit after it when the text that follows names one. */
   private parseNumber(): FormulaNode | null {
-    const numberMatch = this.take(NUMBER_PATTERN);
-    if (!numberMatch) return null;
-    const unit = UNIT_SUFFIX_PATTERN.exec(this.rest);
-    if (!unit || ['TRUE', 'FALSE'].includes(unit[1].toUpperCase()))
-      return { kind: 'decimal', decimal: numberMatch[0] };
-    this.index += unit[0].length;
-    return { kind: 'quantity', decimal: numberMatch[0], unit: unit[1] };
+    const number = formulaNumberAt(this.source, this.index);
+    if (!number) return null;
+    this.index = number.end;
+    return number.unit
+      ? { kind: 'quantity', decimal: number.decimal, unit: number.unit }
+      : { kind: 'decimal', decimal: number.decimal };
   }
   /** A function call, a logical constant or a name. */
   private parseIdentifier(start: number): FormulaNode {
@@ -196,8 +192,13 @@ class FormulaParser {
     let left = this.parsePercent();
     for (;;) {
       // `**` is the earlier right-associative spelling; Excel's `^` associates left.
-      if (this.consume('**'))
-        return { kind: 'binary', operator: '^', left, right: this.nested(() => this.parsePower()) };
+      if (this.consume('**')) {
+        const start = this.index - 2;
+        const right = this.nested(() => this.parsePower());
+        const power: FormulaNode = { kind: 'binary', operator: '^', left, right };
+        this.powers?.set(power, { start, end: this.index });
+        return power;
+      }
       if (!this.consume('^')) return left;
       left = { kind: 'binary', operator: '^', left, right: this.parsePercent() };
     }
@@ -236,7 +237,15 @@ class FormulaParser {
   }
 }
 
-export function parseFormula(source: string): FormulaNode {
+/** Parse once, optionally recording the operator and right operand of each legacy power. */
+export function parseFormulaSource(
+  source: string,
+  powers?: Map<FormulaNode, FormulaSpan>,
+): FormulaNode {
   if (source.length > 200_000) throw new FormulaSyntaxError('#LIMIT!');
-  return new FormulaParser(source).parse();
+  return new FormulaParser(source, powers).parse();
+}
+
+export function parseFormula(source: string): FormulaNode {
+  return parseFormulaSource(source);
 }

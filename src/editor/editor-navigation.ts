@@ -6,6 +6,7 @@ import {
 } from '../model/editing.js';
 import { gridWorksheetExtent, worksheetExtent } from '../model/extent.js';
 import { collaboratorSheet } from '../model/presence.js';
+import { previewSuggestions } from '../model/review.js';
 import { copyWorkbook, type Workbook } from '../model/workbook.js';
 import type { SpreadsheetMode } from './contracts.js';
 import type { EditorCore } from './editor-core.js';
@@ -60,10 +61,20 @@ export function activateSheet(core: EditorCore, id: string) {
   return true;
 }
 
+// A host may commit a second draft before React renders the first accepted transaction.
+function draftBase(core: EditorCore): EditorCore {
+  const workbook = core.latestWorkbook.current;
+  const currentHistory = core.acceptedHistory.current;
+  if (workbook === core.workbook || currentHistory.head !== workbook) return core;
+  const previewWorkbook = core.canSuggest ? previewSuggestions(workbook, core.actor.id) : workbook;
+  return { ...core, workbook, currentHistory, display: { ...core.display, previewWorkbook } };
+}
+
 export function commitDraftNow(core: EditorCore): Workbook {
   if (!core.alive.current) throw new Error('The editor session has ended.');
   core.grid.current?.commitDraft?.();
-  if (!applyFormula(core)) throw new Error('The active cell edit could not be committed.');
+  if (!applyFormula(draftBase(core)))
+    throw new Error('The active cell edit could not be committed.');
   return copyWorkbook(core.latestWorkbook.current);
 }
 
@@ -120,7 +131,7 @@ export function restoreDraftAt(
     throw new Error('The draft cannot be restored in this session.');
   if (!selectRange(core, { x1: value.x, x2: value.x, y1: value.y, y2: value.y }, value.sheetId))
     throw new Error('The draft target is unavailable.');
-  core.setDraft({ key: `${value.sheetId}:${value.x}:${value.y}`, value: value.text });
+  core.setDraft({ ...value });
 }
 
 export function followCollaborator(core: EditorCore, id: string) {

@@ -22,14 +22,11 @@ async function main() {
   if (!Number.isInteger(port) || port < 0 || port > 65535)
     throw new RangeError('Invalid labs port.');
   await buildLabs();
-  const { handleCalculationRequest } = await import(
+  const { handleCalculationRequest, calculateWorkbook } = await import(
     pathToFileURL(resolve(output, 'calculation-server.mjs')).href
   );
-  const { importXlsx, exportXlsx } = await import(
+  const { importXlsx, exportXlsxWithReport } = await import(
     pathToFileURL(resolve(output, 'excel-server.mjs')).href
-  );
-  const { calculateWorkbook } = await import(
-    pathToFileURL(resolve(output, 'calculation-server.mjs')).href
   );
   async function readBody(request, maxBytes) {
     const chunks = [];
@@ -56,23 +53,37 @@ async function main() {
           response.writeHead(405).end();
           return;
         }
+        const controller = new AbortController();
+        response.once('close', () => controller.abort());
         try {
           const body = await readBody(request, 20 * 1024 * 1024);
           if (url.pathname.endsWith('/import')) {
-            const imported = await importXlsx(body);
+            const imported = await importXlsx(body, { signal: controller.signal });
             const result = calculateWorkbook(imported.workbook);
             response
               .writeHead(200, { 'content-type': 'application/json' })
               .end(JSON.stringify({ ...imported, result }));
           } else {
             const { workbook, result } = JSON.parse(body.toString());
-            const bytes = await exportXlsx(workbook, result);
-            response
-              .writeHead(200, {
-                'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-                'content-disposition': 'attachment; filename="workbook.xlsx"',
-              })
-              .end(bytes);
+            const { bytes, report } = await exportXlsxWithReport(workbook, result, {
+              signal: controller.signal,
+            });
+            const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+            if (request.headers.accept === 'multipart/form-data') {
+              const data = new FormData();
+              data.set('workbook', new Blob([bytes], { type }), 'workbook.xlsx');
+              data.set('report', JSON.stringify(report));
+              const multipart = new Response(data);
+              response.writeHead(200, Object.fromEntries(multipart.headers));
+              Readable.fromWeb(multipart.body).pipe(response);
+            } else {
+              response
+                .writeHead(200, {
+                  'content-type': type,
+                  'content-disposition': 'attachment; filename="workbook.xlsx"',
+                })
+                .end(bytes);
+            }
           }
         } catch (error) {
           response

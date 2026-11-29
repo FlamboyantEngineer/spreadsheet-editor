@@ -10,6 +10,7 @@ import type {
 import type { CellFormat } from '../model/review.js';
 import { formatSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
 import type { CellInput } from '../model/workbook.js';
+import { restoreReviewTitle } from './cell-markers.js';
 
 export interface GridDraft {
   x: number;
@@ -84,7 +85,7 @@ const formula = (input: unknown): input is string =>
 
 function clearCellPresentation(cell: HTMLElement) {
   if (cell.dataset.sePresentation !== undefined) {
-    if (cell.title === presentationTitles.get(cell)) cell.removeAttribute('title');
+    if (cell.title === presentationTitles.get(cell)) restoreReviewTitle(cell);
     presentationTitles.delete(cell);
     cell.removeAttribute('aria-description');
     delete cell.dataset.sePresentation;

@@ -228,7 +228,10 @@ export function createMemoryHost(options: MemoryHostOptions = {}): MemoryHost {
     },
     memory: {
       failNext(request, error) {
-        store.failures.set(request, [...(store.failures.get(request) ?? []), { ...error }]);
+        store.failures.set(request, [
+          ...(store.failures.get(request) ?? []),
+          structuredClone(error),
+        ]);
       },
       setCapabilities(next) {
         capabilities = { ...next };

@@ -2,7 +2,7 @@ import type ExcelJS from 'exceljs';
 import { resolveUnit } from '../calculation/units.js';
 import type { CellFormat } from '../model/review.js';
 import { borderStroke, excelBorder } from './borders.js';
-import { excelColor } from './colors.js';
+import { excelColor, type WorkbookColors } from './colors.js';
 
 const LOCALE_IDS: Record<string, string> = {
   'en-US': '409',
@@ -101,7 +101,7 @@ function formatSection(code: string): FormatSection {
 
 /** A month field by itself is a date, and alongside hours or seconds it represents minutes. */
 function calendarFormat(body: string): CellFormat | undefined {
-  const fields = body.replace(/am\/pm|a\/p/gi, 'h');
+  const fields = body.replace(/am\/pm|a\/p/gi, 'h').replace(/(s)\.0+/gi, '$1');
   if (!/^[ymdhs/:.,\s-]+$/i.test(fields) || !/[ymdhs]/i.test(fields)) return undefined;
   const time = /[hs]/i.test(fields),
     date = /[dy]/i.test(fields);
@@ -142,7 +142,10 @@ export function importNumberFormat(code: string | undefined): {
     : bodyFormat(section.pattern.trim(), { ...metadata, literal: section.literal });
   return {
     format: format && { ...format, ...metadata },
-    lossy: section.hasModifiers || Boolean(section.literal && format?.kind !== 'unit'),
+    lossy:
+      section.hasModifiers ||
+      Boolean(section.literal && format?.kind !== 'unit') ||
+      /s\.0+/i.test(section.pattern),
   };
 }
 /** A workbook generally repeats the same few number masks across many cells. */
@@ -226,9 +229,9 @@ const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 /** Map an Excel cell style to the model's style properties; the caller serializes them. */
 export function importCellStyle(
   style: Partial<ExcelJS.Style>,
-  theme: readonly string[] = [],
+  colors: WorkbookColors,
 ): Record<string, string> {
-  const color: Color = (value) => excelColor(value, theme);
+  const color: Color = (value) => excelColor(value, colors);
   const values: Record<string, string> = {};
   importFont(values, style.font ?? {}, color);
   const fill = style.fill;

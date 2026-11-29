@@ -1,5 +1,6 @@
 import type { Workbook } from '../model/workbook.js';
-import { parseCalculationCellKey } from './calculation-cell-key.js';
+import { calculationCellKey, parseCalculationCellKey } from './calculation-cell-key.js';
+import { isFormula } from './cell-evaluation.js';
 import type {
   CalculationContext,
   CalculationDependencies,
@@ -95,6 +96,22 @@ function assertExtents(
   }
 }
 
+/** A formula-scoped result lets the editor treat every omitted cell as independent. */
+function assertFormulaScope(cells: CalculationDependencies['cells'], workbook: Workbook): void {
+  let formulas = 0;
+  for (const sheet of workbook.worksheets)
+    sheet.data.forEach((row, y) =>
+      row.forEach((input, x) => {
+        if (!isFormula(input)) return;
+        formulas++;
+        if (!Object.hasOwn(cells, calculationCellKey(sheet.id, x, y)))
+          throw new TypeError('Formula dependency scope omits a formula.');
+      }),
+    );
+  if (formulas !== Object.keys(cells).length)
+    throw new TypeError('Formula dependency scope includes a value cell.');
+}
+
 function assertDependencies(dependencies: CalculationDependencies, workbook: Workbook): void {
   if (
     !isRecord(dependencies) ||
@@ -112,6 +129,7 @@ function assertDependencies(dependencies: CalculationDependencies, workbook: Wor
       throw new TypeError('Invalid dependency reads.');
     for (const read of reads) cellKey(read);
   }
+  if (dependencies.scope === 'formulas') assertFormulaScope(dependencies.cells, workbook);
   if (dependencies.extents !== undefined) assertExtents(dependencies.extents, { sheets, cellKey });
 }
 

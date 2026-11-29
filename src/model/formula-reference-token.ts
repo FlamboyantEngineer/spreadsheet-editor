@@ -1,3 +1,4 @@
+import { formulaNumberAt } from './formula-number.js';
 import {
   FORMULA_WORD_CHARACTER,
   MAX_COLUMN_INDEX,
@@ -147,6 +148,11 @@ export function* formulaReferenceTokens(source: string): Generator<ReferenceToke
       if (token) {
         yield token;
         index = token.endIndex;
+        continue;
+      }
+      const number = formulaNumberAt(source, index);
+      if (number) {
+        index = number.end;
         continue;
       }
     }

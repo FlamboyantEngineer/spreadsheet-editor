@@ -1,12 +1,10 @@
-import type { HostError, HostResult } from './adapters.js';
+import type { HostError, HostResult, WorkbookStoreAdapter } from './adapters.js';
 
 // Timing and failures shared by a workbook session's loads and saves.
 export const DEFAULT_AUTOSAVE_DELAY = 1000;
 export const DEFAULT_DRAFT_DELAY = 300;
 /** Autosaves retry an unavailable store, with backoff, for this long. */
 const RETRY_WINDOW = 30_000;
-
-export type Timer = ReturnType<typeof setTimeout>;
 
 function failure(error: unknown): HostError {
   return { kind: 'unavailable', message: error instanceof Error ? error.message : undefined };
@@ -34,12 +32,32 @@ function waitForRetry(milliseconds: number, signal: AbortSignal): Promise<void> 
 }
 
 /** A host request's answer; a request that throws answers that the store is unavailable. */
-export async function answer<T>(request: () => Promise<HostResult<T>>): Promise<HostResult<T>> {
+export async function answer<T>(
+  request: () => Promise<HostResult<T>>,
+  signal: AbortSignal,
+): Promise<HostResult<T>> {
+  const closed = (): HostResult<never> => ({ ok: false, error: failure(closedError()) });
+  if (signal.aborted) return closed();
+  let cancel = () => {};
+  const ended = new Promise<HostResult<never>>((resolve) => {
+    cancel = () => resolve(closed());
+  });
+  signal.addEventListener('abort', cancel, { once: true });
   try {
-    return await request();
+    return await Promise.race([request(), ended]);
   } catch (error) {
     return { ok: false, error: failure(error) };
+  } finally {
+    signal.removeEventListener('abort', cancel);
   }
+}
+
+/** Read one stored workbook until the session closes, even if the adapter ignores its signal. */
+export function readStored(
+  { workbooks, workbookId }: { workbooks: WorkbookStoreAdapter; workbookId: string },
+  signal: AbortSignal,
+) {
+  return answer(() => workbooks.load(workbookId, signal), signal);
 }
 
 /** Retry an automatic save against its original base while the store is temporarily unavailable. */
@@ -52,7 +70,7 @@ export async function requestSessionSave<T>(
   let delay = 500;
   while (true) {
     if (signal.aborted) throw closedError();
-    const result = await answer(request);
+    const result = await answer(request, signal);
     if (signal.aborted) throw closedError();
     const remaining = started + RETRY_WINDOW - Date.now();
     if (result.ok || !automatic || result.error.kind !== 'unavailable' || remaining <= 0)

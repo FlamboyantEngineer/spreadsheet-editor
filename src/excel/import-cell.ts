@@ -1,4 +1,4 @@
-import type ExcelJS from 'exceljs';
+import ExcelJS from 'exceljs';
 import { isFormula, isNumericInputText } from '../calculation/cell-evaluation.js';
 import { formatCellValue } from '../calculation/format.js';
 import type { Arithmetic } from '../calculation/rational.js';
@@ -8,6 +8,7 @@ import { requireDefined } from '../model/require-defined.js';
 import type { CellFormat } from '../model/review.js';
 import type { CellInput, Worksheet } from '../model/workbook.js';
 import { borderStroke } from './borders.js';
+import type { WorkbookColors } from './colors.js';
 import type { XlsxReport, XlsxWarning } from './contracts.js';
 import { importFormula, sourceFormula } from './import-formula.js';
 import { decodeExcelText } from './string-value.js';
@@ -20,7 +21,7 @@ export interface ImportContext {
   warn(warning: ReportedWarning | XlsxWarning): void;
   report: XlsxReport;
   numberFormat: typeof importNumberFormat;
-  theme: readonly string[];
+  colors: WorkbookColors;
   arithmetic: Arithmetic;
   /** Whether the workbook counts dates from 1904, so date serials shift by 1462 days. */
   date1904: boolean;
@@ -122,10 +123,9 @@ function cellValue(
 }
 
 /** Errors and booleans center, authored numbers align right and everything else left. */
-function defaultAlignment(value: CellInput, authored: boolean): string {
-  if (typeof value === 'boolean' || (typeof value === 'string' && value.startsWith('#')))
-    return 'center';
-  return authored ? 'right' : 'left';
+function defaultAlignment(type: ExcelJS.ValueType, sourceValue: XmlCellValue | undefined): string {
+  if (type === ExcelJS.ValueType.Boolean || type === ExcelJS.ValueType.Error) return 'center';
+  return sourceValue?.kind === 'number' ? 'right' : 'left';
 }
 
 function cellWarnings(context: ImportContext, cell: ExcelJS.Cell, place: CellPlace) {
@@ -215,7 +215,7 @@ export function importCell(
     sourceValue: XmlCellValue | undefined;
   },
 ) {
-  if (cell.isMerged && cell.master.address !== cell.address) return;
+  const covered = cell.isMerged && cell.master.address !== cell.address;
   const location = `${sheet.name}!${address}`;
   if (sourceValue?.kind === 'array-formula')
     context.warn({
@@ -225,12 +225,13 @@ export function importCell(
       location: `${sheet.name}!${sourceValue.range}`,
     });
   const format = readCellFormat(context, cell.numFmt, { sourceValue, location });
-  if (format && format.kind !== 'general') requireDefined(sheet.formats)[address] = { ...format };
+  if (format && (format.kind !== 'general' || format.locale))
+    requireDefined(sheet.formats)[address] = { ...format };
   const place = { location, format };
-  const value = cellValue(context, { cell, sourceValue }, place);
-  const style = importCellStyle(cell.style, context.theme);
+  const value = covered ? null : cellValue(context, { cell, sourceValue }, place);
+  const style = importCellStyle(cell.style, context.colors);
   if (value !== null && !cell.alignment?.horizontal)
-    style['text-align'] = defaultAlignment(value, sourceValue?.kind === 'number');
+    style['text-align'] = defaultAlignment(cell.type, sourceValue);
   if (Object.keys(style).length) requireDefined(sheet.style)[address] = serializeCellStyle(style);
   cellWarnings(context, cell, place);
   if (value !== null) storeImportedValue(context, sheet, { value, x, y, address, location });

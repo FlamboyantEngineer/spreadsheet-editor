@@ -29,6 +29,7 @@ export function paint(
   const markersChanged = renderReviewMarkers(api, current.worksheet.id, {
     comments: current.comments,
     suggestions: current.suggestions,
+    mergeCells: current.worksheet.mergeCells,
   });
   const portalList = renderCalculatedCells(api, current.values, {
     display: current.display,
@@ -111,12 +112,13 @@ function applyWorksheet(
     { previous: context.applied.current, next: props.worksheet },
     { readOnly: !!props.readOnly, zoom: props.zoom, logicalExtent: props.logicalExtent },
   );
+  const mergesChanged = context.applied.current?.mergeCells !== props.worksheet.mergeCells;
   context.applied.current = props.worksheet;
   context.appliedExtent.current = nextExtent;
   context.appliedZoom.current = props.zoom ?? 100;
   if (scale !== previousScale)
     restoreGridScroll(viewport, scroll, { from: previousScale, to: scale });
-  refreshGridRowWindow(sheet);
+  refreshGridRowWindow(sheet, mergesChanged || scale !== previousScale);
   paint(api, props, context.setPortals);
   if (!zoomOnly && !context.selectionPublication.dragging)
     selectGridRange(context, props.selection, false);

@@ -4,9 +4,10 @@ import { formatSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
 import type { CellInput, Workbook } from '../model/workbook.js';
 import type { CalculationOptions } from './evaluator.js';
 import type { Arithmetic } from './function-call.js';
+import { DEFAULT_INTEGER_DIGITS, integerDigitCount } from './integer-digits.js';
+import { sameQuantityKind } from './quantity-core.js';
 import { makeQuantity, quantityInUnit, validateUnitDimension } from './units.js';
 import {
-  assertNumericValue,
   CalculationError,
   type CellValue,
   errorValue,
@@ -59,16 +60,24 @@ export function errorValueOf(error: unknown) {
 export const isFormula = (input: CellInput): input is string =>
   typeof input === 'string' && input.trimStart().startsWith('=');
 
+/** Canonical and host-supplied numbers share the arithmetic budget of authored literals. */
+export function inputNumber(value: NumericValue, maxDigits = DEFAULT_INTEGER_DIGITS): NumericValue {
+  const normalized = normalizeNumericValue(value);
+  if (
+    integerDigitCount(normalized.numerator) > maxDigits ||
+    normalized.denominator.length > maxDigits
+  )
+    throw new CalculationError('#LIMIT!');
+  return normalized;
+}
+
 /** The value of a cell that holds no formula. */
 export function authoredValue(
   context: CellContext,
   input: CellInput,
   canonical: NumericValue | undefined,
 ): CellValue {
-  if (canonical) {
-    assertNumericValue(canonical, context.options.maxIntegerDigits);
-    return normalizeNumericValue(canonical);
-  }
+  if (canonical) return inputNumber(canonical, context.options.maxIntegerDigits);
   if (typeof input === 'number') return context.math.parse(String(input));
   if (typeof input === 'string' && input.startsWith("'")) return input.slice(1);
   if (typeof input === 'string' && isNumericInputText(input)) return context.math.parse(input);
@@ -116,7 +125,11 @@ function numberInUnit(context: CellContext, value: NumericValue, unit: UnitForma
       ...context.options,
       quantityKind: format.quantityKind,
     });
-  if (format.quantityKind && result.quantityKind && result.quantityKind !== format.quantityKind)
+  if (
+    format.quantityKind &&
+    result.quantityKind &&
+    !sameQuantityKind(result.quantityKind, format.quantityKind)
+  )
     throw new CalculationError('#VALUE!');
   if (format.quantityKind && !result.quantityKind)
     result = { ...result, quantityKind: format.quantityKind };

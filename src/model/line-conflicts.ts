@@ -59,8 +59,13 @@ function collectMerges(sheet: Worksheet, axis: Axis, lines: ReadonlyMap<number, 
 
 /** A deleted line someone changed since the baseline is rejected without mutation. */
 export function checkDeletedLines(current: Workbook, transaction: WorkbookChangeContext) {
+  if (current === transaction.baseline) return;
+  const added = new Set<string>();
   for (const operation of transaction.operations) {
-    if (operation.kind !== 'lines' || operation.action !== 'delete') continue;
+    if (operation.kind === 'sheet-add') added.add(operation.sheet.id);
+    if (operation.kind === 'sheet-delete') added.delete(operation.sheet.id);
+    if (operation.kind !== 'lines' || operation.action !== 'delete' || added.has(operation.sheetId))
+      continue;
     const previous = sheetOf(transaction.baseline, operation.sheetId);
     const latest = sheetOf(current, operation.sheetId);
     if (previous === latest || equal(previous, latest)) continue;

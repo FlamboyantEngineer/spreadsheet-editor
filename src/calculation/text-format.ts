@@ -44,8 +44,7 @@ export function formatTextMask(value: NumericValue, mask: string): string {
     throw new CalculationError('#VALUE!');
   const normalized = mask.toLowerCase();
   if (TIME_MASKS.has(normalized)) return timeText(calendarParts(value), normalized);
-  const date = DATE_MASKS[normalized];
-  if (date) return date(calendarParts(value));
+  if (Object.hasOwn(DATE_MASKS, normalized)) return DATE_MASKS[normalized](calendarParts(value));
   const match = /^(\$)?(0|#,##0)(?:\.(0{1,100}))?(%)?$/.exec(mask);
   if (!match || (match[1] && match[4])) throw new CalculationError('#VALUE!');
   return numberMaskText(value, match);

@@ -8,6 +8,7 @@ import {
   nonSIKindPowers,
   raw,
   same,
+  sameQuantityKind,
   scalar,
 } from './quantity-core.js';
 import { type Arithmetic, createArithmetic, type NumericOptions } from './rational.js';
@@ -36,7 +37,7 @@ function compatible(a: NumericValue, b: NumericValue): Dimension {
     throw new CalculationError('#VALUE!');
   }
   if (
-    (a.quantityKind && b.quantityKind && a.quantityKind !== b.quantityKind) ||
+    (a.quantityKind && b.quantityKind && !sameQuantityKind(a.quantityKind, b.quantityKind)) ||
     (hasNonSIKind(a) !== hasNonSIKind(b) && !isScalarZero(a) && !isScalarZero(b))
   )
     throw new CalculationError('#VALUE!');
@@ -75,7 +76,7 @@ const addition =
 const averageOf =
   (math: Arithmetic) =>
   (values: readonly NumericValue[]): NumericValue => {
-    const first = values[0];
+    const first = values.find((value) => value.quantityKind) ?? values[0];
     if (!first) throw new CalculationError('#DIV/0!');
     values.forEach((v) => {
       // A synthetic zero can seed a sum, but an authored scalar zero is not
@@ -85,12 +86,13 @@ const averageOf =
       compatible(first, v);
       if (temp(first) !== temp(v)) throw new CalculationError('#VALUE!');
     });
-    const total = values.reduce((sum, v) => math.add(sum, raw(v)), math.parse('0'));
+    // The rational kernel sums magnitudes and accumulates their revisions as it goes.
+    const total = values.reduce(math.add, math.parse('0'));
     return attach(math.divide(total, math.parse(String(values.length))), {
       dimension: dimensionOf(first),
       quantityKind: first.quantityKind,
       temperature: temp(first),
-      provenance: mergeNumericProvenance(...values),
+      provenance: total.provenance,
     });
   };
 

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import ExcelJS from 'exceljs';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { requireDefined } from '../src/model/require-defined.js';
 const source = (page: Page) =>
   page.getByRole('region', { name: 'Spreadsheet editor', exact: true });
@@ -140,7 +141,13 @@ test('SE-XLSX-1.1 and SE-XLSX-2.1: import preview ignores caches, cancellation p
   sheet.getCell('A1').value = '0.9999999999999999999999999';
   sheet.getCell('B1').value = { formula: '1-A1', result: 999 };
   sheet.getCell('A2').value = { richText: [{ text: 'Example' }] };
-  const bytes = Buffer.from(await document.xlsx.writeBuffer());
+  sheet.getCell('C1').value = 1;
+  const parts = unzipSync(new Uint8Array(await document.xlsx.writeBuffer()));
+  const path = 'xl/worksheets/sheet1.xml';
+  parts[path] = strToU8(
+    strFromU8(parts[path]).replace('<c r="C1"><v>1</v>', '<c r="C1" t="d"><v>2024-02-29</v>'),
+  );
+  const bytes = Buffer.from(zipSync(parts));
   await open(page);
   const editor = source(page);
   async function prepare() {
@@ -155,6 +162,9 @@ test('SE-XLSX-1.1 and SE-XLSX-2.1: import preview ignores caches, cancellation p
     const preview = dialog.getByRole('region', { name: 'Excel import preview', exact: true });
     await expect(preview.locator('td[data-x="1"][data-y="0"]').first()).toHaveText('1e-25');
     await expect(dialog).toContainText('Rich text');
+    await expect(dialog.getByRole('listitem').filter({ hasText: 'ISO date' })).toContainText(
+      'Stored value',
+    );
     return dialog;
   }
   const first = await prepare();
@@ -163,12 +173,23 @@ test('SE-XLSX-1.1 and SE-XLSX-2.1: import preview ignores caches, cancellation p
   const second = await prepare();
   await second.getByRole('button', { name: 'Replace workbook', exact: true }).click();
   await expect(editor.getByRole('tab', { name: 'Imported', exact: true })).toBeVisible();
+  const remainder = editor.locator('td[data-x="3"][data-y="0"]').first();
+  await remainder.dblclick();
+  await remainder.getByRole('textbox').fill('=7%3');
+  await remainder.getByRole('textbox').press('Enter');
+  await expect(remainder).toHaveText('1');
   await expect(editor.locator('td[data-x="1"][data-y="0"]').first()).toHaveText('1e-25');
   await editor.getByRole('menuitem', { name: 'File', exact: true }).click();
   const exported = page.waitForResponse((response) => response.url().endsWith('/api/xlsx/export'));
   await page.getByRole('menuitem', { name: 'Export to Excel', exact: true }).click();
   const response = await exported;
   expect(response.ok()).toBe(true);
+  const warning = page
+    .getByRole('region', { name: 'Excel export' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Imported!D1' });
+  await expect(warning).toContainText('Stored value');
+  await expect(warning).toContainText('remainder');
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download workbook.xlsx', exact: true }).click();
   const download = await downloading;
@@ -177,8 +198,18 @@ test('SE-XLSX-1.1 and SE-XLSX-2.1: import preview ignores caches, cancellation p
   for await (const chunk of stream) chunks.push(Buffer.from(chunk));
   const result = new ExcelJS.Workbook();
   await result.xlsx.load(Buffer.concat(chunks) as never);
+  expect(result.worksheets[0].getCell('D1').value).toBe(1);
   expect(result.worksheets[0].getCell('B1').formula).toBe('1-A1');
   expect(result.worksheets[0].getCell('B1').result).toBe(1e-25);
+  const binary = await page.request.post(response.url(), {
+    data: response.request().postDataJSON(),
+  });
+  expect(binary.headers()['content-type']).toBe(
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  );
+  const direct = new ExcelJS.Workbook();
+  await direct.xlsx.load((await binary.body()) as never);
+  expect(direct.worksheets[0].getCell('D1').value).toBe(1);
   await expect(
     page.getByRole('link', { name: 'Download workbook.xlsx', exact: true }),
   ).toBeVisible();
@@ -254,4 +285,43 @@ test('SE-REVIEW-1.1: comment single-click opens a bubble while double-click keep
   await expect(cell.getByRole('textbox')).toHaveValue('=1-B2');
   await cell.getByRole('textbox').press('Escape');
   await expect(cell).toHaveText('0.9999999999999999999999999');
+});
+
+test('SE-LABS-3.1: a delayed first export leaves the newer workbook download available', async ({
+  page,
+}) => {
+  await open(page);
+  const editor = source(page);
+  async function chooseExport() {
+    await editor.getByRole('menuitem', { name: 'File', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Export to Excel', exact: true }).click();
+  }
+  let release!: () => void;
+  const delay = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    '**/api/xlsx/export',
+    async (route) => {
+      const response = await route.fetch();
+      await delay;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  const [first] = await Promise.all([page.waitForRequest('**/api/xlsx/export'), chooseExport()]);
+  const download = page.getByRole('link', { name: 'Download workbook.xlsx', exact: true });
+  try {
+    const formula = editor.getByRole('textbox', { name: 'Cell value or formula', exact: true });
+    await formula.fill('=7%3');
+    await formula.press('Control+Enter');
+    await expect(editor.getByLabel('Calculated cell value')).toHaveText('1');
+    await chooseExport();
+    await expect(download).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Excel export' })).toContainText('remainder');
+  } finally {
+    release();
+  }
+  await expect.poll(() => first.failure()).not.toBeNull();
+  await expect(page.getByRole('region', { name: 'Excel export' })).toContainText('remainder');
 });

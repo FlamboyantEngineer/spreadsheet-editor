@@ -11,7 +11,7 @@ import {
   type PaintFrame,
   releaseCell,
 } from './cell-paint.js';
-import { gridCellAt, gridWorksheet } from './grid-cell.js';
+import { gridDataCellAt, gridWorksheet } from './grid-cell.js';
 import { observeGridCellWrites } from './grid-cell-writes.js';
 import type {
   JSpreadsheetHostHandle,
@@ -187,7 +187,7 @@ function rowUnchanged(paint: GridPaint, memo: PaintedRow, y: number): boolean {
     memo.hints === paint.hints &&
     paint.presentation?.draft?.y !== y &&
     // A rebuilt row has new cells; the engine replaces every cell of a row it rebuilds.
-    memo.cells[0] === gridCellAt(paint.worksheet, 0, y) &&
+    memo.cells[0] === gridDataCellAt(paint.worksheet, 0, y) &&
     // Without an observable table, detect engine writes from the node identities.
     (paint.dirtyRows
       ? !paint.dirtyRows.has(y)
@@ -211,7 +211,7 @@ function paintRow(paint: GridPaint, y: number) {
     rowPortals = paint.portals.length;
   let transient = paint.presentation?.draft?.y === y;
   for (let x = 0; x < row.length; x++) {
-    const cell = gridCellAt(paint.worksheet, x, y);
+    const cell = gridDataCellAt(paint.worksheet, x, y);
     if (!cell) continue;
     if (cell.classList.contains('editor')) {
       // The engine rewrites the cell when its editor closes.
@@ -244,7 +244,7 @@ function paintDraft(paint: GridPaint, previous: HTMLElement | undefined) {
   // The row pass paints existing authored cells. A draft can also be in blank grid padding.
   const cell =
     draft && draft.x >= (paint.rows[draft.y]?.length ?? 0)
-      ? gridCellAt(paint.worksheet, draft.x, draft.y)
+      ? gridDataCellAt(paint.worksheet, draft.x, draft.y)
       : null;
   if (previous && previous !== cell) releasePaint(previous);
   if (!cell?.isConnected || cell.classList.contains('editor')) return undefined;

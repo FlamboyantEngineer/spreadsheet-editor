@@ -524,9 +524,8 @@ describe('SE-HOST-3.1 and SE-HOST-4.1: authoritative values, drafts and result s
       inputKey: workbookCalculationKey(workbook),
       revision: 3,
       status: 'ready' as const,
-      result: calculateWorkbook(createWorkbook([['1']])),
+      result: calculateWorkbook(workbook, {}, { now: () => new Date('1900-01-01T00:00:00Z') }),
     };
-    snapshot.result.worksheets[0].id = workbook.worksheets[0].id;
     const { result, rerender } = renderHook(
       (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
       {
@@ -746,4 +745,48 @@ describe('SE-ADAPTERS-2.3: the editor takes identity and capabilities', () => {
     expect(result.current.mode).toBe('read');
     expect(result.current.locked).toBe(true);
   });
+});
+
+it('SE-HOST-2.1 commits a restored draft at its own coordinates before React rerenders the selection', () => {
+  const workbook = createWorkbook([['same', 'before']]);
+  const { result } = renderHook(() => useSpreadsheetEditor({ defaultValue: workbook }));
+  const handle = result.current.handle;
+  act(() => {
+    handle.restoreDraft({ sheetId: 'sheet-1', x: 1, y: 0, text: 'same' });
+    expect(handle.getState().draftDirty).toBe(true);
+    expect(handle.commitDraft().worksheets[0].data[0]).toEqual(['same', 'same']);
+  });
+  expect(result.current.draftDirty).toBe(false);
+  expect(result.current.sheet.data[0]).toEqual(['same', 'same']);
+});
+it('SE-HOST-2.1 compares review drafts against the visible proposal when reporting dirty state', () => {
+  const workbook = createWorkbook([['canonical']]);
+  const { result } = renderHook(() =>
+    useSpreadsheetEditor({ defaultValue: workbook, defaultMode: 'review' }),
+  );
+  act(() => {
+    result.current.proposeCells([['proposal']], 0, 0);
+  });
+  act(() => result.current.setDraftValue('proposal'));
+  expect(result.current.draftDirty).toBe(false);
+  expect(result.current.handle.getState().draftDirty).toBe(false);
+  act(() => result.current.setDraftValue('canonical'));
+  expect(result.current.draftDirty).toBe(true);
+  expect(result.current.handle.getState().draftDirty).toBe(true);
+});
+
+it('SE-HOST-2.1 retains both synchronous edits when restoring over an active draft and immediately flushing', async () => {
+  const initial = createWorkbook([['A', 'B']]);
+  const { result } = renderHook(() => useSpreadsheetEditor({ defaultValue: initial }));
+  act(() => result.current.setDraftValue('A edited'));
+  const handle = result.current.handle;
+  await act(async () => {
+    handle.restoreDraft({ sheetId: 'sheet-1', x: 1, y: 0, text: 'B edited' });
+    await handle.flush();
+    expect(handle.getSnapshot().worksheets[0].data[0]).toEqual(['A edited', 'B edited']);
+  });
+  act(() => result.current.undo());
+  expect(result.current.sheet.data[0]).toEqual(['A edited', 'B']);
+  act(() => result.current.undo());
+  expect(result.current.sheet.data[0]).toEqual(['A', 'B']);
 });

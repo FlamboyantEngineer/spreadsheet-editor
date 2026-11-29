@@ -73,10 +73,10 @@ export function HistoryPanel({ editor: e }: { editor: SpreadsheetEditorControlle
           <li key={index}>{entry.label}</li>
         ))}
       </ol>
-      <Button isDisabled={!e.canWrite || !e.canUndo} onPress={e.undo}>
+      <Button isDisabled={!e.canUndo} onPress={e.undo}>
         Undo last change
       </Button>
-      <Button isDisabled={!e.canWrite || !e.canRedo} onPress={e.redo}>
+      <Button isDisabled={!e.canRedo} onPress={e.redo}>
         Redo last change
       </Button>
     </div>

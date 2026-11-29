@@ -6,7 +6,7 @@ import {
 } from '../model/spreadsheet-addressing.js';
 import type { Worksheet } from '../model/workbook.js';
 import { collaboratorColorIndex } from './collaborator-color.js';
-import { gridCellAt, gridWorksheet } from './grid-cell.js';
+import { gridCellAt, gridDataCellAt, gridWorksheet } from './grid-cell.js';
 import type {
   JSpreadsheetHostHandle,
   JSpreadsheetWorksheetInstance,
@@ -14,6 +14,7 @@ import type {
 
 /** The review items a grid marks. */
 interface ReviewMarks {
+  mergeCells?: Worksheet['mergeCells'];
   comments?: SpreadsheetComment[] | undefined;
   suggestions?: SpreadsheetSuggestion[] | undefined;
 }
@@ -29,10 +30,25 @@ const reviewMarkers = new WeakMap<
   { inputs: readonly unknown[]; cells: HTMLElement[] }
 >();
 
+const reviewTitles = new WeakMap<HTMLElement, string>();
+
+/** Restore the marker’s title when a host tooltip stops taking precedence. */
+export function restoreReviewTitle(cell: HTMLElement) {
+  const title = reviewTitles.get(cell);
+  if (title) cell.title = title;
+  else cell.removeAttribute('title');
+}
+
+function setReviewTitle(cell: HTMLElement, title: string) {
+  reviewTitles.set(cell, title);
+  cell.title = title;
+}
+
 function unmark(cells: HTMLElement[]) {
   for (const cell of cells) {
     delete cell.dataset.seComments;
     delete cell.dataset.seSuggestions;
+    reviewTitles.delete(cell);
     cell.removeAttribute('title');
   }
 }
@@ -51,14 +67,16 @@ function markThread(
 ) {
   const bounds = parseSpreadsheetRange(range);
   if (!bounds) return;
+  const counted = new Set<HTMLElement>();
   const lastRow = Math.min(bounds.end.y, (worksheet.records?.length ?? 0) - 1);
   for (let y = bounds.start.y; y <= lastRow; y++) {
     const lastColumn = Math.min(bounds.end.x, (worksheet.records?.[y]?.length ?? 0) - 1);
     for (let x = bounds.start.x; x <= lastColumn; x++) {
       const cell = gridCellAt(worksheet, x, y);
-      if (!cell) continue;
+      if (!cell || counted.has(cell)) continue;
+      counted.add(cell);
       cell.dataset.seComments = String(Number(cell.dataset.seComments ?? 0) + 1);
-      cell.title = `${cell.dataset.seComments} open comment(s)`;
+      setReviewTitle(cell, `${cell.dataset.seComments} open comment(s)`);
       marked.add(cell);
     }
   }
@@ -73,13 +91,20 @@ function markSuggestion(
   const addresses = suggestion.changes
     .filter((change) => change.sheetId === sheetId)
     .map((change) => change.address);
-  if (suggestion.structure) addresses.push('A1');
+  const structure = suggestion.structure;
+  if (structure && (!structure.operation || structure.operation.sheetId === sheetId))
+    addresses.push('A1');
+  const counted = new Set<HTMLElement>();
   for (const address of addresses) {
     const range = parseSpreadsheetRange(address),
       cell = range && gridCellAt(worksheet, range.start.x, range.start.y);
-    if (!cell) continue;
+    if (!cell || counted.has(cell)) continue;
+    counted.add(cell);
     cell.dataset.seSuggestions = String(Number(cell.dataset.seSuggestions ?? 0) + 1);
-    cell.title = [cell.title, `Suggestion: ${suggestion.summary}`].filter(Boolean).join('; ');
+    setReviewTitle(
+      cell,
+      [reviewTitles.get(cell), `Suggestion: ${suggestion.summary}`].filter(Boolean).join('; '),
+    );
     marked.add(cell);
   }
 }
@@ -88,7 +113,7 @@ function markSuggestion(
 function markReview(
   worksheet: JSpreadsheetWorksheetInstance,
   sheetId: string,
-  { comments, suggestions }: Required<ReviewMarks>,
+  { comments, suggestions }: Pick<ReviewMarks, 'comments' | 'suggestions'>,
 ): Set<HTMLElement> {
   const marked = new Set<HTMLElement>();
   for (const thread of comments ?? [])
@@ -114,7 +139,7 @@ export function renderReviewMarkers(
   if (!worksheet) return false;
   const comments = marks.comments ?? noComments,
     suggestions = marks.suggestions ?? noSuggestions;
-  const inputs = [sheetId, comments, suggestions, worksheet.records];
+  const inputs = [sheetId, comments, suggestions, worksheet.records, marks.mergeCells];
   const previous = reviewMarkers.get(handle);
   if (previous?.inputs.every((input, index) => Object.is(input, inputs[index]))) return false;
   unmark(previous?.cells ?? []);
@@ -125,8 +150,6 @@ export function renderReviewMarkers(
 
 /** What each grid's contributor colours were last painted from. */
 const paintedContributors = new WeakMap<JSpreadsheetHostHandle, readonly unknown[]>();
-
-type Records = NonNullable<JSpreadsheetWorksheetInstance['records']>;
 
 function contributorInputs(
   worksheet: JSpreadsheetWorksheetInstance,
@@ -166,11 +189,16 @@ function paintContributor(
   if (entry?.source === 'ai') cell.dataset.seAi = 'true';
 }
 
-function paintContributors(records: Records, sheet: Worksheet, paint: ContributorPaint) {
+function paintContributors(
+  worksheet: JSpreadsheetWorksheetInstance,
+  sheet: Worksheet,
+  paint: ContributorPaint,
+) {
+  const records = worksheet.records ?? [];
   for (let y = 0; y < records.length; y++) {
     const row = records[y] ?? [];
     for (let x = 0; x < row.length; x++) {
-      const cell = row[x]?.element;
+      const cell = gridDataCellAt(worksheet, x, y);
       if (cell instanceof HTMLElement) paintContributor(cell, { sheet, x, y }, paint);
     }
   }
@@ -186,11 +214,11 @@ export function renderContributors(
 ): void {
   const worksheet = gridWorksheet(handle);
   if (!worksheet?.records) return;
-  const inputs = contributorInputs(worksheet, sheet, paint);
   const previous = paintedContributors.get(handle);
-  // Hidden twice in a row: the cells carry no contributor attributes to clear.
-  if (previous && !paint.visible && !previous[0]) return;
+  // Until a visible pass paints contributor attributes, there is nothing to clear.
+  if (!paint.visible && !previous?.[0]) return;
+  const inputs = contributorInputs(worksheet, sheet, paint);
   if (previous?.every((input, index) => Object.is(input, inputs[index]))) return;
   paintedContributors.set(handle, inputs);
-  paintContributors(worksheet.records, sheet, paint);
+  paintContributors(worksheet, sheet, paint);
 }

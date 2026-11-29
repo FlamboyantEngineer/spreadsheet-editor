@@ -4,9 +4,8 @@ import { type RefObject, useRef } from 'react';
 import type { HostResult, WorkbookVersion } from '../host/adapters.js';
 import type { Workbook } from '../model/workbook.js';
 import type { SpreadsheetEditorProps } from './contracts.js';
+import type { ViewedVersion } from './editor-core.js';
 import type { WorkbookVersionList } from './use-workbook-versions.js';
-
-type ViewedVersion = { version: WorkbookVersion; content: Workbook } | null;
 
 /** What version actions need from the editor. */
 interface VersionContext {
@@ -77,7 +76,7 @@ async function loadVersion(context: VersionContext, version: WorkbookVersion, vi
   );
   assertCurrent();
   versionStore(context.props, 'history');
-  return content;
+  return { version, content, store: versions, workbookId };
 }
 
 /** Saves pending changes, then saves the workbook as a new version named `label`. */
@@ -95,10 +94,11 @@ async function renameStoredVersion(
 ) {
   const { versions, workbookId } = versionStore(context.props, 'saveVersion');
   if (!versions.rename) throw new Error('This workbook cannot rename versions.');
-  return unwrap(
+  const renamed = unwrap(
     await versions.rename(workbookId, version.revision, label),
     'Could not rename the version.',
   );
+  return { renamed, store: versions, workbookId };
 }
 
 /** Saves pending changes unless a version is shown, then restores `version` and reloads. */
@@ -133,12 +133,17 @@ export function useVersionActions({
   function openVersion(version: WorkbookVersion) {
     const request = ++versionRequest.current;
     return versionAction(
-      context,
+      {
+        ...context,
+        setNotice: (message) => {
+          if (request === versionRequest.current) setNotice(message);
+        },
+      },
       async () => {
-        const content = await loadVersion(context, version, !!viewedVersion);
+        const loaded = await loadVersion(context, version, !!viewedVersion);
         if (alive.current && request === versionRequest.current) {
           setNotice(null);
-          setViewedVersion({ version, content });
+          setViewedVersion(loaded);
         }
       },
       'Could not open the version.',
@@ -162,10 +167,12 @@ export function useVersionActions({
     return versionAction(
       context,
       async () => {
-        const renamed = await renameStoredVersion(context, version, label);
+        const { renamed, store, workbookId } = await renameStoredVersion(context, version, label);
         if (alive.current)
           setViewedVersion((viewed) =>
-            viewed?.version.revision === renamed.revision
+            viewed?.store === store &&
+            viewed.workbookId === workbookId &&
+            viewed.version.revision === renamed.revision
               ? { ...viewed, version: renamed }
               : viewed,
           );

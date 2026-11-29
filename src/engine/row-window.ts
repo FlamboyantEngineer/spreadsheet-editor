@@ -266,7 +266,7 @@ export function windowGridRows(
   };
   viewport.addEventListener('scroll', update, { passive: true });
   const Resize = viewport.ownerDocument.defaultView?.ResizeObserver;
-  const observer = Resize && new Resize(update);
+  const observer = Resize && new Resize(() => refreshGridRowWindow(engine, true));
   observer?.observe(viewport);
   return () => {
     observer?.disconnect();
@@ -292,24 +292,28 @@ function resetGridRowWindow(engine: JSpreadsheetWorksheetInstance): void {
   while (attached < count && rowElement(engine, attached)?.parentNode === engine.tbody) attached++;
   state.start = 0;
   state.end = attached;
-  if (count < MIN_WINDOWED_ROWS) {
-    place(engine, state, [0, count]);
-    return;
-  }
+  place(engine, state, fittedWindow(engine, state));
+}
+
+/** Fit the current viewport after its height or merge boundaries change in either direction. */
+function fittedWindow(engine: JSpreadsheetWorksheetInstance, state: RowWindowState): Span {
+  const count = engine.rows?.length ?? 0;
+  if (count < MIN_WINDOWED_ROWS) return [0, count];
   const [first, last] = visibleRows(engine, state);
-  place(engine, state, [first - OVERSCAN_ROWS, last + OVERSCAN_ROWS]);
+  return [first - OVERSCAN_ROWS, last + OVERSCAN_ROWS];
 }
 
 /** Resize the spacers after row heights change, as zoom and row resizing do, and follow the viewport. */
-export function refreshGridRowWindow(engine: JSpreadsheetWorksheetInstance): void {
+export function refreshGridRowWindow(engine: JSpreadsheetWorksheetInstance, refit = false): void {
   const state = windows.get(engine);
   if (!state) return;
   if (state.rows !== engine.rows) {
     resetGridRowWindow(engine);
     return;
   }
-  sizeSpacers(engine, state);
-  place(engine, state, wanted(engine, state));
+  if (!state.offsets) sizeSpacers(engine, state);
+  const span = refit ? fittedWindow(engine, state) : wanted(engine, state);
+  if (refit || span[0] !== state.start || span[1] !== state.end) place(engine, state, span);
 }
 
 /** Attach rows y1 to y2 before something measures them or scrolls to them. */

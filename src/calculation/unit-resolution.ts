@@ -3,7 +3,9 @@ import {
   type Definition,
   definitions,
   type Dimension,
+  kindsFromPowers,
   none,
+  nonSIKindPowers,
 } from './quantity-core.js';
 import { type Arithmetic, createArithmetic, type NumericOptions } from './rational.js';
 import {
@@ -134,13 +136,8 @@ export function resolveUnit(unit: string, options: NumericOptions = {}): Resolve
     ) as unknown as Dimension;
     if (dimension.some((n) => Math.abs(n) > 32)) throw new CalculationError('#LIMIT!');
     factor = math.multiply(factor, math.power(term.unit.factor, math.parse(String(term.exponent))));
-    if (quantityKind === 'angle' || quantityKind === 'information')
-      kindPowers[quantityKind] = (kindPowers[quantityKind] ?? 0) + term.exponent;
+    for (const [kind, power] of Object.entries(nonSIKindPowers(quantityKind)))
+      kindPowers[kind] = (kindPowers[kind] ?? 0) + power * term.exponent;
   }
-  const quantityKind =
-    Object.entries(kindPowers)
-      .filter(([, n]) => n)
-      .map(([kind, n]) => (n === 1 ? kind : `${kind}^${n}`))
-      .join('*') || undefined;
-  return { dimension, factor, offset: math.parse('0'), quantityKind };
+  return { dimension, factor, offset: math.parse('0'), quantityKind: kindsFromPowers(kindPowers) };
 }

@@ -3,7 +3,7 @@
 import { type RefObject, useMemo, useRef, useState } from 'react';
 import { type DisplayOptions, formatCellValue } from '../calculation/format.js';
 import { summarizeCellValues } from '../calculation/summary.js';
-import { type CellSelection, selectionCells } from '../model/editing.js';
+import type { CellSelection } from '../model/editing.js';
 import type { Workbook } from '../model/workbook.js';
 import type { ClipboardCopy } from './clipboard-payload.js';
 import type { GridController, SpreadsheetEditorProps, SpreadsheetMode } from './contracts.js';
@@ -41,7 +41,8 @@ function useSelectionSummary(
   display: DisplayOptions | undefined,
 ) {
   return useMemo(() => {
-    const values = selectionCells(selection).map(({ x, y }) => output?.[y]?.[x] ?? null);
+    const { x1, x2, y1, y2 } = selection;
+    const values = output?.slice(y1, y2 + 1).flatMap((row) => row.slice(x1, x2 + 1)) ?? [];
     const { count, sum, average } = summarizeCellValues(values);
     return {
       count,
@@ -272,7 +273,7 @@ export function useSpreadsheetEditor(
       ...navigation,
       save: work.save,
       flush: work.flush,
-      draftTarget: { sheetId: sheet.id, x: selection.x1, y: selection.y1 },
+      previewWorkbook: display.previewWorkbook,
       state: lifecycleState,
     },
     { ...liveRefs, ...drafts, errorNotice: notices.errorNotice },

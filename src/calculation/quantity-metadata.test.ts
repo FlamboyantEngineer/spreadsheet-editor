@@ -156,9 +156,9 @@ describe('SE-CALC-4.1: complete quantity metadata and registry', () => {
     workbook.worksheets[0].inputValues.A3 = { ...numeric.parse('3'), provenance: { a: 'two' } };
     for (const result of results()) expect(result).toMatchObject({ code: '#VALUE!' });
   });
-  it('enforces the revision namespace limit on the union of aggregate inputs', () => {
+  it('enforces the revision namespace limit on aggregates and angle calculations', () => {
     const value = numeric.parse('1');
-    const workbook = createWorkbook([['1', '2', '=MIN(A1:B1)']]);
+    const workbook = createWorkbook([['1', '2', '=MIN(A1:B1)', '=ATAN2(A1,B1)']]);
     const full = Object.fromEntries(
       Array.from({ length: 128 }, (_, index) => [String(index), 'r1']),
     );
@@ -166,10 +166,11 @@ describe('SE-CALC-4.1: complete quantity metadata and registry', () => {
       A1: { ...value, provenance: full },
       B1: { ...value, provenance: { extra: 'r1' } },
     };
-    expect(calculateWorkbook(workbook).worksheets[0].values[0][2]).toEqual({
-      kind: 'error',
-      code: '#LIMIT!',
-    });
+    const failure = { kind: 'error', code: '#LIMIT!' };
+    expect(calculateWorkbook(workbook).worksheets[0].values[0].slice(2)).toEqual([
+      failure,
+      failure,
+    ]);
   });
   it('validates all numeric metadata and bounded opaque JSON at ingress', () => {
     const value: NumericValue = { ...numeric.parse('2'), provenance: { constants: '2022' } };

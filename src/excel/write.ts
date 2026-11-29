@@ -11,7 +11,7 @@ import {
   formatSpreadsheetAddress,
   parseSpreadsheetAddress,
 } from '../model/spreadsheet-addressing.js';
-import { assertWorkbook, type Workbook } from '../model/workbook.js';
+import { assertWorkbook, type Workbook, worksheetNameKey } from '../model/workbook.js';
 import { hostFunctionMap, validateFormulaCapabilities } from './capabilities.js';
 import { excelTextProblem } from './captured-text.js';
 import type {
@@ -35,6 +35,7 @@ interface ExportContext {
   warn: Warn;
   report: XlsxReport;
   result: CalculationResult;
+  sheetNames: ReadonlyMap<string, string>;
   functions: ReadonlyMap<string, ExcelHostFunction>;
 }
 
@@ -104,6 +105,7 @@ function writeContent(context: ExportContext, target: ExportCell, input: unknown
       {
         result: context.result,
         functions: context.functions,
+        sheetNames: context.sheetNames,
         warn: (warning) => context.warn({ ...warning, location }),
       },
     );
@@ -178,11 +180,34 @@ function checkSheetName(name: string, names: Set<string>) {
   names.add(key);
 }
 
+/** A merge keeps one value in Excel, while the editor retains its covered inputs for unmerge. */
+function warnMergedContents(
+  warn: Warn,
+  sheet: Sheet,
+  area: { x: number; y: number; columns: number; rows: number },
+) {
+  const endRow = Math.min(sheet.data.length, area.y + area.rows);
+  for (let y = area.y; y < endRow; y++) {
+    const row = sheet.data[y],
+      endColumn = Math.min(row.length, area.x + area.columns);
+    for (let x = y === area.y ? area.x + 1 : area.x; x < endColumn; x++) {
+      if (hasCellValue(row[x], null))
+        warn({
+          code: 'merged-cell-content',
+          message: 'Excel retains only the upper-left value of a merged range.',
+          location: `${sheet.name}!${formatSpreadsheetAddress(x, y)}`,
+          disposition: 'not-exported',
+        });
+    }
+  }
+}
+
 function writeLayout(context: ExportContext, sheet: Sheet, output: ExcelJS.Worksheet) {
   for (const [address, [columns, rows]] of Object.entries(sheet.mergeCells ?? {})) {
     context.report.mergedRanges++;
     const anchor = requireDefined(parseSpreadsheetAddress(address));
-    output.mergeCells(anchor.y + 1, anchor.x + 1, anchor.y + rows, anchor.x + columns);
+    warnMergedContents(context.warn, sheet, { x: anchor.x, y: anchor.y, columns, rows });
+    output.mergeCellsWithoutStyle(anchor.y + 1, anchor.x + 1, anchor.y + rows, anchor.x + columns);
   }
   if (sheet.freezeColumns)
     output.views = [{ state: 'frozen', xSplit: sheet.freezeColumns, ySplit: 0 }];
@@ -222,7 +247,8 @@ export async function exportXlsxWithReport(
   assertCalculationResult(result, workbook);
   const document = new ExcelJS.Workbook(),
     names = new Set<string>();
-  const context = { warn: warnings.warn, report, result, functions };
+  const sheetNames = new Map(workbook.worksheets.map(({ name }) => [worksheetNameKey(name), name]));
+  const context = { warn: warnings.warn, report, result, functions, sheetNames };
   workbook.worksheets.forEach((sheet, index) => {
     checkSheetName(sheet.name, names);
     writeWorksheet(context, document, { sheet, values: result.worksheets[index].values });

@@ -84,6 +84,73 @@ describe('SE-HOST-2.1 and SE-SESSION-1.4: session replacement', () => {
     second.session.close();
   });
 
+  it('reschedules pending saves and recovery without replacing the active editor', async () => {
+    vi.useFakeTimers();
+    const baseline = createWorkbook([['before']]);
+    const host = createMemoryHost({ workbooks: { book: baseline } });
+    const save = vi.spyOn(host.workbooks, 'save');
+    const put = vi.spyOn(host.drafts, 'put');
+    const editorRef = createRef<SpreadsheetEditorHandle>();
+    const { result, rerender, unmount } = renderHook(
+      ({ autosaveDelay, draftDelay }) => {
+        const session = useWorkbookSession({
+          workbooks: host.workbooks,
+          workbookId: 'book',
+          drafts: host.drafts,
+          autosaveDelay,
+          draftDelay,
+        });
+        return { session, editor: useSpreadsheetEditor({ session, editorRef }) };
+      },
+      { initialProps: { autosaveDelay: Infinity, draftDelay: 300 } },
+    );
+    try {
+      await act(async () => {
+        await result.current.session?.ready;
+      });
+      const first = requireDefined(result.current.session);
+      const handle = requireDefined(editorRef.current);
+      act(() => {
+        result.current.editor.setDraftValue('changed');
+        handle.commitDraft();
+        result.current.editor.setDraftValue('still typing');
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      rerender({ autosaveDelay: 70, draftDelay: 30 });
+      expect(result.current.session).toBe(first);
+      expect(editorRef.current).toBe(handle);
+      expect(handle.getSnapshot().worksheets[0].data).toEqual([['changed']]);
+      expect(handle.getState().draftDirty).toBe(true);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(29);
+      });
+      expect(put).not.toHaveBeenCalled();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(put.mock.calls[0]?.[1].content.worksheets[0].data).toEqual([['changed']]);
+      // Changing the scheduled save leaves the finished recovery write idle.
+      rerender({ autosaveDelay: Infinity, draftDelay: 10 });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(100);
+      });
+      expect(save).not.toHaveBeenCalled();
+      expect(put).toHaveBeenCalledTimes(1);
+      rerender({ autosaveDelay: 40, draftDelay: 10 });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(40);
+      });
+      expect(save.mock.calls[0]?.[1].content.worksheets[0].data).toEqual([['changed']]);
+      expect(first.status().dirty).toBe(false);
+      expect(handle.getState().draftDirty).toBe(true);
+    } finally {
+      unmount();
+      vi.useRealTimers();
+    }
+  });
+
   it('returns a session only for the current hook configuration', async () => {
     const { workbooks } = createMemoryHost({
       workbooks: { first: createWorkbook([['first']]), second: createWorkbook([['second']]) },

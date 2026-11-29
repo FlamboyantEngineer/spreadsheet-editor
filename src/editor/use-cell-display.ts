@@ -8,6 +8,7 @@ import { worksheetCalculationExtent } from '../model/extent.js';
 import { requireDefined } from '../model/require-defined.js';
 import { previewSuggestions } from '../model/review.js';
 import type { Workbook, Worksheet } from '../model/workbook.js';
+import { type CellDraft, draftAt } from './cell-draft.js';
 import type { SpreadsheetEditorProps } from './contracts.js';
 import { NO_CELLS, readyValues, withoutPending, withoutPendingValues } from './pending-values.js';
 import {
@@ -81,7 +82,7 @@ function useShownCalculation({
   return { calculation, previewWorkbook, visibleCalculation, shown, publication };
 }
 
-type DraftText = { key: string; value: string } | null;
+type DraftText = CellDraft | null;
 type DraftCell = { x: number; y: number; text: string } | null;
 
 /** The selected cell's authored input and its formula-bar draft, if that draft is dirty. */
@@ -91,13 +92,11 @@ function selectedDraft(
   { draft, nativeDraft }: { draft: DraftText; nativeDraft: DraftCell },
 ) {
   const authored = previewSheet.data[selection.y1]?.[selection.x1] ?? '';
-  const draftKey = `${sheet.id}:${selection.x1}:${selection.y1}`;
-  const draftValue = draft?.key === draftKey ? draft.value : String(authored);
-  const draftDirty = draft?.key === draftKey && draft.value !== String(authored);
-  const draftCell = draftDirty
-    ? { x: selection.x1, y: selection.y1, text: requireDefined(draft).value }
-    : nativeDraft;
-  return { authored, draftKey, draftValue, draftDirty, draftCell };
+  const selected = draftAt(draft, sheet.id, selection);
+  const draftValue = selected?.text ?? String(authored);
+  const draftDirty = draftValue !== String(authored);
+  const draftCell = draftDirty ? selected : nativeDraft;
+  return { authored, draftValue, draftDirty, draftCell };
 }
 
 /** The ready cells and values of the active worksheet, with a draft's pending cells blanked. */
@@ -173,7 +172,7 @@ export function useCellDisplay({
   const previewSheet = requireDefined(
     previewWorkbook.worksheets.find((value) => value.id === sheet.id),
   );
-  const { authored, draftKey, draftValue, draftDirty, draftCell } = selectedDraft(
+  const { authored, draftValue, draftDirty, draftCell } = selectedDraft(
     { sheet, previewSheet },
     selection,
     { draft, nativeDraft },
@@ -187,7 +186,6 @@ export function useCellDisplay({
     cellFormat,
     draftCell,
     draftDirty,
-    draftKey,
     draftValue,
     output,
     presentation,

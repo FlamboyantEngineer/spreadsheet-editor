@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type CellInput, createWorkbook } from '../model/workbook.js';
-import { renderReviewMarkers } from './cell-markers.js';
+import { renderContributors, renderReviewMarkers } from './cell-markers.js';
 import { renderCalculatedCells } from './cell-renderer.js';
 import type {
   JSpreadsheetHostHandle,
@@ -61,6 +61,15 @@ afterEach(() => {
 });
 
 describe('SE-PERF-1.1: grid work scales with what changed', () => {
+  it('does not visit the mounted grid cells when contributor coloring starts hidden', () => {
+    const { handle } = engineGrid([]);
+    const sheet = createWorkbook().worksheets[0];
+    const attributes = vi.spyOn(HTMLElement.prototype, 'dataset', 'get');
+    renderContributors(handle, sheet, { visible: false });
+    renderContributors(handle, sheet, { visible: false });
+    expect(attributes).not.toHaveBeenCalled();
+  });
+
   it('repaints only cells whose value changed, and cells the engine rewrote', () => {
     const { handle, records } = engineGrid([]);
     const values = [['a', 'b', 'c']];
