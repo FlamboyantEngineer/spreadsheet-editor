@@ -81,6 +81,8 @@ export interface SuggestedCellChange {
   afterFormat?: CellFormat;
 }
 export interface SpreadsheetSuggestion {
+  /** A peer replied or an authorized person decided this proposal. Retained across live history. */
+  withdrawalLocked?: true;
   id: string;
   author: ReviewActor;
   createdAt: string;

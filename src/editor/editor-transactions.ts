@@ -17,7 +17,7 @@ import { commandOperations } from './command-operations.js';
 import { type CellTargets, immutableBaseline, mergeTargets } from './edit-targets.js';
 import type { DraftText, EditorCore } from './editor-core.js';
 import { proposalConflict, showSuggestionConflict } from './editor-suggestion-conflict.js';
-import { historyEntry, type HistoryPermission } from './history.js';
+import { type HistoryPermission, recordChange } from './history.js';
 
 /** A structure command's line change, which a review proposal records. */
 type StructureOperation = { sheetId: string; change: StructureChange };
@@ -25,6 +25,7 @@ type StructureOperation = { sheetId: string; change: StructureChange };
 /** Operations a command already knows, and the cells it wrote, so it needs no workbook diff. */
 export interface CommitOptions {
   historyPermission?: HistoryPermission;
+  postedCellProposal?: string | undefined;
   operations?: WorkbookOperation[] | undefined;
   targets?: CellTargets | undefined;
 }
@@ -99,35 +100,28 @@ export function publishChange(
 export function commitChange(
   core: EditorCore,
   next: Workbook,
-  { label, operations, targets, historyPermission }: CommitOptions & { label: string },
+  options: CommitOptions & { label: string },
 ) {
+  const { label, operations, targets, historyPermission, postedCellProposal } = options;
   const { workbook, currentHistory } = core;
   if (next === workbook) return;
   const acceptedOperations = operations ?? commandOperations(workbook, next, targets);
   const accepted = publishChange(core, next, { operations: acceptedOperations });
-  // An inverse based on the candidate cannot safely replace fields changed by host rebasing.
-  const past =
-    accepted === next
-      ? [
-          ...currentHistory.past.slice(-49),
-          historyEntry(
-            { previous: workbook, next },
-            {
-              label,
-              actorId: core.actor.id,
-              permission:
-                historyPermission ??
-                (acceptedOperations.every((op) => op.kind === 'annotations') ? 'comment' : 'edit'),
-            },
-            structuredClone(acceptedOperations),
-          ),
-        ]
-      : [];
-  core.setHistory({
-    head: accepted,
-    past,
-    future: [],
-  });
+  core.setHistory(
+    recordChange(
+      currentHistory,
+      { previous: workbook, next, accepted },
+      {
+        label,
+        actorId: core.actor.id,
+        operations: acceptedOperations,
+        postedCellProposal,
+        permission:
+          historyPermission ??
+          (acceptedOperations.every((op) => op.kind === 'annotations') ? 'comment' : 'edit'),
+      },
+    ),
+  );
   core.setEditingCell(false);
 }
 
@@ -193,9 +187,12 @@ function publishMutation(
           at: new Date().toISOString(),
           targets,
         });
+  const posted = canSuggest && accepted !== workbook ? accepted.suggestions?.at(-1) : undefined;
   commitChange(core, accepted, {
     label: canSuggest ? `Suggest: ${label}` : label,
     historyPermission: canSuggest ? 'suggest' : 'edit',
+    postedCellProposal:
+      posted && !posted.structure && posted.changes.length ? posted.id : undefined,
     operations: canSuggest ? undefined : operations,
     targets,
   });

@@ -1,3 +1,4 @@
+import { retainProposalWithdrawalLocks } from './proposal-withdrawal.js';
 import { requireDefined } from './require-defined.js';
 import type {
   ReviewStamp,
@@ -96,5 +97,5 @@ export function replyToSuggestion(
   thread.suggestion = id;
   requireDefined(next.suggestions?.find((item) => item.id === id)).commentThreadId = thread.id;
   assertWorkbook(next);
-  return next;
+  return retainProposalWithdrawalLocks(workbook, next);
 }

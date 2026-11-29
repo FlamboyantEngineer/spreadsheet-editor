@@ -1,7 +1,9 @@
 import { writeAuthoredCellState } from '../model/authored-cell.js';
 import { invertWorkbookOperations, type WorkbookOperation } from '../model/operations.js';
+import { retainProposalWithdrawalLocks } from '../model/proposal-withdrawal.js';
 import { requireDefined } from '../model/require-defined.js';
 import { parseSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
+import { annotationOperation } from '../model/structure-operations.js';
 import { copyWorkbook, type Workbook, type Worksheet } from '../model/workbook.js';
 
 /** The parts of a worksheet a cell write can change besides its cells, to restore them exactly. */
@@ -25,6 +27,7 @@ interface HistoryCommand {
   label: string;
   actorId: string;
   permission: HistoryPermission;
+  postedCellProposal?: string | undefined;
 }
 type HistoryEntry = HistoryCommand & { operations: WorkbookOperation[] } & (
     { shapes: { before: WorkbookShape; after: WorkbookShape } } | { snapshot: Workbook }
@@ -69,7 +72,7 @@ function shapeOf(workbook: Workbook, operations: readonly WorkbookOperation[]): 
 }
 
 /** Record a step: `previous` is the workbook before it and `next` the one after it. */
-export function historyEntry(
+function historyEntry(
   { previous, next }: { previous: Workbook; next: Workbook },
   command: HistoryCommand,
   operations: WorkbookOperation[],
@@ -173,6 +176,50 @@ export interface EditorHistory {
   head: Workbook | null;
   past: HistoryEntry[];
   future: HistoryEntry[];
+  /** A rebased posting has no safe inverse, but the host may still advertise Undo for it. */
+  baseProposal?: string | undefined;
+}
+
+/** The cell proposal at the head of the known Undo stack, including a rebased posting. */
+export function undoPosting(history: EditorHistory, workbook: Workbook) {
+  const top = history.past.at(-1);
+  const id = top ? top.postedCellProposal : history.baseProposal;
+  return id ? workbook.suggestions?.find((item) => item.id === id) : undefined;
+}
+
+/** A host rebase invalidates earlier inverses. Keep the posting id in that case for delegated Undo. */
+export function recordChange(
+  history: EditorHistory,
+  { previous, next, accepted }: { previous: Workbook; next: Workbook; accepted: Workbook },
+  { operations, ...command }: HistoryCommand & { operations: WorkbookOperation[] },
+): EditorHistory {
+  const past =
+    accepted === next
+      ? [
+          ...history.past.slice(-49),
+          historyEntry({ previous, next }, command, structuredClone(operations)),
+        ]
+      : [];
+  return {
+    head: accepted,
+    past,
+    future: [],
+    baseProposal: accepted === next ? history.baseProposal : command.postedCellProposal,
+  };
+}
+
+/** Keep evidence of replies and author decisions in both the restored snapshot and its operation stream. */
+function keepWithdrawalEvidence(
+  current: Workbook,
+  step: { target: Workbook; operations: WorkbookOperation[]; history: EditorHistory },
+) {
+  const target = retainProposalWithdrawalLocks(current, step.target);
+  if (target === step.target) return step;
+  return {
+    target,
+    operations: [...step.operations, annotationOperation(step.target, target)],
+    history: { ...step.history, head: target },
+  };
 }
 
 /** The workbook one step back, the operations that reach it, and the history after the step. */
@@ -181,10 +228,11 @@ export function undoStep(history: EditorHistory, workbook: Workbook) {
   if (!previous) return null;
   const target =
     'snapshot' in previous ? previous.snapshot : rebuildWorkbook(workbook, previous, 'before');
-  return {
+  return keepWithdrawalEvidence(workbook, {
     target,
     operations: invertWorkbookOperations(previous.operations),
     history: {
+      ...history,
       head: target,
       past: history.past.slice(0, -1),
       future: [
@@ -192,7 +240,7 @@ export function undoStep(history: EditorHistory, workbook: Workbook) {
         ...history.future,
       ],
     },
-  };
+  });
 }
 
 /** The workbook one step forward, the operations that reach it, and the history after the step. */
@@ -200,10 +248,11 @@ export function redoStep(history: EditorHistory, workbook: Workbook) {
   const next = history.future[0];
   if (!next) return null;
   const target = 'snapshot' in next ? next.snapshot : rebuildWorkbook(workbook, next, 'after');
-  return {
+  return keepWithdrawalEvidence(workbook, {
     target,
     operations: next.operations,
     history: {
+      ...history,
       head: target,
       past: [
         ...history.past,
@@ -211,5 +260,5 @@ export function redoStep(history: EditorHistory, workbook: Workbook) {
       ],
       future: history.future.slice(1),
     },
-  };
+  });
 }

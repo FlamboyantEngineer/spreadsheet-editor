@@ -3,9 +3,12 @@ import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { FULL_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost } from '../host/memory-host.js';
+import { createWorkbookSession } from '../host/workbook-session.js';
 import { writeCells } from '../model/editing.js';
+import { applyWorkbookOperations } from '../model/operation-apply.js';
 import { requireDefined } from '../model/require-defined.js';
 import { proposeWorkbookChange, replyToSuggestion } from '../model/review.js';
+import { annotationOperation } from '../model/structure-operations.js';
 import { createWorkbook, type Workbook } from '../model/workbook.js';
 import type { SpreadsheetEditorProps } from './contracts.js';
 import { useSpreadsheetEditor } from './use-editor.js';
@@ -31,21 +34,35 @@ describe('SE-9: undo keeps operations, not workbook copies', () => {
     act(() => {
       result.current.proposeCells([['suggested']], 0, 0);
     });
+    const posted = result.current.workbook;
+    const pending = requireDefined(posted.suggestions)[0];
     expect(result.current.canUndo).toBe(true);
     act(() => result.current.undo());
     expect(result.current.workbook).toEqual(after);
-    expect(result.current.canUndo).toBe(false);
+    act(() => result.current.redo());
+    expect(result.current.workbook).toEqual(posted);
     rerender({
       ...props,
       identity: createMemoryHost({ reader: { id: 'other', name: 'Other reader' } }).identity,
     });
-    expect(result.current.canRedo).toBe(false);
-    act(() => result.current.redo());
-    expect(result.current.workbook).toEqual(after);
+    expect(result.current.canUndo).toBe(false);
     rerender(props);
     expect(result.current.canUndo).toBe(true);
+    act(() => result.current.decide(pending.id, 'accepted'));
+    expect(result.current.canUndo).toBe(true);
     act(() => result.current.undo());
-    expect(result.current.sheet.data).toEqual([['before']]);
+    expect(result.current.workbook.suggestions?.[0]).toMatchObject({
+      id: pending.id,
+      status: 'pending',
+      withdrawalLocked: true,
+    });
+    const reopened = result.current.workbook;
+    expect(result.current.canUndo).toBe(false);
+    act(() => result.current.undo());
+    expect(result.current.workbook).toBe(reopened);
+    expect(result.current.canRedo).toBe(true);
+    act(() => result.current.redo());
+    expect(result.current.sheet.data[0][0]).toBe('suggested');
   });
 
   it('undoes and redoes every kind of step back to exactly the same workbook', () => {
@@ -166,12 +183,14 @@ it('SE-REVIEW-2.1 preserves a remote reply and competing proposal across local U
   expect(result.current.canUndo).toBe(false);
   act(() => result.current.undo());
   expect(result.current.workbook.comments?.[0].entries.at(-1)?.text).toBe('Please discuss');
-  // A fresh local creation can be undone until someone else changes its baseline.
-  act(() => void result.current.proposeCells([['20']], 1, 0));
-  rerender({ ...props, value: requireDefined(props.onChange.mock.lastCall)[0] });
+  // Undoing an author decision makes it available to redo until the host changes the baseline.
+  const author = { ...props, mode: 'author' as const };
+  rerender({ ...author, value: replied });
+  act(() => result.current.decide(proposal.id, 'accepted'));
+  rerender({ ...author, value: requireDefined(props.onChange.mock.lastCall)[0] });
   act(() => result.current.undo());
   const undone = requireDefined(props.onChange.mock.lastCall)[0];
-  rerender({ ...props, value: undone });
+  rerender({ ...author, value: undone });
   expect(result.current.canRedo).toBe(true);
   const external = proposeWorkbookChange(
     undone,
@@ -185,4 +204,191 @@ it('SE-REVIEW-2.1 preserves a remote reply and competing proposal across local U
   expect(result.current.canRedo).toBe(false);
   act(() => result.current.redo());
   expect(result.current.workbook.suggestions).toEqual(external.suggestions);
+});
+
+it('SE-REVIEW-2.1 rejects a stale delegated Undo before React rerenders and permits the posting reviewer afterward', () => {
+  const workbook = createWorkbook([['value']]);
+  const undo = { canUndo: true, canRedo: false, undo: vi.fn(), redo: vi.fn() };
+  const { result } = renderHook(() =>
+    useSpreadsheetEditor({ defaultValue: workbook, mode: 'review', identity, undo }),
+  );
+  const old = result.current.undo;
+  act(() => {
+    result.current.proposeCells([['proposed']], 0, 0);
+    old();
+  });
+  expect(undo.undo).not.toHaveBeenCalled();
+  expect(result.current.canUndo).toBe(true);
+  act(() => result.current.undo());
+  expect(undo.undo).toHaveBeenCalledOnce();
+  expect(result.current.workbook.suggestions?.[0].status).toBe('pending');
+});
+
+it('SE-REVIEW-2.1 rechecks the canonical discussion and reader before delegating Undo of a rebased proposal', async () => {
+  const workbook = createWorkbook([['base']]);
+  const host = createMemoryHost({ workbooks: { book: workbook } });
+  const session = createWorkbookSession({
+    workbooks: host.workbooks,
+    workbookId: 'book',
+    autosaveDelay: Infinity,
+  });
+  await session.ready;
+  const props = {
+    value: workbook,
+    session,
+    mode: 'review' as const,
+    identity,
+    acceptChange: vi.fn((next: Workbook) => ({ ...next, name: 'Rebased' })),
+    undo: { canUndo: true, canRedo: false, undo: vi.fn(), redo: vi.fn() },
+  };
+  const { result, rerender } = renderHook(
+    (current: SpreadsheetEditorProps) => useSpreadsheetEditor(current),
+    { initialProps: props as SpreadsheetEditorProps },
+  );
+  act(() => void result.current.proposeCells([['new']], 0, 0));
+  const accepted = requireDefined(props.acceptChange.mock.results.at(-1)).value;
+  rerender({ ...props, value: accepted });
+  expect(result.current.canUndo).toBe(true);
+  const stale = result.current.undo;
+  const proposal = requireDefined(accepted.suggestions)[0];
+  const peer = { id: 'other', name: 'Other reader' };
+  const other = createMemoryHost({ reader: peer }).identity;
+  rerender({ ...props, value: accepted, identity: other });
+  expect(result.current.canUndo).toBe(false);
+  act(() => result.current.undo());
+  const replied = replyToSuggestion(
+    accepted,
+    { id: proposal.id, text: 'Please review' },
+    {
+      id: 'peer-reply',
+      actor: peer,
+      time: '2026-01-02T00:00:00Z',
+    },
+  );
+  rerender({ ...props, value: replied });
+  expect(result.current.canUndo).toBe(false);
+  act(() => {
+    stale();
+    result.current.undo();
+  });
+  expect(props.undo.undo).not.toHaveBeenCalled();
+  session.close();
+});
+
+it('SE-REVIEW-2.1 undoes only the reply above a pending cell proposal and retains structure undo', () => {
+  const base = createWorkbook([['value']]);
+  const { result } = renderHook(() =>
+    useSpreadsheetEditor({ defaultValue: base, mode: 'review', identity }),
+  );
+  act(() => void result.current.proposeCells([['proposed']], 0, 0));
+  const posted = result.current.workbook;
+  const id = requireDefined(posted.suggestions)[0].id;
+  act(() =>
+    result.current.commit(
+      replyToSuggestion(posted, { id, text: 'A reply' }, result.current.stamp()),
+      'Reply to suggestion',
+      { historyPermission: 'comment' },
+    ),
+  );
+  expect(result.current.canUndo).toBe(true);
+  act(() => result.current.undo());
+  expect(result.current.workbook).toEqual(posted);
+  expect(result.current.canUndo).toBe(true);
+  const layout = structuredClone(result.current.workbook);
+  layout.worksheets[0].minDimensions = [2, 2];
+  act(() => void result.current.mutate(layout, 'Propose layout'));
+  expect(result.current.workbook.suggestions?.at(-1)?.structure).toBeTruthy();
+  expect(result.current.canUndo).toBe(true);
+  act(() => result.current.undo());
+  expect(result.current.workbook).toEqual(posted);
+  expect(result.current.canUndo).toBe(true);
+  act(() => result.current.undo());
+  expect(result.current.workbook).toEqual(base);
+});
+
+it('SE-REVIEW-2.1 keeps withdrawal locked after the other reviewer undoes their reply', () => {
+  const props = {
+    defaultValue: createWorkbook([['original']]),
+    mode: 'review' as const,
+    identity,
+    onChange: vi.fn<NonNullable<SpreadsheetEditorProps['onChange']>>(),
+  };
+  const { result, rerender } = renderHook(
+    (current: SpreadsheetEditorProps) => useSpreadsheetEditor(current),
+    { initialProps: props as SpreadsheetEditorProps },
+  );
+  act(() => void result.current.proposeCells([['suggested']], 0, 0));
+  const id = requireDefined(result.current.workbook.suggestions)[0].id;
+  expect(result.current.canUndo).toBe(true);
+  rerender({
+    ...props,
+    identity: createMemoryHost({ reader: { id: 'peer', name: 'Peer' } }).identity,
+  });
+  expect(result.current.canUndo).toBe(false);
+  act(() =>
+    result.current.commit(
+      replyToSuggestion(
+        result.current.workbook,
+        { id, text: 'Peer reply' },
+        result.current.stamp(),
+      ),
+      'Reply',
+      { historyPermission: 'comment' },
+    ),
+  );
+  const replied = result.current.workbook;
+  expect(result.current.canUndo).toBe(true);
+  act(() => result.current.undo());
+  const reopened = result.current.workbook;
+  expect(reopened.comments?.[0].entries.some((post) => post.author === 'peer')).toBe(false);
+  expect(reopened.suggestions?.[0]).toMatchObject({
+    id,
+    status: 'pending',
+    withdrawalLocked: true,
+  });
+  const context = requireDefined(props.onChange.mock.lastCall)[1];
+  expect(applyWorkbookOperations(replied, context.operations)).toEqual(reopened);
+  rerender(props);
+  expect(result.current.canUndo).toBe(false);
+  act(() => result.current.undo());
+  expect(result.current.workbook).toBe(reopened);
+});
+
+it('SE-REVIEW-2.1 checks the session workbook if a reply arrives before a delegated Undo rerenders', async () => {
+  const host = createMemoryHost({ workbooks: { book: createWorkbook([['base']]) } });
+  const session = createWorkbookSession({
+    workbooks: host.workbooks,
+    workbookId: 'book',
+    autosaveDelay: Infinity,
+  });
+  await session.ready;
+  const undo = { canUndo: true, canRedo: false, undo: vi.fn(), redo: vi.fn() };
+  const { result } = renderHook(() =>
+    useSpreadsheetEditor({ session, mode: 'review', identity, undo }),
+  );
+  act(() => void result.current.proposeCells([['proposed']], 0, 0));
+  const posted = result.current.workbook;
+  const id = requireDefined(posted.suggestions)[0].id;
+  const stale = result.current.undo;
+  const reply = replyToSuggestion(
+    posted,
+    { id, text: 'Different reviewer' },
+    {
+      id: 'peer-reply',
+      actor: { id: 'peer', name: 'Peer' },
+      time: '2026-01-02T00:00:00Z',
+    },
+  );
+  act(() => {
+    session.change(reply, {
+      transactionId: 'peer',
+      source: 'user',
+      baseline: posted,
+      operations: [annotationOperation(posted, reply)],
+    });
+    stale();
+  });
+  expect(undo.undo).not.toHaveBeenCalled();
+  expect(result.current.canUndo).toBe(false);
+  session.close();
 });

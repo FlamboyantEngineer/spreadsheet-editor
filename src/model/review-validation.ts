@@ -95,6 +95,7 @@ function checkComments(workbook: Workbook) {
 
 function invalidSuggestionMetadata(suggestion: Suggestion): boolean {
   return (
+    (suggestion.withdrawalLocked !== undefined && suggestion.withdrawalLocked !== true) ||
     !validActor(suggestion.author) ||
     !validTime(suggestion.createdAt) ||
     (suggestion.decidedAt !== undefined && !validTime(suggestion.decidedAt)) ||

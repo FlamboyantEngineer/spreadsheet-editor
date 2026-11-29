@@ -9,6 +9,7 @@ import {
 } from '../model/editing.js';
 import { extendWorksheetIdentities } from '../model/extent.js';
 import { changeWorkbookStructureWithOperations } from '../model/operations.js';
+import { proposalWithdrawalLocked } from '../model/proposal-withdrawal.js';
 import { requireDefined } from '../model/require-defined.js';
 import type { CellFormat } from '../model/review.js';
 import { parseSpreadsheetRange } from '../model/spreadsheet-addressing.js';
@@ -24,7 +25,7 @@ import {
   publishChange,
   refusedChange,
 } from './editor-transactions.js';
-import { redoStep, undoStep } from './history.js';
+import { redoStep, undoPosting, undoStep } from './history.js';
 
 /** The grid reports the kind of change and the authored cells it knows it touched. */
 export type WorksheetEdit = { kind: 'layout' } | { kind: 'cells'; addresses?: readonly string[] };
@@ -170,8 +171,24 @@ export function mergeCells(core: EditorCore, unmerge = false) {
   );
 }
 
+/** A host may still offer the last locally posted proposal after another client has replied. */
+function blocksProposalWithdrawal(core: EditorCore, direction: 'undo' | 'redo') {
+  if (direction !== 'undo') return false;
+  const history = core.props.undo ? core.acceptedHistory.current : core.currentHistory;
+  const posting = undoPosting(history, core.workbook);
+  return (
+    !!posting &&
+    (posting.author.id !== core.actor.id ||
+      posting.status !== 'pending' ||
+      !core.capabilities.suggest ||
+      core.props.features?.suggestions === false ||
+      proposalWithdrawalLocked(core.workbook, posting))
+  );
+}
+
 /** Whether the host or the reader's current capabilities permit the next history command. */
 export function canTakeHistoryStep(core: EditorCore, direction: 'undo' | 'redo'): boolean {
+  if (blocksProposalWithdrawal(core, direction)) return false;
   const host = core.props.undo;
   if (host) return core.canWrite && (direction === 'undo' ? host.canUndo : host.canRedo);
   const entry =
@@ -194,6 +211,8 @@ export function historyStep(core: EditorCore, direction: 'undo' | 'redo') {
   if (
     !canTakeHistoryStep(core, direction) ||
     !core.alive.current ||
+    core.latestWorkbook.current !== core.workbook ||
+    (!core.props.value && core.props.session && core.props.session.workbook() !== core.workbook) ||
     core.live.current.props !== core.props ||
     core.live.current.actorId !== core.actor.id ||
     core.live.current.canEdit !== core.canEdit ||

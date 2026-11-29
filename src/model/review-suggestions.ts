@@ -3,6 +3,7 @@ import type { WorkbookIdFactory } from './extent.js';
 import { equal } from './operation-delta.js';
 import { annotationOperation, type WorkbookOperation } from './operations.js';
 import { checkPendingTargets } from './pending-suggestions.js';
+import { retainProposalWithdrawalLocks } from './proposal-withdrawal.js';
 import { requireDefined } from './require-defined.js';
 import type { ReviewStamp, SuggestedCellChange } from './review.js';
 import { acceptSuggestion, recordProvenance, writeSuggestedCell } from './review-acceptance.js';
@@ -220,6 +221,7 @@ export function decideSuggestionWithOperations(
   suggestion.status = decision;
   suggestion.decidedBy = { ...stamp.actor };
   suggestion.decidedAt = stamp.time;
+  next = retainProposalWithdrawalLocks(workbook, next);
   assertWorkbook(next);
   if (operations && movedAnnotations) operations.push(annotationOperation(movedAnnotations, next));
   else if (decision === 'accepted' && hasStructure)

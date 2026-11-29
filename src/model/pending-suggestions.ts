@@ -1,5 +1,7 @@
+import { mapReferences } from './formula-references.js';
 import { equal, WorkbookOperationConflict } from './operation-delta.js';
 import type { WorkbookChangeContext, WorkbookOperation } from './operations.js';
+import { creationUndoPatch, prepareProposalUndo } from './proposal-undo.js';
 import type { SpreadsheetSuggestion, SuggestedCellChange } from './review.js';
 import type { Workbook } from './workbook.js';
 
@@ -77,6 +79,13 @@ export function checkConcurrentSuggestions(
     );
 }
 
+/** Only the coordinates and qualifiers of recorded references can change during a structural edit. */
+function withoutReferences(cell: SuggestedCellChange) {
+  const omit = (value: SuggestedCellChange['before']) =>
+    typeof value === 'string' ? mapReferences(value, () => '#REF!') : value;
+  return { ...cell, address: undefined, before: omit(cell.before), after: omit(cell.after) };
+}
+
 function amended(
   old: SpreadsheetSuggestion,
   item: SpreadsheetSuggestion,
@@ -87,41 +96,63 @@ function amended(
     old.createdAt !== item.createdAt ||
     old.updatedAt !== item.updatedAt ||
     !equal(old.author, item.author) ||
-    (!movesReferences && !equal(old.changes, item.changes))
+    (!equal(old.changes, item.changes) &&
+      (!movesReferences ||
+        !equal(old.changes.map(withoutReferences), item.changes.map(withoutReferences))))
   );
+}
+
+function checkRetainedSuggestion(
+  old: SpreadsheetSuggestion,
+  item: SpreadsheetSuggestion,
+  movesReferences: boolean,
+) {
+  const released = item.status === 'pending' && !active(item) && !movesReferences;
+  if (old.changes[0] && (released || amended(old, item, movesReferences)))
+    throw new PendingSuggestionConflict({ suggestion: old, cell: old.changes[0] });
 }
 
 /** A new submission cannot replace a published proposal or occupy a cell already under review. */
 function checkSubmittedAnnotations(
   operation: Extract<WorkbookOperation, { kind: 'annotations' }>,
   movesReferences: boolean,
+  undoId?: string,
 ) {
   const previous = new Map(
-    operation.before.suggestions?.filter(active).map((item) => [item.id, item]),
+    operation.before.suggestions
+      ?.filter((item) => !item.structure && item.changes.length)
+      .map((item) => [item.id, item]),
   );
   const registered: SpreadsheetSuggestion[] = [],
     added: SpreadsheetSuggestion[] = [];
   for (const item of operation.after.suggestions ?? []) {
-    if (!active(item)) continue;
     const old = previous.get(item.id);
-    if (!old) added.push(item);
-    else {
-      if (old.changes[0] && amended(old, item, movesReferences))
-        throw new PendingSuggestionConflict({ suggestion: old, cell: old.changes[0] });
-      registered.push(item);
-    }
+    previous.delete(item.id);
+    const occupied = old && active(old);
+    if (occupied) checkRetainedSuggestion(old, item, movesReferences);
+    if (active(item)) (occupied ? registered : added).push(item);
   }
+  for (const old of previous.values())
+    if (old.changes[0] && old.id !== undoId)
+      throw new PendingSuggestionConflict({ suggestion: old, cell: old.changes[0] });
   for (const item of added) {
     checkPendingTargets({ suggestions: registered }, item.changes);
     registered.push(item);
   }
 }
 
-export function checkSubmittedSuggestions({ source, operations }: WorkbookChangeContext) {
-  if (source === 'undo' || source === 'redo') return;
-  const movesReferences = operations.some(
-    (op) => op.kind === 'lines' || op.kind === 'sheet-rename' || op.kind === 'sheet-delete',
+export function submittedSuggestionOperations(
+  current: Workbook,
+  { source, operations }: WorkbookChangeContext,
+): WorkbookOperation[] {
+  const movesReferences = operations.some((op) =>
+    ['lines', 'sheet-rename', 'sheet-delete', 'sheet-add'].includes(op.kind),
   );
-  for (const op of operations)
-    if (op.kind === 'annotations') checkSubmittedAnnotations(op, movesReferences);
+  const posting = source === 'undo' ? creationUndoPatch(operations) : undefined;
+  return operations.map((op) => {
+    if (op.kind !== 'annotations') return op;
+    const undo = op === posting ? prepareProposalUndo(current, op) : undefined;
+    checkSubmittedAnnotations(op, movesReferences, undo?.id);
+    return undo?.operation ?? op;
+  });
 }
