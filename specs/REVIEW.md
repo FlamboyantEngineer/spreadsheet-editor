@@ -63,6 +63,14 @@ Implementation: `src/model/review.ts`, `src/editor/review-panels.tsx`, `src/edit
 
 Verification: `src/model/review.test.ts`, `src/model/proposal-withdrawal.test.ts`, `src/model/apply-operations.test.ts`, `src/editor/review-panels.test.tsx`, `src/editor/use-editor.test.ts`, `src/editor/editor-lifecycle.test.tsx`, `src/editor/history.test.ts`, `e2e/review-threads.spec.ts`, `e2e/full-editor.spec.ts`.
 
+### SE-REVIEW-7.2 - Deleting a suggestion
+
+The reviewer who made a pending suggestion shall be able to delete it from the "More actions" menu of its card in the Suggestions pane and of its discussion, whenever they may make suggestions and the editor is not in Reading or showing a saved version. Nobody else sees the action. Deleting removes the suggestion and its linked discussion, including other people's replies, and releases its cells. Undo brings both back. An accepted or rejected suggestion cannot be deleted. `deleteSuggestion(workbook, id, actorId)` refuses another person's or a decided suggestion. `applyWorkbookTransaction` applies a deletion recorded from an older snapshot over replies added since, and rejects it once the suggestion was decided or changed. Server authorization remains the host's responsibility.
+
+Implementation: `src/model/suggestion-discussion.ts`, `src/model/proposal-undo.ts`, `src/model/pending-suggestions.ts`, `src/editor/use-comments.ts`, `src/editor/suggestions-panel.tsx`, `src/editor/suggestion-discussion.tsx`.
+
+Verification: `src/model/proposal-deletion.test.ts`, `src/editor/review-panels.test.tsx`.
+
 ## SE-REVIEW-8 - Canonical input baselines
 
 ### SE-REVIEW-8.1 - Canonical input baselines

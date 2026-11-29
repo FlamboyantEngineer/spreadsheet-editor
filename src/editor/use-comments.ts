@@ -8,9 +8,11 @@ import {
   addComment,
   addWorkbookComment,
   decideSuggestionWithOperations,
+  deleteSuggestion as deletedSuggestion,
   findOpenComment,
   replyToSuggestion,
   type ReviewStamp,
+  type SpreadsheetSuggestion,
 } from '../model/review.js';
 import { parseSpreadsheetRange } from '../model/spreadsheet-addressing.js';
 import type { Workbook, Worksheet } from '../model/workbook.js';
@@ -79,6 +81,9 @@ interface CommentInputs extends CommentNavigation {
   canComment: boolean;
   reviewing: boolean;
   canDecide: boolean;
+  /** The reader may make suggestions, so may also delete their own pending ones. */
+  canWithdraw: boolean;
+  actorId: string;
   openPanel: (id: string) => void;
   focusSuggestion: (id: string) => void;
   commit: (next: Workbook, label?: string, options?: CommitOptions) => void;
@@ -122,6 +127,8 @@ export function useComments({
   canComment,
   reviewing,
   canDecide,
+  canWithdraw,
+  actorId,
   focusSuggestion,
   grid,
   select,
@@ -189,5 +196,28 @@ export function useComments({
     beginWorkbookComment,
     postComment,
     decide,
+    ...suggestionDeletion({ workbook, canWithdraw, actorId, commit }),
+  };
+}
+
+/** The reader's own pending suggestions, which they may delete with their discussion (SE-REVIEW-7.2). */
+function suggestionDeletion({
+  workbook,
+  canWithdraw,
+  actorId,
+  commit,
+}: Pick<CommentInputs, 'workbook' | 'canWithdraw' | 'actorId' | 'commit'>) {
+  const canDeleteSuggestion = (suggestion: SpreadsheetSuggestion) =>
+    canWithdraw && suggestion.status === 'pending' && suggestion.author.id === actorId;
+  return {
+    canDeleteSuggestion,
+    deleteSuggestion(id: string) {
+      const suggestion = workbook.suggestions?.find((item) => item.id === id);
+      if (!suggestion || !canDeleteSuggestion(suggestion)) return;
+      commit(deletedSuggestion(workbook, id, actorId), 'Delete suggestion', {
+        historyPermission: 'suggest',
+        deletedSuggestion: id,
+      });
+    },
   };
 }

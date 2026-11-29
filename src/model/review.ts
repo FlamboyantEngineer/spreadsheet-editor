@@ -18,6 +18,7 @@ export {
 export {
   decideSuggestion,
   decideSuggestionWithOperations,
+  deleteSuggestion,
   previewSuggestions,
   proposeWorkbookChange,
   replyToSuggestion,

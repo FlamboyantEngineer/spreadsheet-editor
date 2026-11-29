@@ -10,7 +10,7 @@ import { acceptSuggestion, recordProvenance, writeSuggestedCell } from './review
 import { parseSpreadsheetAddress } from './spreadsheet-addressing.js';
 import type { StructureChange } from './structure.js';
 import { linkedThread, openSuggestionThread } from './suggestion-discussion.js';
-export { replyToSuggestion } from './suggestion-discussion.js';
+export { deleteSuggestion, replyToSuggestion } from './suggestion-discussion.js';
 import { assertWorkbook, copyWorkbook, type Workbook, type Worksheet } from './workbook.js';
 
 type Point = { x: number; y: number };

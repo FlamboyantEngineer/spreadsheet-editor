@@ -1,7 +1,11 @@
 import { mapReferences } from './formula-references.js';
 import { equal, WorkbookOperationConflict } from './operation-delta.js';
 import type { WorkbookChangeContext, WorkbookOperation } from './operations.js';
-import { creationUndoPatch, prepareProposalUndo } from './proposal-undo.js';
+import {
+  creationUndoPatch,
+  prepareProposalDeletion,
+  prepareProposalUndo,
+} from './proposal-undo.js';
 import type { SpreadsheetSuggestion, SuggestedCellChange } from './review.js';
 import type { Workbook } from './workbook.js';
 
@@ -143,7 +147,7 @@ function checkSubmittedAnnotations(
 
 export function submittedSuggestionOperations(
   current: Workbook,
-  { source, operations }: WorkbookChangeContext,
+  { source, operations, deletedSuggestion }: WorkbookChangeContext,
 ): WorkbookOperation[] {
   const movesReferences = operations.some((op) =>
     ['lines', 'sheet-rename', 'sheet-delete', 'sheet-add'].includes(op.kind),
@@ -151,7 +155,13 @@ export function submittedSuggestionOperations(
   const posting = source === 'undo' ? creationUndoPatch(operations) : undefined;
   return operations.map((op) => {
     if (op.kind !== 'annotations') return op;
-    const undo = op === posting ? prepareProposalUndo(current, op) : undefined;
+    // Undo of a creation follows the withdrawal rule; a deletion must name its suggestion.
+    const undo =
+      op === posting
+        ? prepareProposalUndo(current, op)
+        : deletedSuggestion
+          ? prepareProposalDeletion(current, op, deletedSuggestion)
+          : undefined;
     checkSubmittedAnnotations(op, movesReferences, undo?.id);
     return undo?.operation ?? op;
   });

@@ -229,7 +229,11 @@ export function historyStep(core: EditorCore, direction: 'undo' | 'redo') {
       ? undoStep(core.currentHistory, core.workbook)
       : redoStep(core.currentHistory, core.workbook);
   if (!step || refusedChange(core, step.target)) return;
-  publishChange(core, step.target, { operations: step.operations, source: direction });
+  publishChange(core, step.target, {
+    operations: step.operations,
+    source: direction,
+    deletedSuggestion: step.deletedSuggestion,
+  });
   core.setDraft(null);
   core.setHistory(step.history);
 }

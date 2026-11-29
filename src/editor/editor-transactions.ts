@@ -15,7 +15,7 @@ import { assertWorkbook, copyWorkbook, type Workbook } from '../model/workbook.j
 import { changedDraft, draftAt } from './cell-draft.js';
 import { commandOperations } from './command-operations.js';
 import { type CellTargets, immutableBaseline, mergeTargets } from './edit-targets.js';
-import type { DraftText, EditorCore } from './editor-core.js';
+import type { DraftText, EditorCore, PublishOptions } from './editor-core.js';
 import { proposalConflict, showSuggestionConflict } from './editor-suggestion-conflict.js';
 import { type HistoryPermission, recordChange } from './history.js';
 
@@ -23,7 +23,7 @@ import { type HistoryPermission, recordChange } from './history.js';
 type StructureOperation = { sheetId: string; change: StructureChange };
 
 /** Operations a command already knows, and the cells it wrote, so it needs no workbook diff. */
-export interface CommitOptions {
+export interface CommitOptions extends Pick<PublishOptions, 'deletedSuggestion'> {
   historyPermission?: HistoryPermission;
   postedCellProposal?: string | undefined;
   operations?: WorkbookOperation[] | undefined;
@@ -58,7 +58,8 @@ export function publishChange(
   {
     operations = commandOperations(core.workbook, next),
     source = 'user',
-  }: { operations?: WorkbookOperation[]; source?: WorkbookChangeContext['source'] } = {},
+    deletedSuggestion,
+  }: PublishOptions = {},
 ) {
   const { props } = core.live.current;
   const previous = core.workbook;
@@ -67,6 +68,7 @@ export function publishChange(
   const context: WorkbookChangeContext = {
     transactionId: (props.idFactory ?? createWorkbookEntityId)('transaction'),
     source,
+    ...(deletedSuggestion === undefined ? {} : { deletedSuggestion }),
     // The detached, frozen copy is made only for a host that reads it (SE-PERF-2.1).
     get baseline() {
       return (baseline ??= immutableBaseline(previous));
@@ -106,7 +108,8 @@ export function commitChange(
   const { workbook, currentHistory } = core;
   if (next === workbook) return;
   const acceptedOperations = operations ?? commandOperations(workbook, next, targets);
-  const accepted = publishChange(core, next, { operations: acceptedOperations });
+  const { deletedSuggestion } = options;
+  const accepted = publishChange(core, next, { operations: acceptedOperations, deletedSuggestion });
   core.setHistory(
     recordChange(
       currentHistory,
@@ -116,6 +119,7 @@ export function commitChange(
         actorId: core.actor.id,
         operations: acceptedOperations,
         postedCellProposal,
+        deletedSuggestion,
         permission:
           historyPermission ??
           (acceptedOperations.every((op) => op.kind === 'annotations') ? 'comment' : 'edit'),

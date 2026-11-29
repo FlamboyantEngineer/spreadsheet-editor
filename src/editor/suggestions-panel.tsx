@@ -3,6 +3,8 @@
 import { Attribution } from '@flamboyantengineer/ui-components/attribution';
 import { Button } from '@flamboyantengineer/ui-components/button';
 import { ChatBubbleCheckGlyph, ChatBubbleXMarkGlyph } from '@flamboyantengineer/ui-components/core';
+import { DropdownMenu } from '@flamboyantengineer/ui-components/dropdown-menu';
+import type { MenuEntry } from '@flamboyantengineer/ui-components/menu';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { useState } from 'react';
 import { requireDefined } from '../model/require-defined.js';
@@ -70,11 +72,28 @@ function SuggestionChange({
   );
 }
 
+/** The reader's own actions on a suggestion: delete it while it is pending (SE-REVIEW-7.2). */
+export function suggestionMenu(
+  e: SpreadsheetEditorController,
+  suggestion: SpreadsheetSuggestion,
+): MenuEntry[] {
+  return e.canDeleteSuggestion(suggestion)
+    ? [
+        {
+          id: 'delete-suggestion',
+          label: 'Delete suggestion',
+          onAction: () => e.attempt(() => e.deleteSuggestion(suggestion.id)),
+        },
+      ]
+    : [];
+}
+
 export function SuggestionCard({
   editor: e,
   suggestion,
   showDiscussion = true,
 }: EditorProps & { suggestion: SpreadsheetSuggestion; showDiscussion?: boolean }) {
+  const menu = suggestionMenu(e, suggestion);
   return (
     <article
       className="se-suggestion"
@@ -82,6 +101,16 @@ export function SuggestionCard({
       data-status={suggestion.status}
     >
       <h3>{suggestion.summary}</h3>
+      {menu.length > 0 && (
+        <DropdownMenu
+          label="More actions"
+          aria-label="Suggestion actions"
+          size="sm"
+          variant="ghost"
+          iconOnly
+          items={menu}
+        />
+      )}
       <Attribution person={{ name: suggestion.author.name }} time={suggestion.createdAt} />
       <p className="se-suggestion__status">
         {suggestion.status}

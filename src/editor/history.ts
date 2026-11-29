@@ -28,6 +28,8 @@ interface HistoryCommand {
   actorId: string;
   permission: HistoryPermission;
   postedCellProposal?: string | undefined;
+  /** Redo deletes this suggestion again, so the redo names it as the original command did. */
+  deletedSuggestion?: string | undefined;
 }
 type HistoryEntry = HistoryCommand & { operations: WorkbookOperation[] } & (
     { shapes: { before: WorkbookShape; after: WorkbookShape } } | { snapshot: Workbook }
@@ -209,13 +211,13 @@ export function recordChange(
 }
 
 /** Keep evidence of replies and author decisions in both the restored snapshot and its operation stream. */
-function keepWithdrawalEvidence(
-  current: Workbook,
-  step: { target: Workbook; operations: WorkbookOperation[]; history: EditorHistory },
-) {
+function keepWithdrawalEvidence<
+  Step extends { target: Workbook; operations: WorkbookOperation[]; history: EditorHistory },
+>(current: Workbook, step: Step): Step {
   const target = retainProposalWithdrawalLocks(current, step.target);
   if (target === step.target) return step;
   return {
+    ...step,
     target,
     operations: [...step.operations, annotationOperation(step.target, target)],
     history: { ...step.history, head: target },
@@ -230,6 +232,7 @@ export function undoStep(history: EditorHistory, workbook: Workbook) {
     'snapshot' in previous ? previous.snapshot : rebuildWorkbook(workbook, previous, 'before');
   return keepWithdrawalEvidence(workbook, {
     target,
+    deletedSuggestion: undefined as string | undefined,
     operations: invertWorkbookOperations(previous.operations),
     history: {
       ...history,
@@ -250,6 +253,7 @@ export function redoStep(history: EditorHistory, workbook: Workbook) {
   const target = 'snapshot' in next ? next.snapshot : rebuildWorkbook(workbook, next, 'after');
   return keepWithdrawalEvidence(workbook, {
     target,
+    deletedSuggestion: next.deletedSuggestion,
     operations: next.operations,
     history: {
       ...history,

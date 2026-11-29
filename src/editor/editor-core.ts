@@ -1,6 +1,7 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { VersionStoreAdapter, WorkbookVersion } from '../host/adapters.js';
 import type { CellSelection } from '../model/editing.js';
+import type { WorkbookChangeContext, WorkbookOperation } from '../model/operations.js';
 import type { SpreadsheetCollaborator } from '../model/presence.js';
 import type { ReviewActor } from '../model/review.js';
 import type { Workbook, Worksheet } from '../model/workbook.js';
@@ -79,3 +80,10 @@ export interface EditorCore extends ReturnType<typeof editorAccess> {
   focusSuggestion(id: string): void;
   setPanelOpen(open: boolean): void;
 }
+
+/** How a change reaches the host: its operations, its source and any suggestion it deletes. */
+export type PublishOptions = Partial<
+  Pick<WorkbookChangeContext, 'source' | 'deletedSuggestion'>
+> & {
+  operations?: WorkbookOperation[];
+};
