@@ -29,7 +29,7 @@ const not: EagerFunction = (call) => {
 const valueKind: EagerFunction = (call) => {
   requireArity(call, 1);
   const { values } = call.evaluation;
-  const value = values.checked(values.scalar(call.args[0]));
+  const value = values.scalar(call.args[0]);
   if (call.name === 'ISNUMBER') return isNumeric(value);
   return call.name === 'ISTEXT' ? typeof value === 'string' : value === null;
 };

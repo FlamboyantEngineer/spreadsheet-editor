@@ -6,14 +6,23 @@ import type { Value } from './function-call.js';
 import { CalculationError, errorValue } from './values.js';
 import type { Frame, WorkbookEvaluation } from './workbook-evaluation.js';
 
-const COUNTS = ['COUNT', 'COUNTA', 'COUNTBLANK'];
+const acceptsErrorValue = new Set([
+  'COUNT',
+  'COUNTA',
+  'COUNTBLANK',
+  'ISNUMBER',
+  'ISTEXT',
+  'ISBLANK',
+  'ISLOGICAL',
+  'ISNONTEXT',
+]);
 
-/** Evaluates an argument; the counting functions count an error argument instead of failing. */
+/** Evaluates an argument; counts and type predicates inspect an error argument as a cell value. */
 function argument(call: LazyCall, index: number): Value {
   try {
     return call.run(index);
   } catch (error) {
-    if (COUNTS.includes(call.name) && error instanceof CalculationError)
+    if (acceptsErrorValue.has(call.name) && error instanceof CalculationError)
       return errorValue(error.code);
     throw error;
   }

@@ -6,7 +6,10 @@ export function createTransactionReceiptTracker() {
   const pending = new Map<string, number>();
   let latestRevision = 0;
   function forgetThrough(revision: number): void {
-    for (const [id, accepted] of pending) if (accepted <= revision) pending.delete(id);
+    for (const [id, accepted] of pending) {
+      if (accepted <= revision) pending.delete(id);
+      else break;
+    }
   }
   return {
     record(transactionId: string, localRevision: number): void {

@@ -57,11 +57,16 @@ export async function refreshData(core: EditorCore, selected = false) {
 export async function importExcel(core: EditorCore) {
   const { props } = core;
   if (!core.canEdit || !props.onImportXlsx) return;
-  const snapshot = core.workbook;
+  const draft = core.draftRef.current;
+  const nativeDraft = core.nativeDraftRef.current;
   const imported = await props.onImportXlsx();
   if (!imported) return;
   if (!core.alive.current || !core.live.current.canEdit) return;
-  if (core.latestWorkbook.current !== snapshot)
+  if (
+    core.latestWorkbook.current !== core.workbook ||
+    core.draftRef.current !== draft ||
+    core.nativeDraftRef.current !== nativeDraft
+  )
     throw new Error('The workbook changed while importing. Try again.');
   assertWorkbook(imported);
   replaceWorkbookChange(core, imported, { label: 'Import Excel workbook', reason: 'import' });

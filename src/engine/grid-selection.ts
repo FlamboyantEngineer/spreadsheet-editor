@@ -3,7 +3,7 @@ import type { CellSelection } from '../model/editing.js';
 import { parseSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
 import type { Worksheet } from '../model/workbook.js';
 import { gridCellAt } from './grid-cell.js';
-import { expandMergedSelection, gridBodyBounds } from './grid-geometry.js';
+import { gridBodyBounds, gridScrollableLeft } from './grid-geometry.js';
 import type { JSpreadsheetWorksheetInstance } from './jspreadsheet-types.js';
 import { gridRowWindow } from './row-window.js';
 
@@ -24,18 +24,42 @@ interface SelectionSpan {
   hasMerges: boolean;
 }
 
-/** Whether a merge overlaps the range, so its corners alone cannot bound it. */
-const overlapsMerge = (sheet: Worksheet, range: CellSelection) =>
-  Object.entries(sheet.mergeCells ?? {}).some(([address, [width, height]]) => {
+/** Parse the worksheet's merge rectangles once for all the outlines in a frame. */
+function mergedRanges(sheet: Worksheet): CellSelection[] {
+  const ranges: CellSelection[] = [];
+  for (const [address, [width, height]] of Object.entries(sheet.mergeCells ?? {})) {
     const start = parseSpreadsheetAddress(address);
-    return (
-      start &&
-      start.x <= range.x2 &&
-      start.x + width > range.x1 &&
-      start.y <= range.y2 &&
-      start.y + height > range.y1
-    );
-  });
+    if (start)
+      ranges.push({ x1: start.x, y1: start.y, x2: start.x + width - 1, y2: start.y + height - 1 });
+  }
+  return ranges;
+}
+
+/** Extend a selection through all intersected merges, including ones its new bounds reach. */
+function expandMergedSelection(selection: CellSelection, merges: CellSelection[]) {
+  const range = {
+    x1: Math.min(selection.x1, selection.x2),
+    y1: Math.min(selection.y1, selection.y2),
+    x2: Math.max(selection.x1, selection.x2),
+    y2: Math.max(selection.y1, selection.y2),
+  };
+  let changed: boolean;
+  let hasMerges = false;
+  do {
+    changed = false;
+    for (const { x1, y1, x2, y2 } of merges) {
+      if (x1 > range.x2 || y1 > range.y2 || x2 < range.x1 || y2 < range.y1) continue;
+      hasMerges = true;
+      if (x1 >= range.x1 && y1 >= range.y1 && x2 <= range.x2 && y2 <= range.y2) continue;
+      range.x1 = Math.min(range.x1, x1);
+      range.y1 = Math.min(range.y1, y1);
+      range.x2 = Math.max(range.x2, x2);
+      range.y2 = Math.max(range.y2, y2);
+      changed = true;
+    }
+  } while (changed);
+  return { range, hasMerges };
+}
 
 /** Measures each engine cell once; a hidden cell measures as null. */
 function cellRects(engine: JSpreadsheetWorksheetInstance) {
@@ -65,7 +89,7 @@ const including = (box: Box | undefined, rect: DOMRect): Box =>
 function selectionSpan(
   engine: JSpreadsheetWorksheetInstance,
   sheet: Worksheet,
-  range: CellSelection,
+  { range, hasMerges }: ReturnType<typeof expandMergedSelection>,
 ): SelectionSpan {
   // Detached rows lie outside the viewport; the attached rows bound what can be seen.
   const attached = gridRowWindow(engine);
@@ -78,7 +102,7 @@ function selectionSpan(
     firstY: Math.max(0, range.y1, attached?.start ?? 0),
     lastX: Math.min(range.x2, (engine.cols?.length ?? range.x2 + 1) - 1),
     frozenCount: sheet.freezeColumns ?? 0,
-    hasMerges: overlapsMerge(sheet, range),
+    hasMerges,
   };
 }
 
@@ -112,25 +136,18 @@ function partBox(
   return box;
 }
 
-/** Where cells stop being covered on the left, for each part. */
-function coveredLefts(engine: JSpreadsheetWorksheetInstance, body: Body, frozenCount: number) {
-  const cornerRight = body.left;
-  const frozenRight = frozenCount
-    ? Math.max(
-        cornerRight,
-        engine.headers?.[frozenCount - 1]?.getBoundingClientRect().right ?? cornerRight,
-      )
-    : cornerRight;
-  return [cornerRight, frozenRight] as const;
-}
-
 /** Geometry shared by all outlines in one frame. */
 export function gridSelectionGeometry(
   engine: JSpreadsheetWorksheetInstance,
   body: Body,
-  frozenCount: number,
+  sheet: Worksheet,
 ) {
-  return { body, lefts: coveredLefts(engine, body, frozenCount), rectAt: cellRects(engine) };
+  return {
+    body,
+    lefts: [body.left, gridScrollableLeft(engine, body.left, sheet.freezeColumns ?? 0)],
+    rectAt: cellRects(engine),
+    merges: mergedRanges(sheet),
+  };
 }
 
 /** One outline fragment, without a stroke on an edge that is clipped or meets the other part. */
@@ -175,12 +192,13 @@ export function measureGridSelection(
   },
   viewport: HTMLElement,
 ): CSSProperties[] {
-  const range = expandMergedSelection(selection, sheet);
-  const { body, lefts, rectAt } =
-    geometry ??
-    gridSelectionGeometry(engine, gridBodyBounds(engine, viewport), sheet.freezeColumns ?? 0);
-  const span = selectionSpan(engine, sheet, range);
-  const boxes = ([0, 1] as const).map((part) => partBox(rectAt, { span, range }, part));
+  const { body, lefts, rectAt, merges } =
+    geometry ?? gridSelectionGeometry(engine, gridBodyBounds(engine, viewport), sheet);
+  const expanded = expandMergedSelection(selection, merges);
+  const span = selectionSpan(engine, sheet, expanded);
+  const boxes = ([0, 1] as const).map((part) =>
+    partBox(rectAt, { span, range: expanded.range }, part),
+  );
   return boxes.flatMap((box, index) => {
     if (!box) return [];
     const joined: [boolean, boolean] = [index === 1 && !!boxes[0], index === 0 && !!boxes[1]];

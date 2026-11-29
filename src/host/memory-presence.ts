@@ -16,7 +16,8 @@ export function createMemoryPresenceRoom(): MemoryPresenceRoom {
   const peersFor = (workbookId: string, person: string) =>
     [...(published.get(workbookId)?.values() ?? [])]
       .filter((peer) => peer.id !== person)
-      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+      .map((peer) => structuredClone(peer));
   const notify = (workbookId: string) =>
     listeners.get(workbookId)?.forEach((listener) => {
       listener.onPeers(peersFor(workbookId, listener.person));
@@ -34,7 +35,10 @@ export function createMemoryPresenceRoom(): MemoryPresenceRoom {
               ...(person.avatarUrl === undefined ? {} : { avatar: person.avatarUrl }),
               ...structuredClone(presence),
             });
-          else people.delete(person.id);
+          else {
+            people.delete(person.id);
+            if (!people.size) published.delete(workbookId);
+          }
           notify(workbookId);
         },
         subscribe(workbookId, onPeers) {
@@ -43,7 +47,9 @@ export function createMemoryPresenceRoom(): MemoryPresenceRoom {
           listeners.set(workbookId, set);
           set.add(listener);
           onPeers(peersFor(workbookId, person.id));
-          return () => set.delete(listener);
+          return () => {
+            if (set.delete(listener) && !set.size) listeners.delete(workbookId);
+          };
         },
       };
     },

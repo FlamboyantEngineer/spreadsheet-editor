@@ -8,6 +8,7 @@ import {
 import { formatCells, mergeSelection, writeCells } from './editing.js';
 import {
   changeWorkbookStructureWithOperations,
+  collectCellOperations,
   invertWorkbookOperations,
   type WorkbookCommandResult,
   writeCellsWithOperations,
@@ -39,6 +40,50 @@ function roundtrip(before: Workbook, command: WorkbookCommandResult) {
 }
 
 describe('SE-HOST-MODEL-2.1: exact semantic operation round trips', () => {
+  it('emits no cell patches for equivalent metadata in a different key order', () => {
+    const before = createWorkbook([['5']]);
+    before.worksheets[0].formats = { A1: { kind: 'number', decimals: 1 } };
+    const after = structuredClone(before);
+    after.worksheets[0].formats = { A1: { decimals: 1, kind: 'number' } };
+    expect(collectCellOperations(before, after)).toEqual([]);
+    expect(collectCellOperations(before, after, new Map([[sheetId, ['A1']]]))).toEqual([]);
+  });
+
+  it('rejects an out-of-range deletion before recording operations and preserves the last line', () => {
+    const before = createWorkbook([['first'], ['second'], ['last']]);
+    const target = { sheetId, materialize: false, idFactory: idFactory() };
+    const remove = { axis: 'row', kind: 'delete', index: 1, count: 99 } as const;
+    expect(() => changeWorkbookStructureWithOperations(before, target, remove)).toThrow(RangeError);
+    expect(before.worksheets[0].data).toEqual([['first'], ['second'], ['last']]);
+    const valid = changeWorkbookStructureWithOperations(before, target, {
+      ...remove,
+      index: 0,
+      count: 3,
+    });
+    expect(valid.workbook.worksheets[0].data).toEqual([['last']]);
+    roundtrip(before, valid);
+  });
+
+  it('shrinks a fully frozen identified sheet and restores the frozen columns on undo', () => {
+    const before = createWorkbook([['first', 'second', 'last']]);
+    Object.assign(before.worksheets[0], {
+      minDimensions: [3, 1],
+      columnIds: ['a', 'b', 'c'],
+      freezeColumns: 3,
+    });
+    const changed = changeWorkbookStructureWithOperations(
+      before,
+      { sheetId, materialize: false },
+      { axis: 'column', kind: 'delete', index: 1, count: 1 },
+    );
+    expect(changed.workbook.worksheets[0]).toMatchObject({
+      minDimensions: [2, 1],
+      freezeColumns: 2,
+      data: [['first', 'last']],
+    });
+    roundtrip(before, changed);
+  });
+
   it('replays extent growth without changing layout and restores absent blanks and optional maps', () => {
     const makeId = idFactory();
     const before = initializeWorkbookIdentities(createWorkbook(), makeId);

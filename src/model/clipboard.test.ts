@@ -54,6 +54,30 @@ describe('SE-HOST-MODEL-3.1: authored clipboard references', () => {
     expect(next.worksheets[0].rowIds).toEqual(['row-1', 'host-row']);
     expect(next.worksheets[0].columnIds).toEqual(['column-1', 'host-column']);
   });
+  it.each([true, false])(
+    'moves an unchanged cut after metadata keys are reordered (identified %s)',
+    (identified) => {
+      const workbook = createWorkbook([['10', null]]);
+      const sheet = workbook.worksheets[0];
+      sheet.formats = { A1: { kind: 'number', decimals: 2 } };
+      if (identified) {
+        sheet.rowIds = ['r1'];
+        sheet.columnIds = ['c1', 'c2'];
+      }
+      const placement = { sheetId: sheet.id, x: 1, y: 0 };
+      const cut = createSpreadsheetCopy(
+        workbook,
+        { sheetId: sheet.id, range: { x1: 0, y1: 0, x2: 0, y2: 0 } },
+        { text: '10.00', cut: true },
+      );
+      sheet.formats.A1 = { decimals: 2, kind: 'number' };
+      const moved = pasteSpreadsheetCopy(workbook, cut, placement).worksheets[0];
+      expect(moved.data).toEqual([[null, '10']]);
+      expect(moved.formats).toEqual({ B1: { decimals: 2, kind: 'number' } });
+      sheet.formats.A1.decimals = 3;
+      expect(() => pasteSpreadsheetCopy(workbook, cut, placement)).toThrow('changed');
+    },
+  );
   it('rejects a cut if the source line moved even when its replacement has the same value', () => {
     const workbook = createWorkbook([['same'], ['same']]);
     workbook.worksheets[0].rowIds = ['first-row', 'second-row'];

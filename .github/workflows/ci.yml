@@ -56,7 +56,6 @@ jobs:
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
       # Downloads Chromium on a cache miss; the system libraries it needs are installed every time.
       - run: npx playwright install --with-deps chromium
-      - run: npm run build:labs
       - run: npx playwright test --shard=${{ matrix.shard }}/3
 
   check:

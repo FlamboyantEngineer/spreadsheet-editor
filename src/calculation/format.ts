@@ -15,14 +15,30 @@ function plainText(value: Exclude<CellValue, NumericValue>): string {
   return value;
 }
 
+const defaultDisplayDigits = 32;
+const displayDecimal = (precision: number) =>
+  Decimal.clone({ precision, rounding: Decimal.ROUND_HALF_EVEN });
+const defaultDisplayDecimal = displayDecimal(defaultDisplayDigits);
+
+/** Decimal clones inherit the caller's exponent range and notation thresholds. */
+function canReuseDefault(digits: number): boolean {
+  return (
+    digits === defaultDisplayDigits &&
+    defaultDisplayDecimal.minE === Decimal.minE &&
+    defaultDisplayDecimal.maxE === Decimal.maxE &&
+    defaultDisplayDecimal.toExpNeg === Decimal.toExpNeg &&
+    defaultDisplayDecimal.toExpPos === Decimal.toExpPos
+  );
+}
+
 function numberText(value: NumericValue, options: DisplayOptions): string {
-  const digits = options.significantDigits ?? 32;
+  const digits = options.significantDigits ?? defaultDisplayDigits;
   if (!Number.isInteger(digits) || digits < 1 || digits > 10_000)
     throw new RangeError('Invalid display precision.');
   if (options.notation === 'fraction')
     return value.denominator === '1' ? value.numerator : `${value.numerator}/${value.denominator}`;
-  const D = Decimal.clone({ precision: digits + 8, rounding: Decimal.ROUND_HALF_EVEN });
-  const number = new D(value.numerator).div(value.denominator).toSignificantDigits(digits);
+  const D = canReuseDefault(digits) ? defaultDisplayDecimal : displayDecimal(digits);
+  const number = new D(value.numerator).div(value.denominator);
   return options.notation === 'decimal' ? number.toFixed() : number.toString();
 }
 

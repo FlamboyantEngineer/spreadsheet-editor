@@ -13,7 +13,12 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const runNpm = (args, options) => execFileSync('npm', args, { encoding: 'utf8', ...options });
+const npmCli = process.env.npm_execpath;
+const runNpm = (args, options) =>
+  execFileSync(npmCli ? process.execPath : 'npm', npmCli ? [npmCli, ...args] : args, {
+    encoding: 'utf8',
+    ...options,
+  });
 const packTarball = (cwd, destination) =>
   JSON.parse(
     runNpm(['pack', '--json', '--ignore-scripts', '--pack-destination', destination], { cwd }),

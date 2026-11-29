@@ -12,6 +12,7 @@ import { readThemeColors } from './colors.js';
 import type { ExcelFormulaCapabilities, XlsxImport, XlsxReport } from './contracts.js';
 import { inspectXlsx, type XlsxLimits } from './guard.js';
 import { importCell, type ImportContext } from './import-cell.js';
+import { createNumberFormatReader } from './styles.js';
 import { createWarnings } from './warnings.js';
 import type { WorksheetXml } from './worksheet-xml.js';
 import { readXlsxXml } from './xlsx-xml.js';
@@ -21,7 +22,7 @@ type Parts = Record<string, Uint8Array>;
 const text = (parts: Parts, name: string) => decode.decode(parts[name] ?? new Uint8Array());
 
 /** The worksheet part paths, in workbook order, from the workbook and its relationships. */
-function worksheetPaths(parts: Parts): (string | undefined)[] {
+function worksheetPaths(parts: Parts, warn: ImportContext['warn']): (string | undefined)[] {
   const relationships = new Map<string, string>();
   const paths: (string | undefined)[] = [];
   readXlsxXml(parts['xl/_rels/workbook.xml.rels'], {
@@ -32,7 +33,14 @@ function worksheetPaths(parts: Parts): (string | undefined)[] {
   });
   readXlsxXml(parts['xl/workbook.xml'], {
     open(name, attributes, depth) {
-      if (depth === 3 && name === 'sheet') paths.push(relationships.get(attributes['r:id']));
+      if (depth !== 3) return;
+      if (name === 'sheet') paths.push(relationships.get(attributes['r:id']));
+      if (name === 'definedName')
+        warn({
+          code: 'defined-name',
+          message: 'Excel defined names are omitted. Formulas using them need a host-defined name.',
+          location: attributes.name,
+        });
     },
   });
   return paths;
@@ -130,9 +138,17 @@ const SHEET_FEATURES = [
 function featureWarnings(
   context: ImportContext,
   source: ExcelJS.Worksheet,
-  features: ReadonlySet<string>,
+  { features, hyperlinks }: WorksheetXml,
 ) {
   const location = source.name;
+  if (hyperlinks.count)
+    context.warn({
+      code: 'hyperlink',
+      message: 'Hyperlinks are omitted. The cell contents are retained.',
+      count: hyperlinks.count,
+      locations: hyperlinks.locations.map((ref) => `${location}!${ref}`),
+      disposition: 'not-imported',
+    });
   if (source.headerFooter && Object.values(source.headerFooter).some(Boolean))
     context.warn({
       code: 'print-state',
@@ -159,15 +175,15 @@ function importWorksheet(
     });
   importColumns(context, source, sheet);
   importRowGeometry(context, source, { sheet, rows: xml.rows });
-  for (const [address, number] of xml.cells) {
+  for (const [address, sourceValue] of xml.cells) {
     const { x, y } = requireDefined(parseSpreadsheetAddress(address));
     if ((x + 1) * (y + 1) > maxCells)
       throw new RangeError('Worksheet extent exceeds the standalone editor cell limit.');
-    importCell(context, sheet, { cell: source.getCell(address), address, x, y, number });
+    importCell(context, sheet, { cell: source.getCell(address), address, x, y, sourceValue });
   }
   if (!sheet.data.length) sheet.data = [['']];
   importLayout(context, source, sheet);
-  featureWarnings(context, source, xml.features);
+  featureWarnings(context, source, xml);
   return sheet;
 }
 
@@ -203,7 +219,8 @@ export async function convertXlsx(
     warnings = createWarnings('not-imported');
   const theme = readThemeColors(text(parts, 'xl/theme/theme1.xml'));
   const document = new ExcelJS.Workbook();
-  await document.xlsx.load(bytes as never);
+  // ExcelJS otherwise replaces a hyperlinked formula with its cached display value.
+  await document.xlsx.load(bytes as never, { ignoreNodes: ['hyperlinks'] });
   const workbook: Workbook = { schemaVersion: 1, worksheets: [] };
   const report: XlsxReport = {
     worksheets: 0,
@@ -214,13 +231,14 @@ export async function convertXlsx(
   };
   const context: ImportContext = {
     warn: warnings.warn,
+    numberFormat: createNumberFormatReader(),
     report,
     theme,
     arithmetic: createArithmetic(),
     date1904: Boolean(document.properties.date1904),
     external,
   };
-  const paths = worksheetPaths(parts),
+  const paths = worksheetPaths(parts, context.warn),
     maxCells = limits.maxCells ?? 250000;
   document.worksheets.forEach((source, index) => {
     const xml = worksheetXml(worksheets, paths[index]);

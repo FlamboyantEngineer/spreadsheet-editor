@@ -180,9 +180,9 @@ class FormulaParser {
   // A `%` before an operand keeps its earlier meaning, the remainder operator; otherwise it is Excel's percent.
   private isPostfixPercent(): boolean {
     if (!this.peek('%')) return false;
-    let cursor = this.index + 1;
-    while (/\s/.test(this.source[cursor] || '')) cursor += 1;
-    return !/[\w.$('"]/.test(this.source[cursor] || '');
+    const operandStart = /\s*[\p{L}0-9_.$('"{#]/uy;
+    operandStart.lastIndex = this.index + 1;
+    return !operandStart.test(this.source);
   }
   private parsePercent(): FormulaNode {
     let operand = this.parseUnary();

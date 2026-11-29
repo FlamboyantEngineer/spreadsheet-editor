@@ -9,6 +9,7 @@ import type {
   WorkbookStoreAdapter,
   WorkbookVersion,
 } from '../host/adapters.js';
+import { FULL_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import { createWorkbookSession } from '../host/workbook-session.js';
 import { requireDefined } from '../model/require-defined.js';
@@ -180,6 +181,65 @@ describe('SE-HOST-2.1 and SE-SESSION-1.4: flushes cover each requested edit', ()
     expect(result.current.viewedVersion).toEqual(version);
   });
 
+  it('SE-ADAPTERS-5.1 honors a revoked version capability after a pending save', async () => {
+    const { session, save, answers } = await heldSession([['old']]);
+    const versions = {
+      ...versionStore(),
+      create: vi.fn<NonNullable<VersionStoreAdapter['create']>>(async () => ({
+        ok: true,
+        value: version,
+      })),
+    };
+    const { result, rerender } = renderHook(
+      (capabilities) =>
+        useSpreadsheetEditor({ session, versions, workbookId: 'book', capabilities }),
+      { initialProps: FULL_CAPABILITIES },
+    );
+    act(() => {
+      result.current.proposeCells([['new']], 0, 0);
+    });
+    let saving!: Promise<boolean>;
+    act(() => {
+      saving = result.current.saveVersion('Named copy');
+    });
+    await waitFor(() => expect(save).toHaveBeenCalledOnce());
+    rerender({ ...FULL_CAPABILITIES, saveVersion: false });
+    await act(async () => {
+      answers[0]();
+      expect(await saving).toBe(false);
+    });
+    expect(versions.create).not.toHaveBeenCalled();
+    expect(result.current.sheet.data[0][0]).toBe('new');
+  });
+
+  it('SE-ADAPTERS-5.1 keeps the current workbook if history access is removed while loading a version', async () => {
+    const { session } = await heldSession([['current']]);
+    let finish!: (value: HostResult<ReturnType<typeof createWorkbook>>) => void;
+    const versions = {
+      ...versionStore(),
+      load: vi.fn<VersionStoreAdapter['load']>(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      ),
+    };
+    const { result, rerender } = renderHook(
+      (capabilities) =>
+        useSpreadsheetEditor({ session, versions, workbookId: 'book', capabilities }),
+      { initialProps: FULL_CAPABILITIES },
+    );
+    const opening = result.current.openVersion(version);
+    await waitFor(() => expect(versions.load).toHaveBeenCalledOnce());
+    rerender({ ...FULL_CAPABILITIES, history: false });
+    await act(async () => {
+      finish({ ok: true, value: createWorkbook([['historical']]) });
+      expect(await opening).toBe(false);
+    });
+    expect(result.current.sheet.data).toEqual([['current']]);
+    expect(result.current.viewedVersion).toBeNull();
+  });
+
   it('keeps history closed after a refused save or an edit newer than its save', async () => {
     const versions = versionStore();
     const { session, save, answers } = await heldSession([['a']]);
@@ -266,5 +326,28 @@ describe('SE-HOST-2.1 and SE-SESSION-1.4: flushes cover each requested edit', ()
     expect(result.current.sheet.data[0][0]).toBe('later');
     expect(session.status().dirty).toBe(true);
     session.close();
+  });
+});
+
+it('SE-UI-1.1: keeps local undo when a controlled host returns equivalent metadata in another key order', () => {
+  const initial = createWorkbook([['before']]);
+  initial.worksheets[0].formats = { A1: { kind: 'number', decimals: 2 } };
+  const onChange = vi.fn<(next: typeof initial) => void>();
+  const { result, rerender } = renderHook((value) => useSpreadsheetEditor({ value, onChange }), {
+    initialProps: initial,
+  });
+  act(() => {
+    result.current.proposeCells([['after']], 0, 0);
+  });
+  const accepted = structuredClone(onChange.mock.calls[0][0]);
+  accepted.worksheets[0].formats = { A1: { decimals: 2, kind: 'number' } };
+  rerender(accepted);
+  expect(result.current.canUndo).toBe(true);
+  act(() => {
+    result.current.undo();
+  });
+  expect(onChange.mock.lastCall?.[0].worksheets[0]).toMatchObject({
+    data: [['before']],
+    formats: { A1: { decimals: 2, kind: 'number' } },
   });
 });

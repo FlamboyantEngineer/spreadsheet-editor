@@ -203,17 +203,19 @@ export function createBridgedConfig(options: JspreadsheetBridgeOptions): Record<
 /**
  * Destroy a jspreadsheet instance and clear the host children. The vendor
  * `<Spreadsheet>` wrapper performs no teardown, so this host calls
- * `jspreadsheet.destroy(root, true)` (the namespace is re-exported by
- * `@jspreadsheet-ce/react`) and then clears any residual engine DOM.
+ * the vendor destroy function, keeping its shared input handlers until the last grid closes.
  */
 export function teardownJspreadsheetInstance(
   host: HTMLElement,
   instance: JSpreadsheetInstance | null,
 ): void {
-  const jss = jspreadsheet as unknown as { destroy?: (root: unknown, recursive: boolean) => void };
+  const jss = jspreadsheet as unknown as {
+    destroy?: (root: HTMLElement, removeEventHandlers: boolean) => void;
+    spreadsheet: readonly unknown[];
+  };
   try {
     if (typeof jss.destroy === 'function') {
-      jss.destroy(host, true);
+      jss.destroy(host, jss.spreadsheet.length === 1);
     } else if (
       instance &&
       typeof (instance as unknown as { destroy?: () => void }).destroy === 'function'

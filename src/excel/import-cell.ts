@@ -9,14 +9,17 @@ import { DEFAULT_WORKBOOK_LIMITS } from '../model/limits.js';
 import { requireDefined } from '../model/require-defined.js';
 import type { CellFormat } from '../model/review.js';
 import type { CellInput, Worksheet } from '../model/workbook.js';
-import type { XlsxReport } from './contracts.js';
-import { importCellStyle, importNumberFormat } from './styles.js';
+import { borderStroke } from './borders.js';
+import type { XlsxReport, XlsxWarning } from './contracts.js';
+import { importCellStyle, type importNumberFormat } from './styles.js';
 import type { ReportedWarning } from './warnings.js';
+import type { XmlCellValue } from './worksheet-xml.js';
 
 /** What every part of one import shares: its warnings, counts and conversion settings. */
 export interface ImportContext {
-  warn(warning: ReportedWarning): void;
+  warn(warning: ReportedWarning | XlsxWarning): void;
   report: XlsxReport;
+  numberFormat: typeof importNumberFormat;
   theme: readonly string[];
   arithmetic: Arithmetic;
   /** Whether the workbook counts dates from 1904, so date serials shift by 1462 days. */
@@ -75,10 +78,6 @@ function objectValue(
     context.warn({ code: 'rich-text', message: 'Rich text becomes plain text.', location });
     return value.richText.map((part) => part.text).join('');
   }
-  if ('hyperlink' in value) {
-    context.warn({ code: 'hyperlink', message: 'Hyperlinks become plain text.', location });
-    return value.text;
-  }
   if ('error' in value) {
     context.warn({
       code: 'static-error',
@@ -98,7 +97,8 @@ interface CellPlace {
 
 /** Preserve Excel text when its spelling would be interpreted as a different authored type. */
 function literalText(value: string, format: CellFormat | null) {
-  return value.startsWith("'") ||
+  return value === '' ||
+    value.startsWith("'") ||
     isFormula(value) ||
     isNumericInputText(value) ||
     format?.kind === 'unit'
@@ -108,15 +108,16 @@ function literalText(value: string, format: CellFormat | null) {
 
 function cellValue(
   context: ImportContext,
-  { cell, number }: { cell: ExcelJS.Cell; number: string | undefined },
+  { cell, sourceValue }: { cell: ExcelJS.Cell; sourceValue: XmlCellValue | undefined },
   { location, format }: CellPlace,
 ): CellInput {
   if (cell.formula) return formulaValue(context, cell.formula, location);
-  if (number !== undefined) {
+  if (sourceValue?.kind === 'number') {
+    const number = sourceValue.lexeme;
     if (!isNumericInputText(number)) throw new TypeError(`${location}: invalid numeric cell.`);
     return authoredNumber(context, number, format);
   }
-  const { value } = cell;
+  const value = cell.value ?? (sourceValue?.kind === 'text' ? '' : null);
   if (typeof value === 'number' || value instanceof Date)
     throw new TypeError(`${location}: numeric cell has no exact XML value.`);
   if (typeof value === 'object' && value !== null)
@@ -142,6 +143,8 @@ function cellWarnings(context: ImportContext, cell: ExcelJS.Cell, place: CellPla
   )
     warn('pattern-fill', 'Pattern fills are not imported.');
   if (cell.alignment?.textRotation) warn('rotated-text', 'Text rotation is not imported.');
+  if (Object.values(cell.border ?? {}).some((edge) => edge.style && !borderStroke(edge.style)))
+    warn('border-style', 'Unsupported Excel border strokes become thin solid lines.');
 }
 
 function legendWarning(context: ImportContext, value: CellInput, location: string) {
@@ -188,12 +191,18 @@ export function importCell(
     address,
     x,
     y,
-    number,
-  }: { cell: ExcelJS.Cell; address: string; x: number; y: number; number: string | undefined },
+    sourceValue,
+  }: {
+    cell: ExcelJS.Cell;
+    address: string;
+    x: number;
+    y: number;
+    sourceValue: XmlCellValue | undefined;
+  },
 ) {
   if (cell.isMerged && cell.master.address !== cell.address) return;
   const location = `${sheet.name}!${address}`;
-  const { format, lossy } = importNumberFormat(cell.numFmt);
+  const { format, lossy } = context.numberFormat(cell.numFmt);
   if (!format || lossy)
     context.warn({
       code: `number-format:${cell.numFmt}`,
@@ -202,12 +211,12 @@ export function importCell(
         : 'Unsupported number format falls back to General.',
       location,
     });
-  if (format && format.kind !== 'general') requireDefined(sheet.formats)[address] = format;
+  if (format && format.kind !== 'general') requireDefined(sheet.formats)[address] = { ...format };
   const place = { location, format };
-  const value = cellValue(context, { cell, number }, place);
+  const value = cellValue(context, { cell, sourceValue }, place);
   const style = importCellStyle(cell.style, context.theme);
   if (value !== null && !cell.alignment?.horizontal)
-    style['text-align'] = defaultAlignment(value, number !== undefined);
+    style['text-align'] = defaultAlignment(value, sourceValue?.kind === 'number');
   if (Object.keys(style).length) requireDefined(sheet.style)[address] = serializeCellStyle(style);
   cellWarnings(context, cell, place);
   if (value !== null) storeImportedValue(context, sheet, { value, x, y, address, location });

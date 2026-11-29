@@ -128,10 +128,11 @@ function textMask(call: FunctionCall) {
 function information(call: FunctionCall) {
   const { name, args } = call;
   arity(call, 1, name === 'XOR' ? 255 : 1);
-  const value = checked(scalar(args[0]));
+  const value = scalar(args[0]);
   if (name === 'ISLOGICAL') return typeof value === 'boolean';
   if (name === 'ISNONTEXT') return typeof value !== 'string';
   if (name === 'N') {
+    checked(value);
     if (isNumeric(value)) return value;
     return value === true ? oneOf(call) : zeroOf(call);
   }

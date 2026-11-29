@@ -40,6 +40,38 @@ function host() {
 afterEach(() => vi.useRealTimers());
 
 describe('SE-SESSION-1.1: opening a stored workbook', () => {
+  it('catches a newer save while the first load is in flight and marks a prior draft stale', async () => {
+    const memory = host();
+    await memory.drafts.put('book', {
+      content: createWorkbook([['draft']]),
+      baseRevision: 'r1',
+      savedAt: '2026-11-29T10:00:00Z',
+    });
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const load: WorkbookStoreAdapter['load'] = async (id) => {
+      const answer = await memory.workbooks.load(id);
+      await held;
+      return answer;
+    };
+    const session = createWorkbookSession({
+      workbookId: 'book',
+      workbooks: { ...memory.workbooks, load },
+      drafts: memory.drafts,
+    });
+    await memory.workbooks.save('book', {
+      content: createWorkbook([['remote']]),
+      baseRevision: 'r1',
+    });
+    release();
+    expect(await session.ready).toBe(true);
+    expect(session.status().revision).toBe('r2');
+    expect(session.workbook()?.worksheets[0].data).toEqual([['remote']]);
+    expect(session.draft()).toMatchObject({ baseRevision: 'r1', stale: true });
+    session.close();
+  });
   it('loads the workbook at its revision and reports a missing one', async () => {
     const memory = host();
     const session = createWorkbookSession({ workbooks: memory.workbooks, workbookId: 'book' });
@@ -54,6 +86,36 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
 });
 
 describe('SE-SESSION-1.2: causal save coverage', () => {
+  it('shows a newer save announced while Take Stored was loading the previous revision', async () => {
+    const memory = host();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const load = vi.fn<WorkbookStoreAdapter['load']>(async (id, signal) => {
+      const value = await memory.workbooks.load(id, signal);
+      if (load.mock.calls.length === 2) await held;
+      return value;
+    });
+    const session = createWorkbookSession({
+      workbooks: { ...memory.workbooks, load },
+      workbookId: 'book',
+    });
+    await session.ready;
+    change(session, 'discarded');
+    const taking = session.takeStored();
+    await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+    await memory.workbooks.save('book', {
+      content: createWorkbook([['newer']]),
+      baseRevision: 'r1',
+    });
+    release();
+    await taking;
+    expect(session.status()).toMatchObject({ phase: 'saved', revision: 'r2' });
+    expect(session.workbook()?.worksheets[0].data).toEqual([['newer']]);
+    session.close();
+  });
+
   it('waits for Take Stored before saving and never re-saves the discarded data', async () => {
     const memory = host();
     let finish!: () => void;
@@ -86,6 +148,90 @@ describe('SE-SESSION-1.2: causal save coverage', () => {
     session.close();
   });
 
+  it('joins a save from a synchronous saving subscriber', async () => {
+    const memory = host();
+    const save = vi.fn(memory.workbooks.save);
+    const session = createWorkbookSession({
+      workbookId: 'book',
+      workbooks: { ...memory.workbooks, save },
+    });
+    await session.ready;
+    change(session, 'mine');
+    let joined: Promise<void> | undefined;
+    const unsubscribe = session.subscribe(() => {
+      if (session.status().phase === 'saving') {
+        unsubscribe();
+        joined = session.save();
+      }
+    });
+    await session.save();
+    await joined;
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(session.status()).toMatchObject({ phase: 'saved', revision: 'r2', dirty: false });
+    session.close();
+  });
+
+  it.each(['before', 'after'])(
+    'takes the stored revision when a receipt arrives %s a conflicting save answers',
+    async (when) => {
+      const memory = host();
+      const { store, held } = heldStore(memory.workbooks);
+      const session = createWorkbookSession({
+        workbooks: store,
+        workbookId: 'book',
+        autosaveDelay: Infinity,
+      });
+      await session.ready;
+      const id = change(session, 'mine');
+      const saving = session.save();
+      await memory.workbooks.save('book', {
+        content: createWorkbook([['mine']]),
+        baseRevision: 'r1',
+      });
+      if (when === 'before') session.acknowledge(id);
+      await held[0].answer();
+      if (when === 'after') {
+        await expect(saving).rejects.toThrow();
+        session.acknowledge(id);
+      } else await saving;
+      expect(session.status()).toMatchObject({ phase: 'saved', dirty: false, revision: 'r2' });
+      change(session, 'next edit');
+      const next = session.save();
+      expect(held[1].save.baseRevision).toBe('r2');
+      await held[1].answer();
+      await next;
+      session.close();
+    },
+  );
+
+  it('keeps a partial acknowledgement in conflict and resolves an overwrite without a supplied current snapshot', async () => {
+    const memory = host();
+    const save: WorkbookStoreAdapter['save'] = async (id, request) => {
+      const response = await memory.workbooks.save(id, request);
+      return response.ok ? response : { ok: false, error: { kind: response.error.kind } };
+    };
+    const session = createWorkbookSession({
+      workbookId: 'book',
+      workbooks: { ...memory.workbooks, save },
+      autosaveDelay: Infinity,
+    });
+    await session.ready;
+    const first = change(session, 'first');
+    change(session, 'second');
+    await memory.workbooks.save('book', {
+      content: createWorkbook([['remote']]),
+      baseRevision: 'r1',
+    });
+    await expect(session.save()).rejects.toThrow();
+    session.acknowledge(first);
+    expect(session.status()).toMatchObject({ phase: 'conflict', dirty: true });
+    await expect(session.save()).rejects.toThrow();
+    await session.keepMine();
+    expect(session.status()).toMatchObject({ phase: 'saved', revision: 'r3', dirty: false });
+    const stored = await memory.workbooks.load('book');
+    expect(stored.ok && stored.value.content.worksheets[0].data).toEqual([['second']]);
+    session.close();
+  });
   it('keeps an edit made while a save is in flight dirty after that save answers', async () => {
     const memory = host();
     const { store, held } = heldStore(memory.workbooks);

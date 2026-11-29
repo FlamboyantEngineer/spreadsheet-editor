@@ -1,9 +1,10 @@
+import { Decimal } from 'decimal.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createWorkbook, type Workbook } from '../model/workbook.js';
 import { calculateWorkbook } from './evaluator.js';
 import { formatCellValue } from './format.js';
 import { createArithmetic } from './rational.js';
-import { isNumeric, type NumericValue } from './values.js';
+import { assertNumericValue, isNumeric, type NumericValue } from './values.js';
 
 const calculate = (formula: string) =>
   calculateWorkbook(createWorkbook([[formula]])).worksheets[0].values[0][0];
@@ -63,6 +64,79 @@ describe('SE-CALC-1.1: exact arithmetic', () => {
     expect(formatCellValue(calculate('=SIN(1)'))).toMatch(/^≈0\.841470/);
     expect(calculate('=SQRT(-1)')).toEqual({ kind: 'error', code: '#NUM!' });
   });
+  it('counts magnitude digits for both signs in inputs, exact powers and reciprocals', () => {
+    const atLimit = '1' + '0'.repeat(31),
+      tooLarge = atLimit + '0',
+      power = '3833759992447475122176';
+    const values = calculateWorkbook(
+      createWorkbook([['=1e31', '=-1e31', '=1e32', '=-1e32', '=12^20', '=(-12)^20', '=(-12)^-20']]),
+      { maxIntegerDigits: 32 },
+    ).worksheets[0].values[0];
+    const limit = { kind: 'error', code: '#LIMIT!' };
+    expect(values).toEqual([
+      exact(atLimit),
+      exact('-' + atLimit),
+      limit,
+      limit,
+      exact(power),
+      exact(power),
+      exact('1', power),
+    ]);
+    for (const sign of ['', '-']) {
+      expect(() => assertNumericValue(exact(sign + atLimit), 32)).not.toThrow();
+      expect(() => assertNumericValue(exact(sign + tooLarge), 32)).toThrow(TypeError);
+    }
+  });
+  it('keeps powers and perfect roots of unreduced host values exact', () => {
+    const workbook = createWorkbook([['1', '2', '0.5', '=A1^2', '=(-3)^B1', '=SQRT(C1)']]);
+    workbook.worksheets[0].inputValues = {
+      A1: exact('10000000000000000', '10000000000000000'),
+      B1: exact('4', '2'),
+      C1: exact('2', '8'),
+    };
+    expect(
+      calculateWorkbook(workbook, { maxIntegerDigits: 32 }).worksheets[0].values[0].slice(3),
+    ).toEqual([exact('1'), exact('9'), exact('1', '2')]);
+  });
+  it('rounds significant digits once, including exact half-even ties', () => {
+    for (const [number, expected] of [
+      ['1.4500000000000000001', '1.5'],
+      ['1.45', '1.4'],
+      ['1.4499999999999999999', '1.4'],
+      ['1.5499999999999999999', '1.5'],
+      ['-1.4500000000000000001', '-1.5'],
+    ])
+      expect(formatCellValue(calculate('=' + number), { significantDigits: 2 })).toBe(expected);
+  });
+  it('honors current decimal notation thresholds at the default display precision', () => {
+    const toExpPos = Decimal.toExpPos;
+    try {
+      Decimal.set({ toExpPos: 2 });
+      expect(formatCellValue(exact('100'))).toBe('1e+2');
+    } finally {
+      Decimal.set({ toExpPos });
+    }
+  });
+  it('keeps the exact distance to logarithm and inverse function boundaries', () => {
+    for (const [formula, expected] of [
+      ['LOG1P(-1+1E-100)', '≈-230.258509299405'],
+      ['ATANH(1-1E-100)', '≈115.475828239982'],
+      ['ATANH(-1+1E-100)', '≈-115.475828239982'],
+      ['LN(1+1E-100)', '≈1e-100'],
+      ['LOG10(1-1E-100)', '≈-4.34294481903252e-101'],
+      ['ACOS(1-1E-100)', '≈1.4142135623731e-50'],
+      ['ACOSH(1+1E-100)', '≈1.4142135623731e-50'],
+    ])
+      expect(formatCellValue(calculate('=' + formula), { significantDigits: 15 })).toBe(expected);
+    for (const formula of [
+      'LOG1P(-1)',
+      'ATANH(1)',
+      'ASIN(1+1E-100)',
+      'ACOS(-1-1E-100)',
+      'ACOSH(1-1E-100)',
+    ])
+      expect(calculate('=' + formula)).toEqual({ kind: 'error', code: '#NUM!' });
+  });
   it('isolates arithmetic precision between consumers', () => {
     const a = createArithmetic({ precision: 32 }),
       b = createArithmetic({ precision: 100 });
@@ -105,6 +179,16 @@ describe('SE-CALC-2.1: workbook formulas', () => {
     expect(values[1]).toEqual(exact('3', '10000000000000000000000000'));
     expect(values[2]).toEqual(exact('2'));
   });
+  it.each(['ISNUMBER', 'ISTEXT', 'ISBLANK', 'ISLOGICAL', 'ISNONTEXT'])(
+    'inspects inline and referenced errors with %s',
+    (name) => {
+      const workbook = createWorkbook([['=1/0', '=' + name + '(NA())', '=' + name + '(A1)']]);
+      expect(calculateWorkbook(workbook).worksheets[0].values[0].slice(1)).toEqual([
+        name === 'ISNONTEXT',
+        name === 'ISNONTEXT',
+      ]);
+    },
+  );
   it('evaluates IF lazily and exposes typed formula errors', () => {
     expect(calculate('=IF(FALSE,1/0,7)')).toEqual(exact('7'));
     expect(calculate('=IFERROR(1/0,9)')).toEqual(exact('9'));

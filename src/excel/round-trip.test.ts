@@ -118,3 +118,127 @@ describe('SE-XLSX-4.1: number masks and sparse formatting', () => {
     expect(imported.workbook.worksheets[0].style?.B5).toContain('background-color: #ff0000');
   });
 });
+
+it('SE-XLSX-1.1: removing hyperlinks retains exact numbers and formulas even with stale caches', async () => {
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet('Links');
+  sheet.getCell('A1').value = { formula: '1+1', result: 99 };
+  sheet.getCell('B1').value = 2;
+  sheet.getCell('C1').value = { text: 'Label', hyperlink: 'https://example.org' };
+  sheet.getCell('D1').value = '';
+  const parts = unzipSync(new Uint8Array(await book.xlsx.writeBuffer()));
+  const path = 'xl/worksheets/sheet1.xml';
+  parts[path] = strToU8(
+    strFromU8(parts[path])
+      .replace('<v>2</v>', '<v>2.0000000000000001</v>')
+      .replace(
+        '<hyperlinks>',
+        '<hyperlinks><hyperlink ref="A1" r:id="rId1"/><hyperlink ref="B1" location="Links!D1"/>',
+      ),
+  );
+  const { workbook, report } = await convertXlsx(zipSync(parts));
+  expect(workbook.worksheets[0].data[0]).toEqual(['=1+1', '2.0000000000000001', 'Label', "'"]);
+  const result = calculateWorkbook(workbook);
+  expect(result.worksheets[0].values[0][0]).toMatchObject({ numerator: '2' });
+  expect(result.worksheets[0].values[0][3]).toBe('');
+  expect(report.formulas).toBe(1);
+  expect(report.warnings).toContainEqual(
+    expect.objectContaining({
+      code: 'hyperlink',
+      count: 3,
+      locations: ['Links!A1', 'Links!B1', 'Links!C1'],
+    }),
+  );
+});
+
+it('SE-XLSX-1.1: reports discarded workbook names used by retained formulas', async () => {
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet('Pricing');
+  sheet.getCell('A1').value = 0.2;
+  sheet.getCell('A1').name = 'Rate';
+  sheet.getCell('B1').value = { formula: '100*Rate', result: 20 };
+  const { workbook, report } = await convertXlsx(new Uint8Array(await book.xlsx.writeBuffer()));
+  expect(workbook.worksheets[0].data[0][1]).toBe('=100*Rate');
+  expect(report.warnings).toContainEqual(
+    expect.objectContaining({
+      code: 'defined-name',
+      disposition: 'not-imported',
+      locations: ['Rate'],
+    }),
+  );
+});
+
+it('SE-XLSX-1.1, SE-XLSX-2.1: retains indentation, combined decorations and representable borders', async () => {
+  const book = new ExcelJS.Workbook();
+  const cell = book.addWorksheet('Layout').getCell('B2');
+  cell.value = 'Label';
+  cell.font = { strike: true, underline: true };
+  cell.alignment = { horizontal: 'left', indent: 2 };
+  cell.border = {
+    bottom: { style: 'double', color: { argb: 'FF123456' } },
+    top: { style: 'mediumDashed' },
+    right: { style: 'dashDot' },
+  };
+  const imported = await convertXlsx(new Uint8Array(await book.xlsx.writeBuffer()));
+  expect(imported.report.warnings).toContainEqual(
+    expect.objectContaining({ code: 'border-style', locations: ['Layout!B2'] }),
+  );
+  const output = await exportXlsxWithReport(
+    imported.workbook,
+    calculateWorkbook(imported.workbook),
+  );
+  const opened = new ExcelJS.Workbook();
+  await opened.xlsx.load(output.bytes as never);
+  const restored = opened.worksheets[0].getCell('B2');
+  expect(restored.font).toMatchObject({ strike: true, underline: true });
+  expect(restored.alignment.indent).toBe(2);
+  expect(restored.border).toMatchObject({
+    bottom: { style: 'double', color: { argb: 'FF123456' } },
+    top: { style: 'mediumDashed' },
+    right: { style: 'thin' },
+  });
+});
+
+it('SE-XLSX-1.1: keeps explicitly empty inline text distinct from an unwritten cell', async () => {
+  const book = new ExcelJS.Workbook();
+  book.addWorksheet('Text').getCell('D1').value = 'end';
+  const parts = unzipSync(new Uint8Array(await book.xlsx.writeBuffer()));
+  const path = 'xl/worksheets/sheet1.xml';
+  parts[path] = strToU8(
+    strFromU8(parts[path]).replace(
+      '<c r="D1"',
+      '<c r="A1" t="inlineStr"><is><t/></is></c><c r="B1" t="str"><v/></c><c r="D1"',
+    ),
+  );
+  const { workbook } = await convertXlsx(zipSync(parts));
+  const result = calculateWorkbook(workbook);
+  expect(result.worksheets[0].values[0]).toEqual(['', '', null, 'end']);
+  const output = await exportXlsxWithReport(workbook, result);
+  const opened = new ExcelJS.Workbook();
+  await opened.xlsx.load(output.bytes as never);
+  expect(['A1', 'B1', 'C1'].map((address) => opened.worksheets[0].getCell(address).value)).toEqual([
+    '',
+    '',
+    null,
+  ]);
+});
+
+it('SE-XLSX-1.1: repeated number masks yield independently editable cell formats and separate losses', async () => {
+  const book = new ExcelJS.Workbook();
+  const sheet = book.addWorksheet('Amounts');
+  for (const address of ['A1', 'B1']) {
+    sheet.getCell(address).value = 1;
+    sheet.getCell(address).numFmt = '[Red]0.00';
+  }
+  const { workbook, report } = await convertXlsx(new Uint8Array(await book.xlsx.writeBuffer()));
+  const formats = workbook.worksheets[0].formats ?? {};
+  formats.A1.decimals = 4;
+  expect(formats.B1.decimals).toBe(2);
+  expect(report.warnings).toContainEqual(
+    expect.objectContaining({
+      code: 'number-format:[Red]0.00',
+      count: 2,
+      locations: ['Amounts!A1', 'Amounts!B1'],
+    }),
+  );
+});

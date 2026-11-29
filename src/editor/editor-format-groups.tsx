@@ -38,7 +38,7 @@ function TextStyleButtons({ e, disabled }: ToolbarSectionProps) {
         icon={editorGlyphs.strike}
         aria-label="Strikethrough selection"
         tooltip="Strikethrough"
-        isSelected={e.style['text-decoration'] === 'line-through'}
+        isSelected={e.style['text-decoration']?.split(/\s+/).includes('line-through') ?? false}
         isDisabled={disabled}
         onPress={() => e.attempt(() => e.toggleFormat('text-decoration', 'line-through'))}
       />

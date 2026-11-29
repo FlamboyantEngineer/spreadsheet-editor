@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { requireDefined } from '../model/require-defined.js';
 import { createWorkbook } from '../model/workbook.js';
 import type { SpreadsheetHost } from './adapters.js';
@@ -153,6 +153,26 @@ describe('SE-ADAPTERS-3: in-memory host', () => {
     expect(await host.drafts.get('a')).toEqual({ ok: true, value: null });
   });
 
+  it('SE-ADAPTERS-3.6: consumes failures on the requested version and draft mutation', async () => {
+    const host = createMemoryHost({ workbooks: { a: createWorkbook() } });
+    const draft = { content: createWorkbook(), baseRevision: 'r1', savedAt: at };
+    await host.drafts.put('a', draft);
+    host.memory.failNext('drafts', { kind: 'unavailable' });
+    expect(await host.drafts.clear('a')).toEqual({ ok: false, error: { kind: 'unavailable' } });
+    expect(await host.drafts.get('a')).toEqual({ ok: true, value: draft });
+    for (const request of [
+      () => requireDefined(host.versions.create)('a', { content: createWorkbook(), label: 'New' }),
+      () => requireDefined(host.versions.rename)('a', 'r1', 'Renamed'),
+      () => requireDefined(host.versions.restore)('a', 'r1'),
+    ]) {
+      host.memory.failNext('versions', { kind: 'denied' });
+      expect(await request()).toEqual({ ok: false, error: { kind: 'denied' } });
+    }
+    const list = await host.versions.list('a');
+    expect(list.ok && list.value.map(({ revision, label }) => [revision, label])).toEqual([
+      ['r1', null],
+    ]);
+  });
   it('SE-ADAPTERS-3.6: tells lifecycle subscribers of a change', () => {
     const host = createMemoryHost();
     const events: string[] = [];
@@ -165,6 +185,20 @@ describe('SE-ADAPTERS-3: in-memory host', () => {
 });
 
 describe('SE-ADAPTERS-4: presence', () => {
+  it('SE-ADAPTERS-4.2: one subscriber cannot alter the next subscriber’s copy of a peer', () => {
+    const room = createMemoryPresenceRoom();
+    const publisher = room.join({ id: 'p', name: 'Pat' });
+    publisher.publish('book', { at: { sheetId: 's', range: 'A1' }, status: 'active' });
+    const reader = room.join({ id: 'r', name: 'Reader' });
+    reader.subscribe('book', ([peer]) => {
+      if (peer.at) Object.assign(peer.at, { range: 'B2' });
+    })();
+    const seen = vi.fn();
+    reader.subscribe('book', seen)();
+    expect(seen).toHaveBeenCalledWith([
+      expect.objectContaining({ at: { sheetId: 's', range: 'A1' } }),
+    ]);
+  });
   it('SE-ADAPTERS-4.1 and SE-ADAPTERS-4.2: people in one room see each other, not themselves, by name', () => {
     const room = createMemoryPresenceRoom();
     const robin = createMemoryHost({ reader: { id: 'r', name: 'Robin' }, presence: room });

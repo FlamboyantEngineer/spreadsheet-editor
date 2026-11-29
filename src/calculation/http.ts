@@ -196,7 +196,10 @@ export async function handleCalculationRequest(
 ): Promise<Response> {
   if (request.method !== 'POST')
     return Response.json({ error: 'Use POST.' }, { status: 405, headers: { allow: 'POST' } });
-  if (!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))
+  if (
+    request.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase() !==
+    'application/json'
+  )
     return Response.json({ error: 'Expected application/json.' }, { status: 415 });
   try {
     const { requestId, workbook, options } = await readCalculationRequest(request, configuration);

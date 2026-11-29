@@ -78,6 +78,18 @@ describe('SE-CHROME-2.1: structure and exact formula text', () => {
       ),
     ).toBe('=SUM($1:$2)');
   });
+  it('SE-HOST-MODEL-1.1: inserts, writes and deletes a single cell beyond row 50,000', () => {
+    const workbook = createWorkbook();
+    workbook.worksheets[0].minDimensions = [2, 60_000];
+    const row = { axis: 'row', kind: 'insert', index: 59_000, count: 1 } as const;
+    const inserted = changeWorkbookStructure(workbook, 'sheet-1', row);
+    expect(inserted.worksheets[0].minDimensions).toEqual([2, 60_001]);
+    const written = writeCells(inserted, [['value']], { sheetId: 'sheet-1', x: 0, y: row.index });
+    expect(written.worksheets[0].data[row.index]).toEqual(['value']);
+    const removed = changeWorkbookStructure(written, 'sheet-1', { ...row, kind: 'delete' });
+    expect(removed.worksheets[0].minDimensions).toEqual([2, 60_000]);
+    expect(removed.worksheets[0].data[row.index]).toBeUndefined();
+  });
   it('moves data, formulas on other sheets, styles, merge spans, and comment anchors together', () => {
     let source = createWorkbook([
       ['1E-25', 'Label'],

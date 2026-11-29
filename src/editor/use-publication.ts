@@ -46,7 +46,7 @@ function externalPublication(
     return {
       result: snapshot.result ?? null,
       error:
-        snapshot.error ?? (snapshot.status === 'unavailable' ? 'Calculation unavailable.' : null),
+        snapshot.error || (snapshot.status === 'unavailable' ? 'Calculation unavailable.' : null),
       pending: snapshot.status === 'pending',
       revision: snapshot.revision,
       valid: true,

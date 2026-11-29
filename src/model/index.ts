@@ -16,5 +16,11 @@ export * from './presence.js';
 export * from './provenance.js';
 export * from './review.js';
 export * from './spreadsheet-addressing.js';
-export * from './structure.js';
+export {
+  changeWorkbookStructure,
+  deleteWorksheet,
+  renameWorksheet,
+  type StructureChange,
+  validateWorksheetName,
+} from './structure.js';
 export * from './workbook.js';

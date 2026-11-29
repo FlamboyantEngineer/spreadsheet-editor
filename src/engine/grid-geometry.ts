@@ -1,6 +1,3 @@
-import type { CellSelection } from '../model/editing.js';
-import { parseSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
-import type { Worksheet } from '../model/workbook.js';
 import { gridCellAt } from './grid-cell.js';
 import type { JSpreadsheetWorksheetInstance } from './jspreadsheet-types.js';
 import { gridRowWindow, revealGridRows } from './row-window.js';
@@ -140,43 +137,6 @@ export function syncFrozenColumnOffsets(
   }
 }
 
-/** Resolve hidden merged-over endpoints to the complete selected merge span. */
-export function expandMergedSelection(range: CellSelection, sheet: Worksheet): CellSelection {
-  const result = {
-    x1: Math.min(range.x1, range.x2),
-    y1: Math.min(range.y1, range.y2),
-    x2: Math.max(range.x1, range.x2),
-    y2: Math.max(range.y1, range.y2),
-  };
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const [address, span] of Object.entries(sheet.mergeCells ?? {})) {
-      const start = parseSpreadsheetAddress(address);
-      if (!start) continue;
-      const right = start.x + span[0] - 1,
-        bottom = start.y + span[1] - 1;
-      if (start.x > result.x2 || right < result.x1 || start.y > result.y2 || bottom < result.y1)
-        continue;
-      const next = {
-        x1: Math.min(result.x1, start.x),
-        y1: Math.min(result.y1, start.y),
-        x2: Math.max(result.x2, right),
-        y2: Math.max(result.y2, bottom),
-      };
-      if (
-        Object.keys(next).some(
-          (key) => next[key as keyof CellSelection] !== result[key as keyof CellSelection],
-        )
-      ) {
-        Object.assign(result, next);
-        changed = true;
-      }
-    }
-  }
-  return result;
-}
-
 interface Box {
   left: number;
   top: number;
@@ -256,18 +216,22 @@ export function clipGridSelectionHandle(engine: JSpreadsheetWorksheetInstance, b
   if (handle.style.clipPath !== clip) handle.style.clipPath = clip;
 }
 
-/** Where cells stop being covered on the left: past the frozen columns, else the row headers. */
-function coveredLeft(engine: JSpreadsheetWorksheetInstance, bounds: DOMRect): number {
-  const frozen = engine.options?.freezeColumns ?? 0;
-  return frozen
-    ? (engine.headers?.[frozen - 1]?.getBoundingClientRect().right ?? bounds.left)
-    : (cornerOf(engine)?.getBoundingClientRect().right ?? bounds.left);
+/** The visible body starts to the right of the frozen columns and the row headers. */
+export function gridScrollableLeft(
+  engine: JSpreadsheetWorksheetInstance,
+  bodyLeft: number,
+  frozen: number,
+) {
+  const header = frozen > 0 ? engine.headers?.[frozen - 1] : undefined;
+  return Math.max(bodyLeft, header?.getBoundingClientRect().right ?? bodyLeft);
 }
 
 /** The scroll change that brings a span into view, or zero when it is already in view. */
 function scrollDelta(span: { start: number; end: number }, view: { start: number; end: number }) {
-  if (span.start < view.start) return span.start - view.start;
-  if (span.end > view.end) return span.end - view.end;
+  const before = span.start - view.start;
+  const after = span.end - view.end;
+  if (before < 0 && after < 0) return Math.max(before, after);
+  if (before > 0 && after > 0) return Math.min(before, after);
   return 0;
 }
 
@@ -281,19 +245,19 @@ export function scrollGridCellIntoView(
     cell = gridCellAt(engine, x, y);
   if (!viewport || !cell) return;
   const rect = cell.getBoundingClientRect(),
-    bounds = viewport.getBoundingClientRect();
-  const headerBottom = cornerOf(engine)?.getBoundingClientRect().bottom ?? bounds.top;
-  const left = coveredLeft(engine, bounds);
-  if (x >= (engine.options?.freezeColumns ?? 0)) {
+    body = gridBodyBounds(engine, viewport);
+  const frozen = engine.options?.freezeColumns ?? 0;
+  if (x >= frozen) {
+    const left = gridScrollableLeft(engine, body.left, frozen);
     const delta = scrollDelta(
       { start: rect.left, end: rect.right },
-      { start: left, end: bounds.left + viewport.clientWidth },
+      { start: left, end: body.right },
     );
     if (delta) viewport.scrollLeft += delta;
   }
   const delta = scrollDelta(
     { start: rect.top, end: rect.bottom },
-    { start: headerBottom, end: bounds.top + viewport.clientHeight },
+    { start: body.top, end: body.bottom },
   );
   if (delta) viewport.scrollTop += delta;
 }

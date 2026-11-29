@@ -135,11 +135,15 @@ function versionAdapter(store: MemoryStore): VersionStoreAdapter {
       return version ? { ok: true, value: copy(version.content) } : notFound(`version ${revision}`);
     },
     async create(id, { content, label }) {
+      const failure = store.failed('versions');
+      if (failure) return failure;
       const entry = store.existing(id);
       if (!entry) return notFound(`workbook ${id}`);
       return { ok: true, value: versionOf(store.saveNew(entry, content, label)) };
     },
     async rename(id, revision, label) {
+      const failure = store.failed('versions');
+      if (failure) return failure;
       const found = versionIn(id, revision);
       if (!found) return notFound(`version ${revision}`);
       found.version.label = label;
@@ -147,6 +151,8 @@ function versionAdapter(store: MemoryStore): VersionStoreAdapter {
       return { ok: true, value: versionOf(found.version) };
     },
     async restore(id, revision) {
+      const failure = store.failed('versions');
+      if (failure) return failure;
       const found = versionIn(id, revision);
       if (!found) return notFound(`version ${revision}`);
       return { ok: true, value: stateOf(store.saveNew(found.entry, found.version.content, null)) };
@@ -175,6 +181,8 @@ function draftsAdapter(store: MemoryStore): DraftsAdapter {
       return { ok: true, value: null };
     },
     async clear(id) {
+      const failure = store.failed('drafts');
+      if (failure) return failure;
       drafts.delete(id);
       return { ok: true, value: null };
     },

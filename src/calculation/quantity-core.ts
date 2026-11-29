@@ -1,5 +1,10 @@
 import { UNIT_DEFINITIONS, type UnitConversionDefinition } from './unit-catalog.js';
-import { CalculationError, type NumericValue, TEXT_COLLATOR } from './values.js';
+import {
+  CalculationError,
+  mergeNumericProvenance,
+  type NumericValue,
+  TEXT_COLLATOR,
+} from './values.js';
 
 export type Dimension = readonly [number, number, number, number, number, number, number];
 export const none: Dimension = [0, 0, 0, 0, 0, 0, 0];
@@ -148,11 +153,12 @@ export function attach(
     ...(provenance ? { provenance } : {}),
   };
 }
-/** A copy of an operation's result that keeps the provenance of its source. */
-export const keepProvenance = (result: NumericValue, source: NumericValue): NumericValue => ({
-  ...result,
-  ...(source.provenance ? { provenance: { ...source.provenance } } : {}),
-});
+/** Keeps every source revision that contributed to a numerical result. */
+export function keepProvenance(result: NumericValue, ...sources: NumericValue[]): NumericValue {
+  const provenance = mergeNumericProvenance(result, ...sources);
+  if (provenance && Object.keys(provenance).length > 128) throw new CalculationError('#LIMIT!');
+  return provenance ? { ...result, provenance } : result;
+}
 export function canonicalDimension(expression: string): Dimension {
   let result: Dimension = none,
     sign = 1;

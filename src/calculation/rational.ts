@@ -1,4 +1,5 @@
 import { Decimal } from 'decimal.js';
+import { integerDigitCount } from './integer-digits.js';
 import { CalculationError, mergeNumericProvenance, type NumericValue } from './values.js';
 
 export interface NumericOptions {
@@ -63,6 +64,50 @@ function log1p(input: DecimalType): DecimalType {
   }
   throw new CalculationError('#LIMIT!');
 }
+interface UnitDistance {
+  n: bigint;
+  d: bigint;
+  delta: DecimalType;
+  D: typeof Decimal;
+}
+
+/** acos(1 - t) = 2 asin(sqrt(t / 2)). */
+const angleFromOne = (delta: DecimalType) => delta.neg().div(2).sqrt().asin().mul(2);
+const nearUnitFunctions: Readonly<
+  Record<string, (value: UnitDistance) => DecimalType | undefined>
+> = {
+  LOG1P: ({ n, delta }) => (n < 0n ? delta.neg().ln() : undefined),
+  ATANH: ({ n, d, D }) =>
+    new D(d + n)
+      .div(d - n)
+      .ln()
+      .div(2),
+  LN: ({ n, delta }) => (n > 0n ? log1p(delta) : undefined),
+  LOG10: ({ n, delta, D }) => (n > 0n ? log1p(delta).div(D.ln(10)) : undefined),
+  ACOSH: ({ n, d, delta }) => {
+    if (n < d) throw new CalculationError('#NUM!');
+    return log1p(delta.plus(delta.mul(delta.plus(2)).sqrt()));
+  },
+  ACOS: ({ n, delta, D }) => {
+    const angle = angleFromOne(delta);
+    return n < 0n ? D.acos(-1).minus(angle) : angle;
+  },
+  ASIN: ({ n, delta, D }) => {
+    const angle = D.acos(0).minus(angleFromOne(delta));
+    return n < 0n ? angle.neg() : angle;
+  },
+};
+
+/** Preserve a rational's exact distance from ±1 at a zero, pole or domain boundary. */
+function nearUnit(name: string, a: NumericValue, D: typeof Decimal): DecimalType | undefined {
+  const operation = nearUnitFunctions[name];
+  if (!operation) return undefined;
+  const n = BigInt(a.numerator),
+    d = BigInt(a.denominator),
+    offset = abs(n) - d;
+  if (abs(offset) * 10n >= d) return undefined;
+  return operation({ n, d, D, delta: new D(offset).div(d) });
+}
 const DECIMAL_FUNCTIONS: Readonly<Record<string, (x: DecimalType) => DecimalType>> = {
   SIN: (x) => x.sin(),
   COS: (x) => x.cos(),
@@ -121,7 +166,7 @@ function createRationalCore({ precision, maxDigits }: { precision: number; maxDi
     const common = gcd(n, d);
     const numerator = String(n / common),
       denominator = String(d / common);
-    if (numerator.length > maxDigits + 1 || denominator.length > maxDigits)
+    if (integerDigitCount(numerator) > maxDigits || denominator.length > maxDigits)
       throw new CalculationError('#LIMIT!');
     return approximate
       ? { kind: 'number', numerator, denominator, approximate, precision }
@@ -192,18 +237,26 @@ function createApproximations(
     if (!result.isFinite()) throw new CalculationError('#NUM!');
     return core.parse(result.toString(), true);
   }
-  function power(a: NumericValue, b: NumericValue): NumericValue {
+  // Authored and host rational values may have common factors.
+  const reduced = (a: NumericValue) =>
+    a.denominator === '1' && a.numerator !== '-0'
+      ? a
+      : core.value(BigInt(a.numerator), BigInt(a.denominator), a.approximate);
+  function power(input: NumericValue, powerValue: NumericValue): NumericValue {
+    const a = reduced(input),
+      b = reduced(powerValue);
     if (a.numerator === '0' && b.numerator === '0') throw new CalculationError('#NUM!');
     if (b.denominator !== '1') return approximate(decimal(a).pow(decimal(b)));
     const exponent = core.integer(b);
-    if (Math.abs(exponent) * Math.max(a.numerator.length - 1, a.denominator.length - 1) > maxDigits)
-      throw new CalculationError('#LIMIT!');
+    const digits = Math.max(integerDigitCount(a.numerator), a.denominator.length);
+    if (Math.abs(exponent) * (digits - 1) >= maxDigits) throw new CalculationError('#LIMIT!');
     const [base, divisor] =
       exponent >= 0 ? [a.numerator, a.denominator] : [a.denominator, a.numerator];
     const e = BigInt(Math.abs(exponent));
     return core.value(BigInt(base) ** e, BigInt(divisor) ** e, a.approximate || b.approximate);
   }
-  function sqrt(a: NumericValue): NumericValue {
+  function sqrt(input: NumericValue): NumericValue {
+    const a = reduced(input);
     const n = integerRoot(BigInt(a.numerator)),
       d = integerRoot(BigInt(a.denominator));
     return n * n === BigInt(a.numerator) && d * d === BigInt(a.denominator)
@@ -226,7 +279,7 @@ function createApproximations(
   function unary(name: string, a: NumericValue): NumericValue {
     const operation = DECIMAL_FUNCTIONS[name];
     if (!operation) throw new CalculationError('#NAME?');
-    return approximate(operation(decimal(a)));
+    return approximate(nearUnit(name, a, D) ?? operation(decimal(a)));
   }
   return { power, sqrt, round, unary, pi: () => approximate(D.acos(-1)) };
 }
