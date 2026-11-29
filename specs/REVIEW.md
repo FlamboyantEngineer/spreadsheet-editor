@@ -63,7 +63,7 @@ Verification: `src/model/review.test.ts`, `src/editor/editor-lifecycle.test.tsx`
 
 Suggested cells optionally record `beforeInputValue` and `afterInputValue`. These use the same bounded numeric metadata validation as canonical authored inputs and cannot override formulas. A canonical-only change is a cell proposal rather than a structural proposal. Coalescing retains its original canonical baseline, local preview uses the proposed override, and acceptance rejects a changed canonical baseline before applying any proposed cell. Replacement removes an override when the proposal contains none; formatting-only suggestions retain it. Structural changes move available suggestion anchors and canonical metadata with their cells, including decided discussions, while deleted anchors become unavailable.
 
-Formats in authored cells and suggestion baselines share ingress validation, including supported locale/currency metadata. Caller-supplied cell text and number limits also apply to proposed values, and the same workbook limits apply to both structural snapshots. When present, the decision actor and timestamp must be valid.
+Formats in authored cells and suggestion baselines share ingress validation, including supported locale/currency metadata. The caller's cell text limit also applies to proposed values. Proposed canonical inputs use the canonical-input digit budget, not the cell text limit. The same workbook limits apply to both structural snapshots. When present, the decision actor and timestamp must be valid.
 
 Implementation: `src/model/review.ts`, `src/model/cell-format.ts`, `src/model/structure.ts`.
 

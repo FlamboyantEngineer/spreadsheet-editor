@@ -307,6 +307,35 @@ describe('SE-HOST-2.1 and SE-SESSION-1.4: flushes cover each requested edit', ()
     expect(result.current.viewedVersion).toBeNull();
   });
 
+  it('SE-ADAPTERS-5.1 closes an open version for good when its store, workbook or history access changes', async () => {
+    const { session } = await heldSession([['current']]);
+    const versions = versionStore();
+    const other = versionStore();
+    const { result, rerender } = renderHook(
+      (props: { versions: typeof versions; workbookId: string; history: boolean }) =>
+        useSpreadsheetEditor({
+          session,
+          versions: props.versions,
+          workbookId: props.workbookId,
+          capabilities: { ...FULL_CAPABILITIES, history: props.history },
+        }),
+      { initialProps: { versions, workbookId: 'book', history: true } },
+    );
+    const initial = { versions, workbookId: 'book', history: true };
+    for (const change of [{ history: false }, { workbookId: 'other' }, { versions: other }]) {
+      await act(async () => {
+        expect(await result.current.openVersion(version)).toBe(true);
+      });
+      expect(result.current.sheet.data).toEqual([['old']]);
+      rerender({ ...initial, ...change });
+      expect(result.current.viewedVersion).toBeNull();
+      // Restoring the original access does not bring the closed version back.
+      rerender(initial);
+      expect(result.current.viewedVersion).toBeNull();
+      expect(result.current.sheet.data).toEqual([['current']]);
+    }
+  });
+
   it('keeps history closed after a refused save or an edit newer than its save', async () => {
     const versions = versionStore();
     const { session, save, answers } = await heldSession([['a']]);

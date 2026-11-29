@@ -39,6 +39,8 @@ export function useEditorWorkbook(
     props.capabilities?.history !== false
       ? opened
       : null;
+  // Adjusting state while rendering (React's derived-state pattern): a version opened under other
+  // access closes for good, so restoring that access later never shows it again.
   if (opened && !viewedVersion) setViewedVersion(null);
   const workbook = viewedVersion?.content ?? props.value ?? session.workbook ?? local;
   const [history, setHistoryState] = useState<EditorHistory>({ head: null, past: [], future: [] });
