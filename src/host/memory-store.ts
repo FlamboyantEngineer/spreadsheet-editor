@@ -7,6 +7,8 @@ export type MemoryRequest = 'load' | 'save' | 'versions' | 'drafts';
 
 interface Entry {
   versions: Map<string, WorkbookVersion & { content: Workbook }>;
+  /** The newest recorded version, kept explicitly rather than derived from revision names. */
+  newest?: WorkbookVersion & { content: Workbook };
   saved: Set<(state: SavedState) => void>;
   notifications: SavedState[];
   changed: Set<() => void>;
@@ -58,9 +60,9 @@ export function createMemoryStore(
 ) {
   const failures = new Map<MemoryRequest, HostError[]>();
   const entries = new Map<string, Entry>();
-  const latest = (entry: Entry) => requireDefined(entry.versions.get(`r${entry.versions.size}`));
+  const latest = (entry: Entry) => requireDefined(entry.newest);
   const record = (entry: Entry, content: Workbook, label: string | null) => {
-    const sequence = entry.versions.size + 1;
+    const sequence = (entry.newest?.sequence ?? 0) + 1;
     const version = {
       revision: `r${sequence}`,
       sequence,
@@ -70,6 +72,7 @@ export function createMemoryStore(
       content: copy(content),
     };
     entry.versions.set(version.revision, version);
+    entry.newest = version;
     return version;
   };
   const entryOf = (id: string) => {

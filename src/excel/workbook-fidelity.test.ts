@@ -67,11 +67,12 @@ it('SE-XLSX-4.1: an unknown format tag does not invalidate usable currency, loca
 });
 
 it('SE-XLSX-2.1: exports the resolved text colour of borders, shorthand edges and short hex colours', async () => {
-  const workbook = createWorkbook([['visible', 'edges', 'order']]);
+  const workbook = createWorkbook([['visible', 'edges', 'order', 'fraction']]);
   workbook.worksheets[0].style = {
     A1: 'color: #36c; background-color: #abc; border-top: 2px solid currentColor',
     B1: 'color: #44cc77; border: 2px dashed currentColor; border-left: 3px double #f80',
     C1: 'border-top: 1px solid #000; border: 2px solid #369; border-right: none',
+    D1: 'border-top: 0.5px solid #000; border-bottom: 0px solid #000; border-left: 0 solid #000',
   };
   const { bytes } = await exportXlsxWithReport(workbook, calculateWorkbook(workbook));
   const sheet = (await new ExcelJS.Workbook().xlsx.load(bytes as never)).worksheets[0];
@@ -93,6 +94,10 @@ it('SE-XLSX-2.1: exports the resolved text colour of borders, shorthand edges an
     color: { argb: expect.stringMatching(/^ff336699$/i) },
   });
   expect(sheet.getCell('C1').border.right?.style).toBeUndefined();
+  // A fractional width keeps its edge; only a whole zero width removes it.
+  const d = sheet.getCell('D1').border;
+  expect(d.top?.style).toBe('thin');
+  expect([d.bottom?.style, d.left?.style]).toEqual([undefined, undefined]);
   expect(b.border.left).toMatchObject({
     style: 'double',
     color: { argb: expect.stringMatching(/^ffff8800$/i) },

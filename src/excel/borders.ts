@@ -26,7 +26,9 @@ function excelBorder(value: string, foreground?: string): Partial<ExcelJS.Border
   const token = /#(?:[a-f0-9]{6}|[a-f0-9]{3})\b|\bcurrentColor\b/i.exec(value)?.[0];
   const color = token?.startsWith('#') ? token : (foreground ?? '#000000');
   const stroke = value.replace(token ?? '', '').trim();
-  if (/\b(?:none|hidden|0(?:px)?)\b/.test(stroke)) return {};
+  // Only a whole zero-width or hidden token removes the edge; fractional widths such as 0.5px remain.
+  if (stroke.split(/\s+/).some((part) => /^(?:none|hidden|0+(?:\.0+)?(?:[a-z]+)?)$/i.test(part)))
+    return {};
   return { style: styles.get(stroke) ?? 'thin', color: argb(color) };
 }
 
