@@ -6,7 +6,7 @@
 
 The selected range can become a normal table or a live spreadsheet. Payloads carry `schemaVersion: 1`, `sheetId` and normalized A1 range.
 
-- A table payload carries rows of calculated text cells with their merge spans (`rows`) and escaped HTML (`html`). Formulas are replaced by their current displayed values. Empty cells remain valid paragraphs. It requires matching result dimensions. Callers of the headless helper supply results for the current workbook. The React editor checks that the canonical publication has a current result for every value the table uses, including merged anchors outside the selected range.
+- A table payload carries rows of calculated text cells with their merge spans (`rows`) and escaped HTML (`html`). Formulas are replaced by their current displayed values. Empty cells remain valid paragraphs. It requires matching result dimensions. Callers of the headless helper supply results for the current workbook. The React editor checks that the canonical publication has a current result for every value the table uses, including merged anchors outside the selected range. The insertion button uses the same source-cell checks for partially ready publications, and a pending native or formula-bar edit disables it.
 - A live spreadsheet payload carries a deep copy of the entire source workbook, including raw formulas and referenced worksheets. It is independently editable. The selected range describes the intended document view; dependency data outside that selection is retained. The consumer owns its embedded node, React view, persistence and range presentation.
 
 Each output row lists the cells that start in it as `{ text, colspan, rowspan }`. Cells covered by a merge are omitted. A merge clipped by the selected range uses the intersection as its span and displays the value and format of the original merge anchor. An explicit range may address any cell within the grid and is limited to 50,000 cells. The default range covers the worksheet's authored data rows and columns.
@@ -15,7 +15,7 @@ The document editor turns the rows into its stored table content with `tableFrom
 
 Implementation: `src/document/insertion.ts`, `src/document/table-capture.ts`, `src/editor/editor-host-commands.ts`.
 
-Verification: `src/document/insertion.test.ts`, `src/editor/document-insertion.test.ts`.
+Verification: `src/document/insertion.test.ts`, `src/editor/document-insertion.test.ts`, `src/editor/review-panels.test.tsx`.
 
 ## SE-DOC-2 - Usable embedding demonstration
 

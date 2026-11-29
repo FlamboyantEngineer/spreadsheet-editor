@@ -2,13 +2,17 @@
 import { UiProvider } from '@flamboyantengineer/ui-components/core';
 import { act, cleanup, render, renderHook, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { calculateWorkbook } from '../calculation/evaluator.js';
+import { calculationCellKey, workbookCalculationKey } from '../calculation/publication.js';
 import { FULL_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import { invertWorkbookOperations } from '../model/operations.js';
 import { requireDefined } from '../model/require-defined.js';
 import { createWorkbook } from '../model/workbook.js';
-import type { SpreadsheetEditorProps } from './contracts.js';
+import type { SpreadsheetEditorHandle, SpreadsheetEditorProps } from './contracts.js';
+import { InsertionActions } from './editor-banners.js';
 import { HistoryPanel, PropertiesPanel } from './review-panels.js';
 import { useSpreadsheetEditor } from './use-editor.js';
 
@@ -19,6 +23,7 @@ function Panels(props: SpreadsheetEditorProps) {
   return (
     <UiProvider>
       <HistoryPanel editor={editor} />
+      <InsertionActions editor={editor} />
       <PropertiesPanel editor={editor} />
       <output aria-label="Panel feedback">{editor.notice}</output>
     </UiProvider>
@@ -26,6 +31,91 @@ function Panels(props: SpreadsheetEditorProps) {
 }
 
 describe('SE-HOST-1.1: panel commands use accepted host capabilities', () => {
+  it('SE-DOC-1.1 enables document insertion only when all source cells of the selected range are ready', async () => {
+    const user = userEvent.setup();
+    const workbook = createWorkbook([['Anchor', null, 'elsewhere']]);
+    workbook.worksheets[0].mergeCells = { A1: [2, 1] };
+    const result = calculateWorkbook(workbook);
+    result.worksheets[0].values[0][2] = null;
+    const key = calculationCellKey('sheet-1', 0, 0);
+    const onInsert = vi.fn();
+    const editorRef = createRef<SpreadsheetEditorHandle>();
+    const snapshot = {
+      inputKey: workbookCalculationKey(workbook),
+      revision: 1,
+      status: 'pending' as const,
+      result,
+      cellStates: { [key]: 'ready' as const },
+    };
+    const { rerender } = render(
+      <Panels
+        value={workbook}
+        calculation={{ mode: 'external', snapshot }}
+        onInsert={onInsert}
+        editorRef={editorRef}
+      />,
+    );
+    act(() => requireDefined(editorRef.current).select({ sheetId: 'sheet-1', range: 'B1' }));
+    const button = screen.getByRole('button', { name: 'Insert as document table' });
+    expect(button.hasAttribute('disabled')).toBe(false);
+    await user.click(button);
+    expect(onInsert.mock.calls[0][0].rows[0][0].text).toBe('Anchor');
+    const unavailable = structuredClone(result);
+    unavailable.worksheets[0].values[0][0] = null;
+    unavailable.worksheets[0].values[0][2] = 'elsewhere';
+    rerender(
+      <Panels
+        value={workbook}
+        calculation={{
+          mode: 'external',
+          snapshot: {
+            ...snapshot,
+            revision: 2,
+            status: 'ready',
+            result: unavailable,
+            cellStates: { [key]: 'unavailable' },
+          },
+        }}
+        onInsert={onInsert}
+        editorRef={editorRef}
+      />,
+    );
+    expect(button.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('SE-DOC-1.1 leaves other actions available when a table selection exceeds the capture limit', () => {
+    const workbook = createWorkbook([['value']]);
+    function LargeSelection() {
+      const editor = useSpreadsheetEditor({
+        value: workbook,
+        calculation: {
+          mode: 'external',
+          snapshot: {
+            status: 'ready',
+            result: calculateWorkbook(workbook),
+            revision: 1,
+            inputKey: workbookCalculationKey(workbook),
+            cellStates: {},
+          },
+        },
+      });
+      return (
+        <UiProvider>
+          <InsertionActions
+            editor={{ ...editor, selection: { x1: 0, y1: 0, x2: 0, y2: 50_000 } }}
+          />
+        </UiProvider>
+      );
+    }
+    render(<LargeSelection />);
+    expect(
+      screen.getByRole('button', { name: 'Insert as document table' }).hasAttribute('disabled'),
+    ).toBe(true);
+    expect(
+      screen.getByRole('button', { name: 'Insert as live spreadsheet' }).hasAttribute('disabled'),
+    ).toBe(false);
+  });
+
   it('SE-CHROME-1.1 shows properties for tall valid worksheets', () => {
     const rows: string[][] = Array.from({ length: 140_000 }, () => []);
     rows[139_999] = ['last'];

@@ -73,8 +73,12 @@ function browserCopy({ data, values }: ReturnType<typeof prepareCopy>) {
 }
 
 function mayFinishWrite(core: EditorCore) {
+  const current = core.live.current;
   return (
-    core.alive.current && core.live.current.canWrite && core.live.current.canEdit === core.canEdit
+    core.alive.current &&
+    current.canWrite &&
+    current.canEdit === core.canEdit &&
+    current.actorId === core.actor.id
   );
 }
 
@@ -168,11 +172,28 @@ export function pasteFromClipboardEvent(core: EditorCore, transfer: DataTransfer
 
 export async function pasteFromClipboard(core: EditorCore) {
   if (!core.canWrite) return;
+  const draft = core.draftRef.current;
+  const native = core.nativeDraftRef.current;
   const adapter = core.props.clipboard;
   const data = adapter?.rich
     ? await adapter.rich.read()
     : adapter
       ? { text: await adapter.readText() }
       : await readBrowserClipboard();
-  if (data) pasteData(core, data);
+  if (!data || !mayFinishWrite(core)) return;
+  const next = core.nativeDraftRef.current;
+  const changedNative =
+    next !== native &&
+    next &&
+    core.live.current.sheetId === core.sheet.id &&
+    next.x === core.selection.x1 &&
+    next.y === core.selection.y1;
+  if (
+    changedNative ||
+    (draft !== core.draftRef.current && core.draftRef.current?.key === core.display.draftKey)
+  ) {
+    core.warn('The destination edit changed while pasting. Try Paste again.');
+    return;
+  }
+  pasteData(core, data);
 }

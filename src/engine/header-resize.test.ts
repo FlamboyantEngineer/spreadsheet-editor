@@ -55,11 +55,11 @@ function setup(zoom: number, axis: 'column' | 'row' = 'column') {
     onGeometryChange,
   };
   const hook = renderHook((props) => useHeaderResize(props), { initialProps: options });
-  const event = (distance = 0) =>
+  const event = (distance = 0, pointerId = 7) =>
     ({
       target: header,
       button: 0,
-      pointerId: 7,
+      pointerId,
       clientX: 199 + (axis === 'column' ? distance : 0),
       clientY: 39 + (axis === 'row' ? distance : 0),
       preventDefault: vi.fn(),
@@ -96,6 +96,23 @@ describe('SE-CHROME-5.1: resize commits logical geometry once at grid zoom', () 
     expect(col.style.width).toBe(`${(150.5 * zoom) / 100}px`);
   });
 
+  it('lets only the initiating pointer finish a resize and uses its release position', () => {
+    const { result, event, col, onChange } = setup(100);
+    act(() => {
+      result.current.start(event());
+      result.current.move(event(10));
+      result.current.start(event(100, 8));
+      result.current.move(event(100, 8));
+      result.current.cancelPointer(8);
+      result.current.finish(event(100, 8));
+    });
+    expect(col.style.width).toBe('160.5px');
+    expect(onChange).not.toHaveBeenCalled();
+    act(() => {
+      result.current.finish(event(15));
+    });
+    expect(onChange.mock.calls[0][0].columns[0].width).toBe(165.5);
+  });
   it('scales row previews and restores exact presentation on cancellation', () => {
     const { result, event, row, onChange, onGeometryChange } = setup(125, 'row');
     const original = { css: row.style.height, attribute: row.getAttribute('height') };

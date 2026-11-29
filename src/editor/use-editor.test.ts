@@ -369,6 +369,38 @@ describe('SE-SESSION-1.4: saving through the session', () => {
     },
   );
 
+  it('SE-XLSX-1.1 keeps the workbook when the host disables import during confirmation', async () => {
+    const workbook = createWorkbook([['original']]);
+    const onChange = vi.fn();
+    let finish!: (value: Workbook) => void;
+    const onImportXlsx = vi.fn(
+      () =>
+        new Promise<Workbook>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { result, rerender } = renderHook(
+      (enabled) =>
+        useSpreadsheetEditor({
+          defaultValue: workbook,
+          onChange,
+          onImportXlsx,
+          features: { import: enabled },
+        }),
+      { initialProps: true },
+    );
+    const pending = result.current.importExcel();
+    rerender(false);
+    await act(async () => {
+      finish(createWorkbook([['imported']]));
+      await pending;
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(result.current.sheet.data).toEqual([['original']]);
+    await act(() => result.current.importExcel());
+    expect(onImportXlsx).toHaveBeenCalledOnce();
+  });
+
   it('does not open a historical snapshot after a failed save or commit stale import results', async () => {
     const versions = versionStore();
     let resolveImport!: (value: ReturnType<typeof createWorkbook>) => void;
@@ -870,6 +902,44 @@ describe('SE-HOST-MODEL-2.1 and SE-PERF-2.1: change context', () => {
 });
 
 describe('SE-PERF-2.1: recalculating after an edit', () => {
+  it.each(['provider', 'options', 'refresh'])(
+    'hides previous results when %s starts a new calculation',
+    async (change) => {
+      const replies: ((result: CalculationResult) => void)[] = [];
+      const calculate = () => new Promise<CalculationResult>((resolve) => replies.push(resolve));
+      const workbook = createWorkbook([['=NOW()']]);
+      const props: SpreadsheetEditorProps = {
+        value: workbook,
+        onRefresh: async () => {},
+        calculation: { mode: 'server', provider: { calculate }, options: { timeZone: 'UTC' } },
+      };
+      const { result, rerender } = renderHook(
+        (current: SpreadsheetEditorProps) => useSpreadsheetEditor(current),
+        { initialProps: props },
+      );
+      await waitFor(() => expect(replies).toHaveLength(1));
+      const old = calculateWorkbook(workbook);
+      await act(async () => replies[0](old));
+      expect(result.current.readyCells.has(calculationCellKey('sheet-1', 0, 0))).toBe(true);
+      if (change === 'refresh') await act(() => result.current.refresh());
+      else {
+        const previous = props.calculation;
+        if (previous?.mode !== 'server') throw new Error('Expected a server provider.');
+        const update =
+          change === 'provider'
+            ? { provider: { calculate } }
+            : { options: { timeZone: 'Europe/Paris' } };
+        rerender({ ...props, calculation: { ...previous, ...update } });
+      }
+      await waitFor(() => expect(replies).toHaveLength(2));
+      expect(result.current.calculation.status).toBe('pending');
+      expect(result.current.readyCells.has(calculationCellKey('sheet-1', 0, 0))).toBe(false);
+      expect(result.current.output?.[0][0] ?? null).toBeNull();
+      await act(async () => replies[1](old));
+      expect(result.current.output?.[0][0]).toEqual(old.worksheets[0].values[0][0]);
+    },
+  );
+
   it('keeps cells that do not read the edited cell ready while the result is pending', async () => {
     const replies: { workbook: Workbook; finish(result: CalculationResult): void }[] = [];
     const provider = {

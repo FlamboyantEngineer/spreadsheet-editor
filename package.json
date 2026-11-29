@@ -47,6 +47,9 @@
   "files": [
     "dist",
     "!dist/**/*.test.*",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "!src/**/*.test.*",
     "specs",
     "NOTICE.md",
     "README.md",

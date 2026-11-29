@@ -144,7 +144,7 @@ it('SE-XLSX-2.1: exports immutable operands, aliases and exact caches without li
   expect(sheet.getCell('A1').result).toBe(3);
   expect(sheet.getCell('B1').value).toBe(0.5);
   expect(sheet.getCell('C1').formula).toBeUndefined();
-  expect(sheet.getCell('D1').formula).toBe('STDEV.S(1,2)');
+  expect(sheet.getCell('D1').formula).toBe('_xlfn.STDEV.S(1,2)');
   expect(sheet.getCell('E1').formula).toBe('ACCRINT(1,2,3)');
   expect(sheet.getCell('E1').result).toBeUndefined();
   expect(sheet.getCell('F1').result).toBe('0.9999999999999999999999999');

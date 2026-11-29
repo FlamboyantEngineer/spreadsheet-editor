@@ -197,8 +197,10 @@ test('SE-CHROME-3.1: search fields receive keyboard input without editing the se
   await editor.getByRole('button', { name: 'Find', exact: true }).click();
   await editor
     .getByRole('searchbox', { name: 'Find in workbook', exact: true })
-    .fill('Small number');
+    .fill('ſmall number');
+  await expect(editor.getByText('1 match', { exact: true })).toBeVisible();
   await editor.getByRole('searchbox', { name: 'Find in workbook', exact: true }).press('Enter');
+  await expect(editor.getByText('1 of 1', { exact: true })).toBeVisible();
   await expect(
     editor.getByRole('textbox', { name: 'Cell value or formula', exact: true }),
   ).toHaveValue('Small number');
@@ -210,6 +212,7 @@ test('SE-CHROME-3.1: search fields receive keyboard input without editing the se
   await expect(editor.locator('td[data-x="0"][data-y="1"]').first()).toHaveText(
     'Tiny exact number',
   );
+  await expect(editor.getByText('No results', { exact: true })).toBeVisible();
 });
 
 test('SE-REVIEW-2.1: bulk clipboard paste becomes one proposal and never edits canonical cells directly', async ({

@@ -160,6 +160,7 @@ export function useComments({
     const options = { id, decision: action, idFactory };
     const result = decideSuggestionWithOperations(workbook, options, stamp());
     commit(result.workbook, `${action === 'accepted' ? 'Accept' : 'Reject'} suggestion`, {
+      historyPermission: 'decide',
       operations: result.operations,
     });
   }

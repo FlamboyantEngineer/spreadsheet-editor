@@ -57,6 +57,36 @@ test('SE-CHROME-4.1 and SE-CHROME-5.1: resize previews, cancel, zoom and undo pr
     .toBeCloseTo(zoomed.width, 0);
 });
 
+test('SE-CHROME-4.1: losing pointer capture rolls back a header resize', async ({ page }) => {
+  await open(page);
+  const editor = source(page);
+  const surface = editor.getByRole('group', { name: 'Workbook grid', exact: true });
+  const header = editor.locator('thead td[data-x="0"]').first();
+  await header.scrollIntoViewIfNeeded();
+  const before = requireDefined(await header.boundingBox());
+  // Transfer capture to the enclosing editor, as another pointer interaction can.
+  await surface.evaluate((element) =>
+    element.addEventListener(
+      'gotpointercapture',
+      (event) => {
+        if (event instanceof PointerEvent)
+          element.parentElement?.setPointerCapture(event.pointerId);
+      },
+      { once: true },
+    ),
+  );
+  const x = before.x + before.width - 1,
+    y = before.y + 10;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 30, y);
+  await page.mouse.move(x + 40, y);
+  await page.mouse.up();
+  await expect
+    .poll(async () => requireDefined(await header.boundingBox()).width)
+    .toBeCloseTo(before.width, 0);
+});
+
 test('SE-CHROME-4.1: native formula completion and reference picking', async ({ page }) => {
   await open(page);
   const editor = source(page),
@@ -68,7 +98,15 @@ test('SE-CHROME-4.1: native formula completion and reference picking', async ({ 
   await input.press('Enter');
   await expect(input).toHaveValue('=SUMIF(');
   await input.fill('=');
-  await editor.locator('td[data-x="0"][data-y="1"]').first().click();
+  const pickedCell = editor.locator('td[data-x="0"][data-y="1"]').first();
+  const box = requireDefined(await pickedCell.boundingBox());
+  await page.mouse.move(box.x + 10, box.y + 10);
+  await page.mouse.down();
+  const grid = editor.getByRole('group', { name: 'Workbook grid', exact: true });
+  // A second touch ending while the first holds the range cannot insert its reference.
+  await grid.dispatchEvent('pointerup', { pointerId: 471, pointerType: 'touch' });
+  await expect(input).toHaveValue('=');
+  await page.mouse.up();
   await expect(input).toHaveValue('=A2');
   await input.press('Escape');
   await expect(cell).toHaveText('1e-25');

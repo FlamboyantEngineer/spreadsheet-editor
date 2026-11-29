@@ -1,6 +1,6 @@
 import { assertNumericValue } from '../calculation/values.js';
 import { assertCellFormat } from './cell-format.js';
-import { worksheetExtent } from './extent.js';
+import { extendWorksheetIdentities, type WorkbookIdFactory, worksheetExtent } from './extent.js';
 import { DEFAULT_WORKBOOK_LIMITS } from './limits.js';
 import { requireDefined } from './require-defined.js';
 import { checkReviewData } from './review-validation.js';
@@ -228,6 +228,7 @@ function checkWorksheet(
   checkInputs(sheet, bounds);
   checkExtent(sheet, workbook, bounds);
   seen.cells += metadataCells(sheet);
+  if (seen.cells > bounds.maxCells) throw new RangeError('Workbook exceeds the cell limit.');
   checkData(sheet, seen, bounds);
 }
 
@@ -259,4 +260,15 @@ export function assertWorkbook(
 
 export function assertReviewData(workbook: Workbook): void {
   checkReviewData(workbook, (snapshot) => assertWorkbook(snapshot));
+}
+
+/** Complete a worksheet edit with identities covering its geometry and a valid workbook snapshot. */
+export function finishWorksheetEdit(
+  workbook: Workbook,
+  sheet: Worksheet,
+  idFactory?: WorkbookIdFactory,
+): Workbook {
+  extendWorksheetIdentities(sheet, idFactory, workbook);
+  assertWorkbook(workbook);
+  return workbook;
 }

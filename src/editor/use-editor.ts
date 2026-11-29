@@ -94,7 +94,7 @@ function useEditorCore(
   const { canEdit, canWrite, canSuggest } = access;
   const liveRefs = useEditorLive(
     workbook,
-    { canEdit, canWrite, props, peers: place.peers },
+    { canEdit, canWrite, props, peers: place.peers, sheetId: place.sheet.id, actorId: actor.id },
     panels,
   );
   const [refreshVersion, setRefreshVersion] = useState(0);
@@ -298,8 +298,6 @@ export function useSpreadsheetEditor(
     lifecycleState,
     summary: useSelectionSummary(selection, display.output, props.display),
     history: data.currentHistory,
-    canUndo: props.undo?.canUndo ?? !!data.currentHistory.past.length,
-    canRedo: props.undo?.canRedo ?? !!data.currentHistory.future.length,
     viewedVersion: core.viewedVersion?.version ?? null,
   };
 }

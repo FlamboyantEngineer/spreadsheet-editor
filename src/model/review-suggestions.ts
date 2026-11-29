@@ -1,4 +1,5 @@
 import type { WorkbookIdFactory } from './extent.js';
+import { equal } from './operation-delta.js';
 import { annotationOperation, type WorkbookOperation } from './operations.js';
 import { requireDefined } from './require-defined.js';
 import type { ReviewStamp, SuggestedCellChange } from './review.js';
@@ -21,8 +22,6 @@ export interface SuggestionDecision {
   decision: 'accepted' | 'rejected';
   idFactory?: WorkbookIdFactory | undefined;
 }
-
-const json = (value: unknown) => JSON.stringify(value);
 
 function structureOf(sheets: Worksheet[]) {
   return sheets.map((sheet) => {
@@ -88,8 +87,8 @@ function suggestedChange(
   if (
     old.value === next.value &&
     old.style === next.style &&
-    json(old.format) === json(next.format) &&
-    json(old.inputValue) === json(next.inputValue)
+    equal(old.format, next.format) &&
+    equal(old.inputValue, next.inputValue)
   )
     return undefined;
   return {
@@ -138,15 +137,13 @@ function refreshedChange(
   return {
     ...before,
     after: change.after !== change.before ? change.after : before.after,
-    afterInputValue:
-      json(change.afterInputValue) !== json(change.beforeInputValue)
-        ? change.afterInputValue
-        : before.afterInputValue,
+    afterInputValue: !equal(change.afterInputValue, change.beforeInputValue)
+      ? change.afterInputValue
+      : before.afterInputValue,
     afterStyle: change.afterStyle !== change.beforeStyle ? change.afterStyle : before.afterStyle,
-    afterFormat:
-      json(change.afterFormat) !== json(change.beforeFormat)
-        ? change.afterFormat
-        : before.afterFormat,
+    afterFormat: !equal(change.afterFormat, change.beforeFormat)
+      ? change.afterFormat
+      : before.afterFormat,
   };
 }
 
@@ -190,7 +187,7 @@ export function proposeWorkbookChange(
     candidate = copyWorkbook(proposed);
   const structural =
     operation !== undefined ||
-    json(structureOf(workbook.worksheets)) !== json(structureOf(candidate.worksheets)) ||
+    !equal(structureOf(workbook.worksheets), structureOf(candidate.worksheets)) ||
     changedIdentities(workbook.worksheets, candidate.worksheets);
   const changes = structural ? [] : cellChanges(workbook, candidate);
   if (!structural && !changes.length) return workbook;

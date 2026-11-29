@@ -61,24 +61,25 @@ export function parseDelimited(text: string, delimiter = '\t'): string[][] {
       throw new RangeError('Clipboard cell exceeds the text limit.');
   }
   if (reading.quoted) throw new TypeError('Unclosed quoted field.');
-  endField(reading);
-  const { rows } = reading,
-    last = requireDefined(rows.at(-1));
-  if (rows.length > 1 && last.length === 1 && last[0] === '' && /[\r\n]$/.test(text)) rows.pop();
+  const { rows } = reading;
+  if (rows.length > 1 && !rows.at(-1)?.length && /[\r\n]$/.test(text)) rows.pop();
+  else endField(reading);
   return rows;
 }
 
 export function serializeDelimited(rows: CellInput[][], delimiter = '\t'): string {
   return rows
-    .map((row) =>
-      row
+    .map((row, index) => {
+      const record = row
         .map((value) => {
           const text = value == null ? '' : String(value);
           return text.includes(delimiter) || /["\r\n]/.test(text)
             ? `"${text.replace(/"/g, '""')}"`
             : text;
         })
-        .join(delimiter),
-    )
+        .join(delimiter);
+      // An unquoted final empty record is indistinguishable from a trailing record terminator.
+      return !record && index > 0 && index === rows.length - 1 ? '""' : record;
+    })
     .join('\n');
 }

@@ -200,20 +200,27 @@ function changedCalculationCells(
 export function useRecalculatingDisplay(
   workbook: Workbook,
   publication: ReturnType<typeof usePublication>,
-  enabled: boolean,
+  setup: Pick<PublicationSources, 'provider' | 'options'> | null,
 ): { result: CalculationResult | null; readyCells: ReadonlySet<string> } {
   // The last ready result, kept while the next one is pending. It is cached in a ref during the
   // render that receives it: state would render the editor a second time for every result.
   /* eslint-disable react-hooks/refs -- a render-local cache of the previous ready result */
   const settled = useRef<{
+    setup: typeof setup;
     workbook: Workbook;
     result: CalculationResult;
     readyCells: ReadonlySet<string>;
   } | null>(null);
-  if (publication.status === 'ready' && publication.result)
-    settled.current = { workbook, result: publication.result, readyCells: publication.readyCells };
+  if (setup === null || settled.current?.setup !== setup) settled.current = null;
+  if (setup && publication.status === 'ready' && publication.result)
+    settled.current = {
+      setup,
+      workbook,
+      result: publication.result,
+      readyCells: publication.readyCells,
+    };
   const last = settled.current;
-  const recalculating = enabled && publication.status === 'pending' && last !== null;
+  const recalculating = publication.status === 'pending' && last !== null;
   return useMemo(() => {
     if (!recalculating) return publication;
     const changed = changedCalculationCells(last.workbook, workbook);

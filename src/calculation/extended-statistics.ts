@@ -5,6 +5,7 @@ import {
   flat,
   type FunctionCall,
   type FunctionImpl,
+  matrix,
   number,
   oneOf,
   scalar,
@@ -20,17 +21,26 @@ interface ConditionTest {
   matches: (value: CellValue) => boolean;
 }
 
+function sameShape(left: Value, right: Value): boolean {
+  const a = matrix(left),
+    b = matrix(right);
+  return a.length === b.length && (a[0]?.length ?? 0) === (b[0]?.length ?? 0);
+}
+
 /** The value ranges and their conditions, each range as long as the outputs. */
 function conditionTests(
   call: FunctionCall,
   pairs: readonly Value[],
-  size: number,
+  output: Value,
 ): ConditionTest[] {
   if (pairs.length % 2) fail();
   const tests: ConditionTest[] = [];
+  const rows = matrix(output),
+    size = rows.length * (rows[0]?.length ?? 0);
   for (let i = 0; i < pairs.length; i += 2) {
     const values = flat(pairs[i]);
-    if (values.length !== size) fail();
+    if (values.length !== size || (call.name.endsWith('IFS') && !sameShape(pairs[i], output)))
+      fail();
     tests.push({ values, matches: compileCriterion(call, scalar(pairs[i + 1])) });
   }
   return tests;
@@ -60,9 +70,10 @@ function conditional(call: FunctionCall) {
     count = name.startsWith('COUNT');
   if (single) arity(call, 2, count ? 2 : 3);
   else arity(call, count ? 2 : 3, 255);
-  const outputs = flat(single ? (args[2] ?? args[0]) : args[0]),
+  const output = single ? (args[2] ?? args[0]) : args[0],
+    outputs = flat(output),
     pairs = single ? args.slice(0, 2) : args.slice(count ? 0 : 1);
-  const tests = conditionTests(call, pairs, outputs.length);
+  const tests = conditionTests(call, pairs, output);
   const selected = outputs.filter((_, index) =>
     tests.every(({ values, matches }) => matches(values[index])),
   );
@@ -74,7 +85,7 @@ function sumProduct(call: FunctionCall) {
   const { math } = call;
   const ranges = call.args.map(flat),
     size = ranges[0].length;
-  if (ranges.some((range) => range.length !== size)) fail();
+  if (call.args.some((arg) => !sameShape(arg, call.args[0]))) fail();
   let sum = zeroOf(call);
   for (let i = 0; i < size; i++)
     sum = math.add(

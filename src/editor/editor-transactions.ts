@@ -14,13 +14,14 @@ import { assertWorkbook, copyWorkbook, type Workbook } from '../model/workbook.j
 import { commandOperations } from './command-operations.js';
 import { type CellTargets, immutableBaseline, mergeTargets } from './edit-targets.js';
 import type { DraftText, EditorCore } from './editor-core.js';
-import { historyEntry } from './history.js';
+import { historyEntry, type HistoryPermission } from './history.js';
 
 /** A structure command's line change, which a review proposal records. */
 type StructureOperation = { sheetId: string; change: StructureChange };
 
 /** Operations a command already knows, and the cells it wrote, so it needs no workbook diff. */
 export interface CommitOptions {
+  historyPermission?: HistoryPermission;
   operations?: WorkbookOperation[] | undefined;
   targets?: CellTargets | undefined;
 }
@@ -36,7 +37,8 @@ export function stampOf({ actor }: EditorCore): ReviewStamp {
   return { id: globalThis.crypto.randomUUID(), time: new Date().toISOString(), actor };
 }
 
-function readOnlyMessage({ viewedVersion, props }: EditorCore) {
+function readOnlyMessage({ viewedVersion, live }: EditorCore) {
+  const { props } = live.current;
   if (viewedVersion) return 'A saved version is read-only.';
   if (props.session === undefined) return null;
   if (props.value && typeof props.acceptChange !== 'function')
@@ -53,7 +55,8 @@ export function publishChange(
     source = 'user',
   }: { operations?: WorkbookOperation[]; source?: WorkbookChangeContext['source'] } = {},
 ) {
-  const { props, workbook: previous } = core;
+  const { props } = core.live.current;
+  const previous = core.workbook;
   assertWorkbook(next);
   let baseline: Workbook | undefined;
   const context: WorkbookChangeContext = {
@@ -92,7 +95,7 @@ export function publishChange(
 export function commitChange(
   core: EditorCore,
   next: Workbook,
-  { label, operations, targets }: CommitOptions & { label: string },
+  { label, operations, targets, historyPermission }: CommitOptions & { label: string },
 ) {
   const { workbook, currentHistory } = core;
   if (next === workbook) return;
@@ -103,7 +106,17 @@ export function commitChange(
     accepted === next
       ? [
           ...currentHistory.past.slice(-49),
-          historyEntry({ previous: workbook, next }, label, structuredClone(acceptedOperations)),
+          historyEntry(
+            { previous: workbook, next },
+            {
+              label,
+              actorId: core.actor.id,
+              permission:
+                historyPermission ??
+                (acceptedOperations.every((op) => op.kind === 'annotations') ? 'comment' : 'edit'),
+            },
+            structuredClone(acceptedOperations),
+          ),
         ]
       : [];
   core.setHistory({
@@ -154,6 +167,7 @@ export function mutateChange(
         });
   commitChange(core, accepted, {
     label: canSuggest ? `Suggest: ${label}` : label,
+    historyPermission: canSuggest ? 'suggest' : 'edit',
     operations: canSuggest ? undefined : operations,
     targets,
   });

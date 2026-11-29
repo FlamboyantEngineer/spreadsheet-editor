@@ -40,6 +40,40 @@ function host() {
 afterEach(() => vi.useRealTimers());
 
 describe('SE-SESSION-1.1: opening a stored workbook', () => {
+  it('shares a pending reload across a burst of saved revisions and catches up to the latest', async () => {
+    const memory = host();
+    let release = () => {};
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const load = vi.fn<WorkbookStoreAdapter['load']>(async (id, signal) => {
+      const value = await memory.workbooks.load(id, signal);
+      await pending;
+      return value;
+    });
+    let opening = true;
+    const session = createWorkbookSession({
+      workbookId: 'book',
+      workbooks: {
+        ...memory.workbooks,
+        load: (id, signal) => (opening ? memory.workbooks.load(id, signal) : load(id, signal)),
+      },
+    });
+    await session.ready;
+    opening = false;
+    for (let version = 1; version <= 12; version++) {
+      await memory.workbooks.save('book', {
+        baseRevision: `r${version}`,
+        content: createWorkbook([[String(version)]]),
+      });
+    }
+    expect(load).toHaveBeenCalledTimes(1);
+    release();
+    await vi.waitFor(() => expect(session.status().revision).toBe('r13'));
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(session.workbook()?.worksheets[0].data).toEqual([['12']]);
+    session.close();
+  });
   it('catches a newer save while the first load is in flight and marks a prior draft stale', async () => {
     const memory = host();
     await memory.drafts.put('book', {
@@ -329,6 +363,49 @@ describe('SE-SESSION-1.2: causal save coverage', () => {
     expect(loaded.ok && loaded.value.content.worksheets[0].data).toEqual([['2']]);
   });
 
+  it('SE-SESSION-1.2: cancels a pending retry when the session closes', async () => {
+    vi.useFakeTimers();
+    const memory = host();
+    const save = vi.fn<WorkbookStoreAdapter['save']>(async () => ({
+      ok: false,
+      error: { kind: 'unavailable' },
+    }));
+    const session = createWorkbookSession({
+      workbookId: 'book',
+      workbooks: { ...memory.workbooks, save },
+      autosaveDelay: 10,
+    });
+    await session.ready;
+    change(session, 'pending');
+    await vi.advanceTimersByTimeAsync(10);
+    const joined = session.flush().catch((error: unknown) => error);
+    session.close();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(await joined).toMatchObject({ message: 'The workbook session has closed.' });
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('SE-SESSION-1.2: finishes unavailable autosaves within the retry window', async () => {
+    vi.useFakeTimers();
+    const memory = host();
+    const save = vi.fn<WorkbookStoreAdapter['save']>(async () => ({
+      ok: false,
+      error: { kind: 'unavailable' },
+    }));
+    const session = createWorkbookSession({
+      workbookId: 'book',
+      workbooks: { ...memory.workbooks, save },
+      autosaveDelay: 10,
+    });
+    await session.ready;
+    change(session, 'pending');
+    await vi.advanceTimersByTimeAsync(30_010);
+    expect(session.status()).toMatchObject({ phase: 'error', dirty: true });
+    expect(save.mock.calls.length).toBeGreaterThan(1);
+    expect(vi.getTimerCount()).toBe(0);
+    session.close();
+  });
+
   it('stops on a manual save failure and on a conflict, then keeps mine or takes the stored one', async () => {
     const memory = host();
     const session = createWorkbookSession({
@@ -417,6 +494,153 @@ describe('SE-SESSION-1.2: causal save coverage', () => {
 });
 
 describe('SE-SESSION-1.3: drafts across a reload', () => {
+  it('opens the stored workbook when the optional recovery reader throws', async () => {
+    const memory = host();
+    const session = createWorkbookSession({
+      ...memory,
+      workbookId: 'book',
+      drafts: {
+        ...memory.drafts,
+        get: () => {
+          throw new Error('Draft store unavailable');
+        },
+      },
+    });
+    expect(await session.ready).toBe(true);
+    expect(session.status().phase).toBe('saved');
+    expect(session.draft()).toBeNull();
+    session.close();
+  });
+  it('keeps a later draft on the revision produced by an earlier save', async () => {
+    vi.useFakeTimers();
+    const memory = host();
+    const { store, held } = heldStore(memory.workbooks);
+    const options = {
+      workbookId: 'book',
+      drafts: memory.drafts,
+      autosaveDelay: Infinity,
+      draftDelay: 5,
+    };
+    const session = createWorkbookSession({ ...options, workbooks: store });
+    await session.ready;
+    change(session, 'first');
+    const saving = session.save();
+    change(session, 'second');
+    await vi.advanceTimersByTimeAsync(5);
+    expect(await memory.drafts.get('book')).toMatchObject({ value: { baseRevision: 'r1' } });
+    await held[0].answer();
+    await saving;
+    session.close();
+    const next = createWorkbookSession({ ...options, workbooks: memory.workbooks });
+    await next.ready;
+    expect(next.draft()).toMatchObject({ baseRevision: 'r2', stale: false });
+    expect(next.restoreDraft()).toBe(true);
+    await next.save();
+    expect(await memory.workbooks.load('book')).toMatchObject({
+      value: { content: createWorkbook([['second']]) },
+    });
+    next.close();
+  });
+
+  it('accepts receipts only for real editor transaction IDs after draft restoration', async () => {
+    const memory = host();
+    await memory.drafts.put('book', {
+      content: createWorkbook([['recovered']]),
+      baseRevision: 'r1',
+      savedAt: 'now',
+    });
+    const session = createWorkbookSession({
+      ...memory,
+      workbookId: 'book',
+      autosaveDelay: Infinity,
+    });
+    await session.ready;
+    expect(session.restoreDraft()).toBe(true);
+    session.acknowledge('draft:1');
+    expect(session.status().dirty).toBe(true);
+    change(session, 'new edit', 'draft:1');
+    session.acknowledge('draft:1');
+    expect(session.status().dirty).toBe(false);
+    session.close();
+  });
+
+  it('keeps the active recovery draft when dismissing a previous visit’s offer', async () => {
+    vi.useFakeTimers();
+    const memory = host();
+    await memory.drafts.put('book', {
+      content: createWorkbook([['previous']]),
+      baseRevision: 'r1',
+      savedAt: 'earlier',
+    });
+    const session = createWorkbookSession({
+      ...memory,
+      workbookId: 'book',
+      autosaveDelay: Infinity,
+      draftDelay: 1,
+    });
+    await session.ready;
+    change(session, 'new edit');
+    await vi.advanceTimersByTimeAsync(1);
+    session.discardDraft();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(await memory.drafts.get('book')).toMatchObject({
+      value: { content: createWorkbook([['new edit']]) },
+    });
+    expect(session.draft()).toBeNull();
+    session.close();
+  });
+
+  it('prevents a closed session from clearing recovery data for its successor', async () => {
+    const memory = host();
+    await memory.drafts.put('book', {
+      content: createWorkbook([['old']]),
+      baseRevision: 'r1',
+      savedAt: 'earlier',
+    });
+    const session = createWorkbookSession({
+      ...memory,
+      workbookId: 'book',
+      autosaveDelay: Infinity,
+    });
+    await session.ready;
+    change(session, 'old edit', 'old-id');
+    session.close();
+    const fresh = {
+      content: createWorkbook([['new session']]),
+      baseRevision: 'r1',
+      savedAt: 'later',
+    };
+    await memory.drafts.put('book', fresh);
+    session.acknowledge('old-id');
+    session.discardDraft();
+    await Promise.resolve();
+    expect(await memory.drafts.get('book')).toEqual({ ok: true, value: fresh });
+  });
+
+  it('does not enqueue a draft after a change subscriber closes the session', async () => {
+    vi.useFakeTimers();
+    const memory = host();
+    const session = createWorkbookSession({
+      ...memory,
+      workbookId: 'book',
+      autosaveDelay: Infinity,
+      draftDelay: 1,
+    });
+    await session.ready;
+    session.subscribe(() => {
+      if (session.status().dirty) session.close();
+    });
+    change(session, 'old session');
+    const fresh = {
+      content: createWorkbook([['new session']]),
+      baseRevision: 'r1',
+      savedAt: 'later',
+    };
+    await memory.drafts.put('book', fresh);
+    await vi.advanceTimersByTimeAsync(5);
+    expect(await memory.drafts.get('book')).toEqual({ ok: true, value: fresh });
+  });
+
   it('keeps the recovery draft after an immediate failed flush and uses the actual edit base', async () => {
     vi.useFakeTimers();
     const memory = host();
@@ -479,6 +703,50 @@ describe('SE-SESSION-1.3: drafts across a reload', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(await memory.drafts.get('book')).toEqual({ ok: true, value: null });
     session.close();
+  });
+
+  it('orders recovery across sessions sharing the same adapter and workbook', async () => {
+    vi.useFakeTimers();
+    const memory = createMemoryHost({
+      workbooks: { book: createWorkbook(), other: createWorkbook() },
+    });
+    let release = () => {};
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const put = vi.fn<typeof memory.drafts.put>(async (id, draft) => {
+      const result = await memory.drafts.put(id, draft);
+      await blocked;
+      return result;
+    });
+    const drafts = { ...memory.drafts, put };
+    const options = {
+      workbooks: memory.workbooks,
+      drafts,
+      workbookId: 'book',
+      autosaveDelay: Infinity,
+      draftDelay: 1,
+    };
+    const first = createWorkbookSession(options);
+    await first.ready;
+    change(first, 'old', 'first');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(put).toHaveBeenCalledTimes(1);
+    await first.save();
+    first.close();
+    const second = createWorkbookSession(options);
+    const unrelated = createWorkbookSession({ ...options, workbookId: 'other' });
+    expect(await unrelated.ready).toBe(true);
+    unrelated.close();
+    release();
+    expect(await second.ready).toBe(true);
+    expect(second.draft()).toBeNull();
+    change(second, 'new recovery data', 'second');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await drafts.get('book')).toMatchObject({
+      value: { content: createWorkbook([['new recovery data']]) },
+    });
+    second.close();
   });
 
   it('keeps unsaved content, offers it to the next session and clears it once saved', async () => {

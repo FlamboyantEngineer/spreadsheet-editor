@@ -198,10 +198,14 @@ function focusOnPress(context: GridSurfaceContext, event: PointerEvent<Surface>)
 }
 
 function pointerDown(context: GridSurfaceContext, event: PointerEvent<Surface>) {
-  if (context.resize.start(event)) return;
+  if (
+    context.picking.current ||
+    context.selectionPublication.dragging ||
+    context.resize.start(event)
+  )
+    return;
   if (event.button === 0 && !context.latest.current.pickingFormula && !context.inCell.current) {
-    context.draggingSelection.current = true;
-    context.selectionPublication.start();
+    context.selectionPublication.start(event.pointerId);
   }
   focusOnPress(context, event);
   if (!context.latest.current.pickingFormula || event.button !== 0 || !event.isTrusted) return;
@@ -209,7 +213,13 @@ function pointerDown(context: GridSurfaceContext, event: PointerEvent<Surface>) 
   if (!cell) return;
   event.preventDefault();
   event.stopPropagation();
-  context.picking.current = { x1: cell.x, y1: cell.y, x2: cell.x, y2: cell.y };
+  context.picking.current = {
+    pointerId: event.pointerId,
+    x1: cell.x,
+    y1: cell.y,
+    x2: cell.x,
+    y2: cell.y,
+  };
   event.currentTarget.setPointerCapture(event.pointerId);
 }
 
@@ -233,27 +243,28 @@ function pointerMove(context: GridSurfaceContext, view: SurfaceView, event: Poin
       y = event.clientY - base.top - Number(view.clip.top ?? 0);
     view.setHoveredPeer(hoveredFrame(view.frames, { x, y })?.key ?? null);
   }
-  if (!context.picking.current) return;
+  if (context.picking.current?.pointerId !== event.pointerId) return;
   const cell = pickCell(context, event);
   if (cell) context.picking.current = { ...context.picking.current, x2: cell.x, y2: cell.y };
 }
 
-function endDrag(context: GridSurfaceContext) {
-  context.draggingSelection.current = false;
-  context.selectionPublication.finish();
-}
-
 function pointerUp(context: GridSurfaceContext, event: PointerEvent<Surface>) {
-  endDrag(context);
+  context.selectionPublication.finish(event.pointerId);
   if (context.resize.finish(event)) return;
   const picked = context.picking.current;
-  if (!picked) return;
+  if (picked?.pointerId !== event.pointerId) return;
   event.preventDefault();
   event.stopPropagation();
   if (context.inCell.current) context.native.insert(selectionAddress(picked));
   else context.latest.current.onFormulaReference?.(selectionAddress(picked));
   context.picking.current = null;
   event.currentTarget.releasePointerCapture(event.pointerId);
+}
+
+function cancelPointer(context: GridSurfaceContext, pointerId: number) {
+  context.selectionPublication.finish(pointerId);
+  context.resize.cancelPointer(pointerId);
+  if (context.picking.current?.pointerId === pointerId) context.picking.current = null;
 }
 
 /** The surface's event handlers, over the shared grid context. */
@@ -282,11 +293,9 @@ export function useSurfaceHandlers(context: GridSurfaceContext, view: SurfaceVie
     onPointerMove: (event: PointerEvent<Surface>) => pointerMove(context, view, event),
     onPointerUp: (event: PointerEvent<Surface>) => pointerUp(context, event),
     onPointerLeave: () => view.setHoveredPeer(null),
-    onPointerCancel: () => {
-      endDrag(context);
-      context.resize.cancel();
-      context.picking.current = null;
+    onPointerCancel: (event: PointerEvent<Surface>) => cancelPointer(context, event.pointerId),
+    onLostPointerCapture: (event: PointerEvent<Surface>) => {
+      if (event.target === event.currentTarget) cancelPointer(context, event.pointerId);
     },
-    onLostPointerCapture: () => endDrag(context),
   };
 }

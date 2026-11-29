@@ -47,22 +47,28 @@ function useGridTeardown(refs: GridRefs) {
   );
 }
 
-/** Ends a selection drag when the window blurs or any pointer is released. */
+/** Ends a selection drag when the window blurs or its pointer is released. */
 function useSelectionRelease(context: GridContext) {
   const { selectionPublication } = context;
   useEffect(() => {
-    const finish = () => {
-      context.draggingSelection.current = false;
-      selectionPublication.finish();
+    const finish = (event?: PointerEvent) => {
+      selectionPublication.finish(event?.pointerId);
       context.scheduleReferences();
     };
-    const stop = context.latest.current.subscribeWindowBlur?.(finish);
-    if (!stop) window.addEventListener('blur', finish);
+    const onBlur = () => {
+      const picked = context.picking.current;
+      context.picking.current = null;
+      if (picked && context.surface.current?.hasPointerCapture(picked.pointerId))
+        context.surface.current.releasePointerCapture(picked.pointerId);
+      finish();
+    };
+    const stop = context.latest.current.subscribeWindowBlur?.(onBlur);
+    if (!stop) window.addEventListener('blur', onBlur);
     window.addEventListener('pointerup', finish);
     window.addEventListener('pointercancel', finish);
     return () => {
       stop?.();
-      window.removeEventListener('blur', finish);
+      window.removeEventListener('blur', onBlur);
       window.removeEventListener('pointerup', finish);
       window.removeEventListener('pointercancel', finish);
       selectionPublication.dispose();

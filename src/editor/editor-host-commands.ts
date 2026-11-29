@@ -1,11 +1,29 @@
-import { calculationCellKey } from '../calculation/publication.js';
+import {
+  calculationCellKey,
+  type ExternalCalculationSnapshot,
+} from '../calculation/publication.js';
 import { createDocumentInsertion } from '../document/insertion.js';
 import { createDocumentTable } from '../document/table-capture.js';
 import { hasAuthoredInput } from '../model/authored-cell.js';
 import { selectionAddress } from '../model/editing.js';
-import { assertWorkbook, copyWorkbook, type Workbook } from '../model/workbook.js';
+import { assertWorkbook, copyWorkbook, type Workbook, type Worksheet } from '../model/workbook.js';
 import type { EditorCore } from './editor-core.js';
 import { replaceWorkbookChange } from './editor-transactions.js';
+
+/** Checks an authored value through the publication and an empty cell through its status. */
+export function documentCellReady(
+  sheet: Worksheet,
+  calculation: EditorCore['display']['calculation'],
+  states: ExternalCalculationSnapshot['cellStates'],
+) {
+  return (x: number, y: number) => {
+    const key = calculationCellKey(sheet.id, x, y);
+    return (
+      calculation.readyCells.has(key) ||
+      (!hasAuthoredInput(sheet, x, y) && (states?.[key] ?? calculation.status) === 'ready')
+    );
+  };
+}
 
 /** Captures the canonical publication and checks each source cell as it is projected. */
 function insertTable({ props, workbook, sheet, selection, display }: EditorCore) {
@@ -14,17 +32,13 @@ function insertTable({ props, workbook, sheet, selection, display }: EditorCore)
     throw new Error('A document table needs current calculation results.');
   const cellStates =
     props.calculation?.mode === 'external' ? props.calculation.snapshot?.cellStates : undefined;
+  const ready = documentCellReady(sheet, calculation, cellStates);
   return createDocumentTable(workbook, calculation.result, {
     sheetId: sheet.id,
     range: selectionAddress(selection),
     display: props.display,
     assertReady(x, y) {
-      const key = calculationCellKey(sheet.id, x, y);
-      if (
-        !calculation.readyCells.has(key) &&
-        (hasAuthoredInput(sheet, x, y) || (cellStates?.[key] ?? calculation.status) !== 'ready')
-      )
-        throw new Error('Every inserted cell must have a current ready result.');
+      if (!ready(x, y)) throw new Error('Every inserted cell must have a current ready result.');
     },
   });
 }
@@ -56,12 +70,19 @@ export async function refreshData(core: EditorCore, selected = false) {
 /** Replaces the workbook with one the host imported, unless it changed meanwhile. */
 export async function importExcel(core: EditorCore) {
   const { props } = core;
-  if (!core.canEdit || !props.onImportXlsx) return;
+  if (!core.canEdit || !props.onImportXlsx || props.features?.import === false) return;
   const draft = core.draftRef.current;
   const nativeDraft = core.nativeDraftRef.current;
   const imported = await props.onImportXlsx();
   if (!imported) return;
-  if (!core.alive.current || !core.live.current.canEdit) return;
+  const current = core.live.current;
+  if (
+    !core.alive.current ||
+    !current.canEdit ||
+    current.props.features?.import === false ||
+    current.actorId !== core.actor.id
+  )
+    return;
   if (
     core.latestWorkbook.current !== core.workbook ||
     core.draftRef.current !== draft ||

@@ -118,7 +118,7 @@ function applyWorksheet(
     restoreGridScroll(viewport, scroll, { from: previousScale, to: scale });
   refreshGridRowWindow(sheet);
   paint(api, props, context.setPortals);
-  if (!zoomOnly && !context.draggingSelection.current)
+  if (!zoomOnly && !context.selectionPublication.dragging)
     selectGridRange(context, props.selection, false);
   context.scheduleReferences();
 }
@@ -144,7 +144,7 @@ function followSelection(context: SyncContext, props: WorkbookGridProps) {
     next = props.selection;
   if (
     context.handle.current &&
-    !context.draggingSelection.current &&
+    !context.selectionPublication.dragging &&
     (current.x1 !== next.x1 ||
       current.y1 !== next.y1 ||
       current.x2 !== next.x2 ||

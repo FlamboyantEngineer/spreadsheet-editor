@@ -308,3 +308,25 @@ describe('SE-REVIEW-7.1: conversation and reviewer overlay contracts', () => {
     expect(original.comments).toBeUndefined();
   });
 });
+
+it('SE-REVIEW-2.1: reordering JSON fields neither proposes a change nor invalidates a cell or structural decision', () => {
+  const base = createWorkbook([['10']]);
+  base.worksheets[0].formats = { A1: { kind: 'number', decimals: 2 } };
+  const equivalent = copyWorkbook(base);
+  equivalent.worksheets[0].formats = { A1: { decimals: 2, kind: 'number' } };
+  const proposal = (proposed: typeof base) =>
+    proposeWorkbookChange(base, { proposed, summary: 'Review change' }, stamp('p'));
+  expect(proposal(equivalent).suggestions).toBeUndefined();
+  const renamed = copyWorkbook(base);
+  renamed.worksheets[0].name = 'Data';
+  for (const edited of [renamed, writeCells(base, [['12']], { sheetId: 'sheet-1', x: 0, y: 0 })]) {
+    const suggested = proposal(edited);
+    suggested.worksheets[0].formats = equivalent.worksheets[0].formats;
+    const accepted = decideSuggestion(
+      suggested,
+      { id: 'p', decision: 'accepted' },
+      stamp('accept'),
+    );
+    expect(accepted.worksheets[0]).toMatchObject(edited.worksheets[0]);
+  }
+});

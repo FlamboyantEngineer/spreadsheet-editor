@@ -189,7 +189,19 @@ describe('SE-CHROME-2.1: structure and exact formula text', () => {
   it('round-trips multiline CSV and clipboard text without converting numeric strings', () => {
     const rows = [['1E-25', '0.9999999999999999999999999', 'line\none', 'a,b', '"quoted"']];
     expect(parseDelimited(serializeDelimited(rows, ','), ',')).toEqual(rows);
+    for (const delimiter of [',', '\t']) {
+      const withBlankRows = [['data'], [''], ['']];
+      expect(parseDelimited(serializeDelimited(withBlankRows, delimiter), delimiter)).toEqual(
+        withBlankRows,
+      );
+    }
     expect(parseDelimited('1E-25\t=1-A1\r\n')).toEqual([['1E-25', '=1-A1']]);
+  });
+  it('SE-HOST-MODEL-3.1: a final line terminator does not consume the clipboard cell budget', () => {
+    const row = Array.from({ length: 500 }, () => '1').join('\t');
+    const text = Array.from({ length: 500 }, () => row).join('\n');
+    expect(parseDelimited(text + '\r\n')).toHaveLength(500);
+    expect(() => parseDelimited(text + '\n1')).toThrow('cell limit');
   });
   it('SE-CHROME-2.1: reads, rewrites, renames and deletes sheet names outside ASCII', () => {
     const workbook = createWorkbook([['=Données!A2*2', '=Δ_1!A1']]);

@@ -1,5 +1,43 @@
 import { expect, test } from '@playwright/test';
 
+test('SE-LABS-3.1: a delayed table preview cannot replace a newer live insertion', async ({
+  page,
+}) => {
+  await page.goto('/full.html');
+  await page.getByRole('button', { name: 'Calculate on server', exact: true }).click();
+  await expect(page.getByRole('status', { name: 'Calculation status' })).toHaveText(
+    'Calculated on server',
+  );
+  let release!: () => void;
+  const delay = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    '**/api/calculate',
+    async (route) => {
+      const response = await route.fetch();
+      await delay;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  const tableButton = page.getByRole('button', { name: 'Preview full table' });
+  const [tableRequest] = await Promise.all([
+    page.waitForRequest('**/api/calculate'),
+    tableButton.click(),
+  ]);
+  const live = page.getByRole('region', { name: 'Inserted live spreadsheet' });
+  try {
+    await page.getByRole('button', { name: 'Preview live spreadsheet' }).click();
+    await expect(live).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect.poll(() => tableRequest.failure()).not.toBeNull();
+  await expect(tableButton).toBeEnabled();
+  await expect(live).toBeVisible();
+});
+
 test('SE-UI-1.1: exact examples render in the real grid without browser errors', async ({
   page,
 }) => {

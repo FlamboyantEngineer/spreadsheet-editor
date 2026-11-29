@@ -4,7 +4,11 @@ import { Banner } from '@flamboyantengineer/ui-components/banner';
 import { Button } from '@flamboyantengineer/ui-components/button';
 import { InlineError } from '@flamboyantengineer/ui-components/inline-error';
 import { VisuallyHidden } from '@flamboyantengineer/ui-components/visually-hidden';
+import { useMemo } from 'react';
+import { isDocumentTableReady } from '../document/table-capture.js';
 import type { WorkbookVersion } from '../host/adapters.js';
+import { selectionAddress, selectionFitsCellLimit } from '../model/editing.js';
+import { documentCellReady } from './editor-host-commands.js';
 import type { SpreadsheetEditorController } from './use-editor.js';
 
 type EditorProps = { editor: SpreadsheetEditorController };
@@ -135,6 +139,18 @@ export function EditorNotices({ editor: e }: EditorProps) {
 
 /** The host's insertion commands for the selected cells. */
 export function InsertionActions({ editor: e }: EditorProps) {
+  const { sheet, selection, draftCell, calculation } = e;
+  const states =
+    e.props.calculation?.mode === 'external' ? e.props.calculation.snapshot?.cellStates : undefined;
+  const ready = useMemo(() => {
+    if (draftCell || !calculation.result || !selectionFitsCellLimit(selection)) return false;
+    if (!states) return calculation.status === 'ready';
+    return isDocumentTableReady(
+      sheet,
+      selectionAddress(selection),
+      documentCellReady(sheet, calculation, states),
+    );
+  }, [draftCell, calculation, states, sheet, selection]);
   return (
     <div
       className="se-editor__insertion"
@@ -142,10 +158,7 @@ export function InsertionActions({ editor: e }: EditorProps) {
       aria-label="Insert selected cells"
       onFocusCapture={() => e.grid.current?.releaseKeyboard()}
     >
-      <Button
-        onPress={() => e.attempt(() => e.insert('table'))}
-        isDisabled={e.draftDirty || e.calculation.pending || !!e.calculation.error}
-      >
+      <Button onPress={() => e.attempt(() => e.insert('table'))} isDisabled={!ready}>
         Insert as document table
       </Button>
       <Button onPress={() => e.attempt(() => e.insert('spreadsheet'))}>

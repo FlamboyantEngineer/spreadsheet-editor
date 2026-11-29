@@ -11,7 +11,7 @@ Version-1 workbooks may carry comment threads. Their records take the document e
 - A resolved thread records `resolvedBy` (a person id) and `resolvedAt`; reopening clears both.
 - A thread that discusses a suggestion names it in `suggestion`. Once the suggestion is decided, the thread is resolved and records `decision` as `{ decision: 'accept' | 'reject', suggestion, by, at }`.
 
-Comments stay in the workbook JSON; there is no separate comment store. Records store person ids only. The editor names people through the host's `identity` adapter (`resolvePeople`), and an id the adapter does not know is shown as the id itself (SE-REVIEW-1.1). Suggestions keep their recorded author name, since they become cell provenance on acceptance.
+Comments stay in the workbook JSON; there is no separate comment store. Records store person ids only. The editor names people through the host's `identity` adapter (`resolvePeople`), and an id the adapter does not know is shown as the id itself (SE-REVIEW-1.1). Person ids are opaque, including any embedded whitespace. The editor resolves names again when the host replaces its identity adapter. Suggestions keep their recorded author name, since they become cell provenance on acceptance.
 
 The UI shall use shared CommentThread, CommentThreadReply, CommentComposer, Attribution and ReactionBar components. Threads support creation, replies, author-only edit/delete, reactions, resolve/reopen, open/resolved/all filtering, navigation and cell markers. Invalid imported ids, states, dates, decisions or reaction lists are rejected, and so are threads in the earlier `posts`/`resolved` shape.
 
@@ -25,7 +25,7 @@ Verification: `src/model/review.test.ts`, `src/editor/host-integration.test.tsx`
 
 ### SE-REVIEW-2.1 - Proposals and decisions
 
-Reviewing shall stage cell, paste, formula and formatting changes as suggestions, preserving canonical data and calculations until acceptance while privately calculating the local reviewer’s preview. Each proposal carries its author/time, original/proposed values or structural snapshots and a pending/accepted/rejected status. Decisions retain actor/time metadata. Rejection leaves data unchanged; acceptance verifies every affected baseline before applying, and reports a conflict without partial writes if data or formatting diverged. Structural acceptance moves current comments, including comments added after the proposal, by the recorded structural operation.
+Reviewing shall stage cell, paste, formula and formatting changes as suggestions, preserving canonical data and calculations until acceptance while privately calculating the local reviewer’s preview. Each proposal carries its author/time, original/proposed values or structural snapshots and a pending/accepted/rejected status. Decisions retain actor/time metadata. Rejection leaves data unchanged; acceptance verifies every affected baseline before applying, and reports a conflict without partial writes if data or formatting diverged. Equivalent JSON object key orderings leave the proposal and its baseline unchanged. Structural acceptance moves current comments, including comments added after the proposal, by the recorded structural operation.
 
 Deleted anchors shall mark proposals outdated and disable acceptance. Already decided proposals cannot be applied again. The side pane shows before/after values or formatting/structure summaries, filters by decision state and navigates to affected cells. Pending proposals mark their cells. Normal document tables project canonical calculated values; live spreadsheet insertions retain pending review state.
 
@@ -49,13 +49,13 @@ Verification: `e2e/full-editor.spec.ts` (SE-REVIEW-5.1, SE-REVIEW-7.1), existing
 
 Ordinary comments support range or workbook scope; a new range thread must not duplicate an overlapping unresolved ordinary comment. The shared Popover renders cell discussions; the Comments pane provides compact newest-first comment/suggestion navigation with status and mine filters. `initialCommentId` and `getCommentLink` connect host deep links without fixed package URLs. Replies share drafts between views; cancel clears them. All cells in a comment range receive presentation markers; suggestion discussions do not count as ordinary comment corners.
 
-A proposal creates one linked discussion. Same-author pending proposals with identical changed targets coalesce, preserving the original baseline. Authoring displays canonical cells; Reviewing displays only the current actor’s pending overlay. Acceptance/rejection resolves the linked thread with a decision and retains original-author provenance for accepted values. Structural proposal serialization remains readable for earlier version-1 workbooks, but the UI requires Authoring for structure, resize, merge, Save and decisions. Review-only host permissions clamp the mode accordingly. Server authorization remains the host’s responsibility.
+A proposal creates one linked discussion. Same-author pending proposals with identical changed targets coalesce, preserving the original baseline. Authoring displays canonical cells; Reviewing displays only the current actor’s pending overlay. Acceptance/rejection resolves the linked thread with a decision and retains original-author provenance for accepted values. Structural proposal serialization remains readable for earlier version-1 workbooks, but the UI requires Authoring for structure, resize, merge, Save and decisions. Review-only host permissions clamp the mode accordingly. Local undo and redo follow the actor and capability of the original command. A reader can undo their own proposal in Reviewing, while a canonical edit requires Authoring. Server authorization remains the host’s responsibility.
 
 Built-in comment entries are plain text. Host organizational mentions, group expansion, notifications, rich composers and centralized comment APIs remain integrations; hosts may replace the Comments pane.
 
 Implementation: `src/model/review.ts`, `src/editor/review-panels.tsx`, `src/editor/use-comments.ts`.
 
-Verification: `src/model/review.test.ts`, `src/editor/editor-lifecycle.test.tsx`, `e2e/full-editor.spec.ts`.
+Verification: `src/model/review.test.ts`, `src/editor/editor-lifecycle.test.tsx`, `src/editor/history.test.ts`, `e2e/full-editor.spec.ts`.
 
 ## SE-REVIEW-8 - Canonical input baselines
 

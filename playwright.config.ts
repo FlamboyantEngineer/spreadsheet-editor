@@ -1,11 +1,12 @@
 import { existsSync } from 'node:fs';
 import { defineConfig } from '@playwright/test';
+const labs = new URL('http://127.0.0.1:4173');
 export default defineConfig({
   testDir: 'e2e',
   workers: 1,
   timeout: 30_000,
   use: {
-    baseURL: 'http://127.0.0.1:4173',
+    baseURL: labs.origin,
     headless: true,
     launchOptions: {
       executablePath:
@@ -15,8 +16,8 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: 'npm run labs -- --strict-port',
-    url: 'http://127.0.0.1:4173',
+    command: `npm run labs -- --strict-port --host ${labs.hostname} --port ${labs.port}`,
+    url: labs.origin,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
   },

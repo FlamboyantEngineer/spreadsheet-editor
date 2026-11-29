@@ -260,11 +260,16 @@ export function windowGridRows(
     if (state.rows !== engine.rows) resetGridRowWindow(engine);
     else {
       if (!state.offsets) sizeSpacers(engine, state);
-      place(engine, state, wanted(engine, state));
+      const span = wanted(engine, state);
+      if (span[0] !== state.start || span[1] !== state.end) place(engine, state, span);
     }
   };
   viewport.addEventListener('scroll', update, { passive: true });
+  const Resize = viewport.ownerDocument.defaultView?.ResizeObserver;
+  const observer = Resize && new Resize(update);
+  observer?.observe(viewport);
   return () => {
+    observer?.disconnect();
     viewport.removeEventListener('scroll', update);
     windows.delete(engine);
   };

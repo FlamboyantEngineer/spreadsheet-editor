@@ -62,7 +62,7 @@ function dataRange(sheet: Worksheet): string {
   return `A1:${formatSpreadsheetAddress(width - 1, Math.max(1, sheet.data.length) - 1)}`;
 }
 
-function insertionRange(sheet: Worksheet, address: string | undefined): SpreadsheetRange {
+function insertionRange(sheet: Worksheet, address: string | undefined): SpreadsheetRange | null {
   const range = parseSpreadsheetRange(address ?? dataRange(sheet));
   if (
     !range ||
@@ -70,7 +70,7 @@ function insertionRange(sheet: Worksheet, address: string | undefined): Spreadsh
     range.end.y >= maxRows ||
     (range.end.x - range.start.x + 1) * (range.end.y - range.start.y + 1) > maxTableCells
   )
-    throw new RangeError('Invalid insertion range.');
+    return null;
   return range;
 }
 
@@ -82,7 +82,9 @@ export function resolveDocumentSelection(
   const sheetIndex = workbook.worksheets.findIndex((sheet) => sheet.id === sheetId);
   if (sheetIndex < 0) throw new RangeError('Unknown worksheet.');
   const sheet = workbook.worksheets[sheetIndex];
-  return { sheet, sheetIndex, range: insertionRange(sheet, range) };
+  const selected = insertionRange(sheet, range);
+  if (!selected) throw new RangeError('Invalid insertion range.');
+  return { sheet, sheetIndex, range: selected };
 }
 
 const cellIndex = (x: number, y: number) => y * maxColumns + x;
@@ -107,6 +109,32 @@ function addMerge(
     layout.set(key, { x, y, colspan: right - left + 1, rowspan: bottom - top + 1 });
 }
 
+/** Iterates the actual value sources of each projected row, including clipped merge anchors. */
+function tableSources(sheet: Worksheet, range: SpreadsheetRange) {
+  const merges = new Map<number, MergeCell | null>();
+  for (const merge of Object.entries(sheet.mergeCells ?? {})) addMerge(merges, range, merge);
+  return function* rowSources(y: number) {
+    for (let x = range.start.x; x <= range.end.x; x++) {
+      const merge = merges.get(cellIndex(x, y));
+      if (merge !== null) yield merge ?? { x, y, colspan: 1, rowspan: 1 };
+    }
+  };
+}
+
+/** Whether every source value used in this table selection is ready. */
+export function isDocumentTableReady(
+  sheet: Worksheet,
+  address: string,
+  ready: (x: number, y: number) => boolean,
+) {
+  const range = insertionRange(sheet, address);
+  if (!range) return false;
+  const rowSources = tableSources(sheet, range);
+  for (let y = range.start.y; y <= range.end.y; y++)
+    for (const cell of rowSources(y)) if (!ready(cell.x, cell.y)) return false;
+  return true;
+}
+
 function tableRows(
   sheet: Worksheet,
   values: CalculationResult['worksheets'][number]['values'],
@@ -118,20 +146,11 @@ function tableRows(
     range: SpreadsheetRange;
   },
 ): DocumentTableCell[][] {
-  const merges = new Map<number, MergeCell | null>();
-  for (const merge of Object.entries(sheet.mergeCells ?? {})) addMerge(merges, range, merge);
+  const rowSources = tableSources(sheet, range);
   const rows: DocumentTableCell[][] = [];
   for (let y = range.start.y; y <= range.end.y; y++) {
     const row: DocumentTableCell[] = [];
-    for (let x = range.start.x; x <= range.end.x; x++) {
-      const merge = merges.get(cellIndex(x, y));
-      if (merge === null) continue;
-      const {
-        x: sourceX,
-        y: sourceY,
-        colspan,
-        rowspan,
-      } = merge ?? { x, y, colspan: 1, rowspan: 1 };
+    for (const { x: sourceX, y: sourceY, colspan, rowspan } of rowSources(y)) {
       assertReady?.(sourceX, sourceY);
       const format = sheet.formats?.[formatSpreadsheetAddress(sourceX, sourceY)];
       row.push({

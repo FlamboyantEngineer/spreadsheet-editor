@@ -84,7 +84,7 @@ Verification: `src/host/memory-host.test.ts`
 
 ### SE-ADAPTERS-3.3 - People lookup
 
-The in-memory identity adapter shall know the reader and `options.people`, find people whose names contain the query, ignoring case and surrounding spaces, and resolve people by id in the order asked, leaving out unknown ids.
+The in-memory identity adapter shall keep a copy of the reader and `options.people`, find people whose names contain the query, ignoring case and surrounding spaces, and resolve people by id in the order asked, leaving out unknown ids. Repeated lookup IDs keep their positions and duplicate directory IDs resolve to their first match.
 
 Implementation: `src/host/memory-host.ts`
 Verification: `src/host/memory-host.test.ts`
@@ -139,7 +139,7 @@ Verification: `src/editor/host-integration.test.tsx`, `src/model/presence.test.t
 
 ### SE-ADAPTERS-5.1 - The editor's versions
 
-Given a `versions` adapter, a `workbookId` and the `history` capability, the history pane shall list the workbook's versions while it is open, newest first, each with who saved it (named through the identity adapter, the id otherwise), when, and its name or "Saved automatically". It lists them again when the store reports a change and on Refresh, shows only the latest answer, and shows a failed list as an error. Without the adapter or the capability the pane shows the session's editing history instead, including when the host removes history access while the pane is open.
+Given a `versions` adapter, a `workbookId` and the `history` capability, the history pane shall list the workbook's versions while it is open, newest first, each with who saved it (named through the identity adapter, the id otherwise), when, and its name or "Saved automatically". It lists them again when the store reports a change and on Refresh, shows only the latest answer from the current store, and shows a failed list as an error. Closing the pane cancels its list request and stops further refresh requests. Without the adapter or the capability the pane shows the session's editing history instead, including when the host removes history access while the pane is open.
 
 Viewing a version (its context menu) shall commit the active draft and flush the session first, and stay on the current workbook when that fails or a newer change is unsaved. The editor then loads the version's content and shows it in place of the workbook, read-only whatever the capabilities, with a `.se-editor__historical` banner naming the version and a button back to the current workbook. A failed load is shown as a notice. Version actions recheck the relevant capability after a pending flush, and a version load that finishes after history access is removed leaves the current workbook open. The handle's `getSnapshot` returns the workbook shown.
 

@@ -7,18 +7,17 @@ import {
   selectionCells,
   type SheetRange,
 } from './editing.js';
-import { extendWorksheetIdentities } from './extent.js';
 import { translateFormulaReferences } from './formula-references.js';
 import { equal } from './operation-delta.js';
 import { type AuthoredCellState, authoredCellState } from './operations.js';
 import { formatSpreadsheetAddress } from './spreadsheet-addressing.js';
 import {
-  assertWorkbook,
   type CellInput,
   copyWorkbook,
   DEFAULT_WORKBOOK_LIMITS,
   type Workbook,
 } from './workbook.js';
+import { finishWorksheetEdit } from './workbook-validation.js';
 
 export interface SpreadsheetCopy {
   text: string;
@@ -178,7 +177,5 @@ export function pasteSpreadsheetCopy(
       pasteCell(sheet, copy, position);
     }
   }
-  extendWorksheetIdentities(sheet, idFactory);
-  assertWorkbook(next);
-  return next;
+  return finishWorksheetEdit(next, sheet, idFactory);
 }

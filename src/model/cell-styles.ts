@@ -1,6 +1,7 @@
-import { extendWorksheetIdentities, type WorkbookIdFactory } from './extent.js';
+import type { WorkbookIdFactory } from './extent.js';
 import type { CellFormat } from './review.js';
 import { copyWorkbook, type Workbook } from './workbook.js';
+import { finishWorksheetEdit } from './workbook-validation.js';
 
 export function parseCellStyle(style: string | undefined): Record<string, string> {
   const properties: Record<string, string> = {};
@@ -78,6 +79,5 @@ export function formatSelectedCells(
           : {}),
       };
   }
-  extendWorksheetIdentities(sheet, idFactory);
-  return next;
+  return finishWorksheetEdit(next, sheet, idFactory);
 }

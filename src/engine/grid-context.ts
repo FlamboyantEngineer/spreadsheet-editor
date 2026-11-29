@@ -91,6 +91,8 @@ export interface GridFrame {
   colorIndex?: number;
 }
 
+type ReferenceDrag = CellSelection & { pointerId: number };
+
 /** The grid's mutable engine-side state, read by engine callbacks, effects and handlers. */
 export interface GridRefs {
   handle: RefObject<JSpreadsheetHostHandle | null>;
@@ -99,7 +101,7 @@ export interface GridRefs {
   stopRowWindow: RefObject<(() => void) | null>;
   surface: RefObject<HTMLDivElement | null>;
   /** The formula reference being dragged out, while picking one. */
-  picking: RefObject<CellSelection | null>;
+  picking: RefObject<ReferenceDrag | null>;
   /** Whether a cell's native editor is open. */
   inCell: RefObject<boolean>;
   nativeComposing: RefObject<boolean>;
@@ -116,7 +118,6 @@ export interface GridRefs {
   suppress: RefObject<boolean>;
   selecting: RefObject<boolean>;
   visualSelection: RefObject<CellSelection>;
-  draggingSelection: RefObject<boolean>;
   scrolled: RefObject<boolean>;
 }
 
@@ -129,7 +130,7 @@ export function useGridRefs(props: WorkbookGridProps, rendered: RenderedRefs): G
     focusOnMount: useRef(props.focusOnMount),
     stopBorderCopies: useRef<(() => void) | null>(null),
     stopRowWindow: useRef<(() => void) | null>(null),
-    picking: useRef<CellSelection | null>(null),
+    picking: useRef<ReferenceDrag | null>(null),
     inCell: useRef(false),
     nativeComposing: useRef(false),
     nativeCoords: useRef<{ x: number; y: number } | null>(null),
@@ -143,7 +144,6 @@ export function useGridRefs(props: WorkbookGridProps, rendered: RenderedRefs): G
     suppress: useRef(false),
     selecting: useRef(false),
     visualSelection: useRef(props.selection),
-    draggingSelection: useRef(false),
     scrolled: useRef(false),
   };
 }

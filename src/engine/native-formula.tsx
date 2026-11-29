@@ -8,6 +8,7 @@ import {
   type RefObject,
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -73,10 +74,17 @@ function hideBehindMirror(control: FormulaInput, onScroll: (left: number) => voi
 /** The function name being typed before the caret of a formula, or nothing. */
 function completionWord(value: string, prefix: string): string {
   if (!value.startsWith('=')) return '';
-  return /(?:^|[=+*/^&<>,(;\s-])([A-Za-z][A-Za-z0-9.]*)$/.exec(prefix)?.[1] ?? '';
+  return /(?:^|[=+*/^&<>,(;\s-])([A-Za-z_][A-Za-z0-9_.]*)$/.exec(prefix)?.[1] ?? '';
 }
 
 const completionText = (item: FormulaFunctionDescriptor) => item.insertText ?? item.name + '(';
+
+function matchingCompletions(catalog: FormulaFunctionDescriptor[], query: string) {
+  return catalog
+    .filter((item) => [item.name, ...(item.aliases ?? [])].some((name) => name.startsWith(query)))
+    .sort((a, b) => Number(b.name === query) - Number(a.name === query))
+    .slice(0, 12);
+}
 
 /** Completes function names in the native editor through a completion list. */
 function useFormulaCompletion(
@@ -94,10 +102,16 @@ function useFormulaCompletion(
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
   const id = useId();
-  const options = formulaFunctionCatalog(functions, includeBuiltins)
-    .filter((item) => [item.name, ...(item.aliases ?? [])].some((name) => name.startsWith(query)))
-    .sort((a, b) => Number(b.name === query) - Number(a.name === query))
-    .slice(0, 12);
+  const catalog = useMemo(
+    () => formulaFunctionCatalog(functions, includeBuiltins),
+    [functions, includeBuiltins],
+  );
+  const options = useMemo(
+    () => (open ? matchingCompletions(catalog, query) : []),
+    [catalog, open, query],
+  );
+  // A host can replace its catalog while the completion list is open.
+  const activeIndex = index >= 0 && index < options.length ? index : 0;
   function track() {
     const current = input.current;
     if (!current) return;
@@ -122,10 +136,10 @@ function useFormulaCompletion(
   }
   function onKey(event: KeyboardEvent<HTMLElement>) {
     if (!input.current || event.nativeEvent.isComposing || !open || !options.length) return;
-    if (event.key === 'ArrowDown') setIndex((index + 1) % options.length);
-    else if (event.key === 'ArrowUp') setIndex((index + options.length - 1) % options.length);
+    if (event.key === 'ArrowDown') setIndex((activeIndex + 1) % options.length);
+    else if (event.key === 'ArrowUp') setIndex((activeIndex + options.length - 1) % options.length);
     else if (event.key === 'Enter' || event.key === 'Tab')
-      insert(completionText(options[index]), true);
+      insert(completionText(options[activeIndex]), true);
     else if (event.key === 'Escape') setOpen(false);
     else return;
     event.preventDefault();
@@ -143,7 +157,7 @@ function useFormulaCompletion(
         label: item.name,
         description: `${item.signature} — ${item.description}`,
       }))}
-      activeKey={options[index]?.name ?? null}
+      activeKey={options[activeIndex]?.name ?? null}
       onActiveKeyChange={(key) => setIndex(options.findIndex((item) => item.name === key))}
       onAction={(key) => {
         const item = options.find((item) => item.name === key);

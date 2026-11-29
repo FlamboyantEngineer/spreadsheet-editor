@@ -34,3 +34,5 @@ A host may connect semantic operations to its existing shared document, supply i
 Formula descriptors advertise host capabilities without authorizing execution. Excel capabilities explicitly identify permitted host functions and captured-text policy; exports use stored operands without live resolution. Unknown functions return `#NAME?` in native calculation.
 
 [HOST-INTEGRATION.md](HOST-INTEGRATION.md) owns the public contracts. Normal CI uses portable fixtures and requires no application checkout or backend.
+
+The packed library includes the TypeScript sources referenced by its JavaScript and declaration maps, so consumers can debug and navigate to implementation code. The package check resolves those map references inside the unpacked tarball.

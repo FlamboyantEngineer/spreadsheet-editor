@@ -13,23 +13,25 @@ export function addWarningLocation(locations: string[], location: string) {
   if (locations.length < 5 && !locations.includes(location)) locations.push(location);
 }
 
-/** Warnings counted by code, with up to five distinct locations each. */
+/** Warnings counted by code and disposition, with up to five distinct locations each. */
 export function createWarnings(disposition: XlsxWarning['disposition']) {
   const warnings = new Map<string, XlsxWarning>();
   return {
     warn(warning: ReportedWarning | XlsxWarning) {
       const { code, message } = warning;
-      const entry = warnings.get(code) ?? {
+      const outcome = warning.disposition ?? disposition;
+      const key = outcome + ':' + code;
+      const entry = warnings.get(key) ?? {
         code,
         message,
-        disposition: warning.disposition ?? disposition,
+        disposition: outcome,
         count: 0,
         locations: [],
       };
       entry.count += 'count' in warning ? warning.count : 1;
       for (const location of 'locations' in warning ? warning.locations : [warning.location])
         addWarningLocation(entry.locations, location);
-      warnings.set(code, entry);
+      warnings.set(key, entry);
     },
     list: () => [...warnings.values()],
   };

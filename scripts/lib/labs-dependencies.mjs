@@ -17,6 +17,8 @@ const requiredEntries = [
   'decimal.js',
   'exceljs',
   'fflate',
+  'parse5',
+  'saxes',
 ];
 const packageName = (specifier) =>
   specifier
@@ -47,26 +49,21 @@ async function installationProblem(root, manifest, lock) {
       !expected.link &&
       (!expected.optional || Object.hasOwn(direct, location.slice(13))),
   );
-  const problems = await Promise.all(
-    required.map(async ([location, expected]) => {
-      const recorded = installed.packages?.[location];
-      if (
-        !recorded ||
-        ['version', 'resolved', 'integrity'].some((key) => expected[key] !== recorded[key])
-      )
-        return `${location.slice(13)} is missing or out of date`;
-      try {
-        const actual = await json(join(root, location, 'package.json'));
-        return actual.version === expected.version
-          ? null
-          : `${location.slice(13)} has the wrong version`;
-      } catch {
-        return `${location.slice(13)} is incomplete`;
-      }
-    }),
-  );
-  const problem = problems.find(Boolean);
-  if (problem) return problem;
+  // Opening every manifest at once can exhaust the process file limit on a healthy tree.
+  for (const [location, expected] of required) {
+    const recorded = installed.packages?.[location];
+    if (
+      !recorded ||
+      ['version', 'resolved', 'integrity'].some((key) => expected[key] !== recorded[key])
+    )
+      return `${location.slice(13)} is missing or out of date`;
+    try {
+      const actual = await json(join(root, location, 'package.json'));
+      if (actual.version !== expected.version) return `${location.slice(13)} has the wrong version`;
+    } catch {
+      return `${location.slice(13)} is incomplete`;
+    }
+  }
   // A separate process avoids retaining a broken/wrong-platform bundler in Node's import cache
   // before npm repairs it. Resolve prepared assets without importing browser-only modules.
   const entries = requiredEntries.filter((specifier) =>

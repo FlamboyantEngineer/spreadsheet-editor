@@ -54,6 +54,27 @@ test('SE-PERF-1.1: a 50,000-cell worksheet attaches only the rows near the viewp
   await expect.poll(() => cellAt(editor, 'top')).toBe(`${expected}:Item ${expected + 1}.4`);
 });
 
+test('SE-PERF-1.1: enlarging the viewport attaches newly visible rows without scrolling', async ({
+  page,
+}) => {
+  const editor = await openLarge(page);
+  const viewport = editor.locator('.jss_content');
+  const nextRow = (await attachedRows(editor)) + 5;
+  const cell = editor.locator(`td[data-x="3"][data-y="${nextRow}"]`);
+  await expect(cell).toHaveCount(0);
+  // A host can change the dock's height without moving the current scroll position.
+  await viewport.evaluate(
+    (content, height) => {
+      content.style.setProperty('height', height, 'important');
+      content.style.setProperty('max-height', 'none', 'important');
+      content.style.setProperty('min-height', height, 'important');
+    },
+    `${(nextRow + 3) * 24}px`,
+  );
+  await expect(cell).toHaveText(`Item ${nextRow + 1}.4`);
+  expect(await viewport.evaluate((content) => content.scrollTop)).toBe(0);
+});
+
 test('SE-PERF-1.1: keyboard moves past the attached rows scroll to the selected cell', async ({
   page,
 }) => {

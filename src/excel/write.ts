@@ -21,6 +21,7 @@ import type {
   XlsxReport,
 } from './contracts.js';
 import { excelValue, numericTextWarning } from './export-values.js';
+import { encodeSharedText } from './string-value.js';
 import { exportCellStyle, exportNumberFormat, numberFormatLoss } from './styles.js';
 import { createWarnings, type ReportedWarning } from './warnings.js';
 import { writeManualWorkbook } from './write-archive.js';
@@ -137,6 +138,7 @@ function writeCell(
   if (typeof cell.value === 'string') {
     const problem = excelTextProblem(cell.value);
     if (problem) throw new RangeError(`${location}: ${problem}`);
+    cell.value = encodeSharedText(cell.value);
   }
   cell.style = {
     ...exportCellStyle(parseCellStyle(sheet.style?.[address])),

@@ -33,7 +33,7 @@ function useCalculationSetup(props: SpreadsheetEditorProps, refreshVersion: numb
     () => ({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...hostOptions }),
     [hostOptions],
   );
-  return { provider, options };
+  return useMemo(() => ({ provider, options }), [provider, options]);
 }
 
 interface ShownCalculationInputs {
@@ -52,7 +52,8 @@ function useShownCalculation({
   actorId,
   refreshVersion,
 }: ShownCalculationInputs) {
-  const { provider, options } = useCalculationSetup(props, refreshVersion);
+  const setup = useCalculationSetup(props, refreshVersion);
+  const { provider, options } = setup;
   const calculation = usePublication(workbook, { mode: props.calculation, provider, options });
   const previewWorkbook = useMemo(
     () => (canSuggest ? previewSuggestions(workbook, actorId) : workbook),
@@ -71,7 +72,7 @@ function useShownCalculation({
   const shown = useRecalculatingDisplay(
     previewWorkbook,
     visibleCalculation,
-    props.calculation?.mode !== 'external',
+    props.calculation?.mode === 'external' ? null : setup,
   );
   const publication = useMemo(
     () => ({ inputKey: visibleCalculation.inputKey, revision: visibleCalculation.revision }),
