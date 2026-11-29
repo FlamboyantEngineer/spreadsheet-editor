@@ -17,7 +17,7 @@ import {
   toggleCommentReaction,
 } from './review.js';
 import { changeWorkbookStructure } from './structure.js';
-import { copyWorkbook, createWorkbook } from './workbook.js';
+import { assertWorkbook, copyWorkbook, createWorkbook } from './workbook.js';
 
 const alex = { id: 'alex', name: 'Alex' },
   morgan = { id: 'morgan', name: 'Morgan' };
@@ -233,7 +233,15 @@ describe('SE-REVIEW-2.1: tracked suggestions', () => {
       stamp('decision'),
     );
     expect(accepted.worksheets[0].data[2][0]).toBe('=A2');
-    expect(accepted.comments?.[0].range).toBe('A3');
+    expect(accepted.comments?.find((thread) => thread.id === 'comment')?.range).toBe('A3');
+    expect(
+      accepted.comments?.find((thread) => thread.id === accepted.suggestions?.[0].commentThreadId),
+    ).toMatchObject({
+      scope: 'workbook',
+      suggestion: 'structure',
+      state: 'resolved',
+      decision: { decision: 'accept', suggestion: 'structure' },
+    });
     expect(accepted.suggestions?.[0].status).toBe('accepted');
   });
 });
@@ -329,4 +337,57 @@ it('SE-REVIEW-2.1: reordering JSON fields neither proposes a change nor invalida
     );
     expect(accepted.worksheets[0]).toMatchObject(edited.worksheets[0]);
   }
+});
+
+describe('SE-REVIEW-8.1: bounded proposal data', () => {
+  const source = createWorkbook([['1']]);
+  const proposal = () =>
+    proposeWorkbookChange(
+      source,
+      {
+        proposed: writeCells(source, [['12345']], { sheetId: 'sheet-1', x: 0, y: 0 }),
+        summary: 'Edit',
+      },
+      stamp('proposal'),
+    );
+
+  it('uses the host cell-text limit for both proposed values and both structural snapshots', () => {
+    const review = proposal();
+    expect(() => assertWorkbook(review, { maxCellLength: 4 })).toThrow();
+    const change = requireDefined(review.suggestions)[0].changes[0];
+    change.before = '12345';
+    change.after = '2';
+    expect(() => assertWorkbook(review, { maxCellLength: 4 })).toThrow();
+    change.before = '1';
+    change.afterInputValue = {
+      kind: 'number',
+      numerator: '12345',
+      denominator: '1',
+      approximate: false,
+    };
+    expect(() => assertWorkbook(review, { maxCellLength: 4 })).toThrow();
+    const suggestion = requireDefined(review.suggestions)[0];
+    suggestion.changes = [];
+    const bigger = createWorkbook([['1', '2']]).worksheets;
+    for (const [before, after] of [
+      [source.worksheets, bigger],
+      [bigger, source.worksheets],
+    ]) {
+      suggestion.structure = { before, after };
+      expect(() => assertWorkbook(review, { maxCells: 1 })).toThrow();
+      expect(() => assertWorkbook(review, { maxCells: 2 })).not.toThrow();
+    }
+  });
+
+  it('rejects malformed optional decision metadata but accepts older records with no metadata', () => {
+    const review = proposal();
+    const suggestion = requireDefined(review.suggestions)[0];
+    suggestion.status = 'rejected';
+    expect(() => assertWorkbook(review)).not.toThrow();
+    suggestion.decidedAt = 'not a date';
+    expect(() => assertWorkbook(review)).toThrow();
+    delete suggestion.decidedAt;
+    suggestion.decidedBy = { id: '', name: 'Unknown' };
+    expect(() => assertWorkbook(review)).toThrow();
+  });
 });

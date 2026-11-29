@@ -1,6 +1,7 @@
 import { copyWorkbook } from '../model/workbook.js';
 import type { DraftsAdapter, WorkbookDraft } from './adapters.js';
-import { answer, DEFAULT_DRAFT_DELAY, type Timer } from './session-requests.js';
+import { answer, DEFAULT_DRAFT_DELAY } from './session-requests.js';
+import { createSessionTimer } from './session-timer.js';
 import type { WorkbookDraftOffer, WorkbookSessionOptions } from './workbook-session.js';
 
 // Only sessions explicitly given the same adapter and workbook share outstanding draft I/O.
@@ -43,13 +44,9 @@ export function createSessionDrafts({
   draftDelay = DEFAULT_DRAFT_DELAY,
   now = () => new Date().toISOString(),
 }: WorkbookSessionOptions) {
-  let timer: Timer | null = null;
-  function stop() {
-    if (timer) clearTimeout(timer);
-    timer = null;
-  }
+  const timer = createSessionTimer(draftDelay);
   function write(draft: Omit<WorkbookDraft, 'savedAt'> | null) {
-    stop();
+    timer.stop();
     if (adapter && draft)
       queueWrite(adapter, workbookId, {
         ...draft,
@@ -58,21 +55,23 @@ export function createSessionDrafts({
       });
   }
   return {
-    stop,
+    stop: timer.stop,
+    setDelay: timer.setDelay,
     write,
     schedule(read: () => Omit<WorkbookDraft, 'savedAt'> | null) {
       if (!adapter) return;
-      stop();
-      timer = setTimeout(() => write(read()), draftDelay);
+      timer.schedule(() => write(read()));
     },
     clear() {
-      stop();
+      timer.stop();
       if (adapter) queueWrite(adapter, workbookId, null);
     },
-    async read() {
+    async read(signal: AbortSignal) {
       if (!adapter) return null;
-      await pendingWrites.get(adapter)?.get(workbookId);
-      const result = await answer(() => adapter.get(workbookId));
+      const result = await answer(async () => {
+        await pendingWrites.get(adapter)?.get(workbookId);
+        return signal.aborted ? { ok: true, value: null } : adapter.get(workbookId);
+      }, signal);
       return result.ok ? result.value : null;
     },
   };

@@ -58,7 +58,9 @@ export function usePersonNames(
       for (const id of ids) next.set(id, resolved.get(id) ?? id);
       setCache({ identity, names: next });
     }
-    void identity.resolvePeople(ids).then(accept, () => accept([]));
+    void Promise.resolve()
+      .then(() => (current ? identity.resolvePeople(ids) : []))
+      .then(accept, () => accept([]));
     return () => {
       current = false;
     };

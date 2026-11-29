@@ -1,4 +1,5 @@
 import { unzipSync } from 'fflate';
+import { readIndexedColors, readThemeColors, type WorkbookColors } from './colors.js';
 import { readWorksheetXml, type WorksheetXml } from './worksheet-xml.js';
 import { readXlsxXml } from './xlsx-xml.js';
 
@@ -131,6 +132,7 @@ export function inspectXlsx(input: Uint8Array, limits: XlsxLimits = {}) {
   const parts = unzipSync(input),
     worksheetPaths = new Set(worksheetNames);
   const worksheets = new Map<string, WorksheetXml>();
+  const colors: WorkbookColors = { theme: [], indexed: [] };
   let cells = 0;
   for (const [name, bytes] of Object.entries(parts)) {
     if (entries.get(name) !== bytes.length) reject();
@@ -140,7 +142,9 @@ export function inspectXlsx(input: Uint8Array, limits: XlsxLimits = {}) {
       const worksheet = readWorksheetXml(bytes, bounds.maxCells - cells);
       worksheets.set(name, worksheet);
       cells += worksheet.cells.size;
-    } else readXlsxXml(bytes);
+    } else if (name === 'xl/styles.xml') colors.indexed = readIndexedColors(bytes);
+    else if (name === 'xl/theme/theme1.xml') colors.theme = readThemeColors(bytes);
+    else readXlsxXml(bytes);
   }
-  return { parts, worksheets };
+  return { parts, worksheets, colors };
 }

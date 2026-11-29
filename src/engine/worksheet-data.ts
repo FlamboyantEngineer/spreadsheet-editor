@@ -7,6 +7,7 @@ import {
 } from '../model/extent.js';
 import { formatSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
 import { type CellInput, DEFAULT_WORKBOOK_LIMITS, type Worksheet } from '../model/workbook.js';
+import { gridDataCellAt } from './grid-cell.js';
 import type { JSpreadsheetWorksheetInstance } from './jspreadsheet-types.js';
 import { withLazyRebuild } from './row-window.js';
 
@@ -115,7 +116,7 @@ export function patchWorksheetData(
     if (!rowChanges(engine, { data, next, columns }, { y, changes })) return false;
   for (const { x, y, value } of changes) {
     data[y][x] = value;
-    const cell = records[y][x]?.element;
+    const cell = gridDataCellAt(engine, x, y);
     if (cell instanceof HTMLElement && !cell.classList.contains('editor'))
       cell.textContent = String(value);
   }

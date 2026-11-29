@@ -1,5 +1,5 @@
 import type { SavedState, StoredWorkbook, WorkbookStoreAdapter } from './adapters.js';
-import { answer } from './session-requests.js';
+import { readStored } from './session-requests.js';
 
 interface WatchedStore {
   workbooks: WorkbookStoreAdapter;
@@ -28,7 +28,7 @@ export function watchStoredWorkbook(
     try {
       while (needsLoad()) {
         const requested = announced;
-        const result = await answer(() => workbooks.load(workbookId, signal));
+        const result = await readStored({ workbooks, workbookId }, signal);
         const latest = current();
         if (latest && result.ok && result.value.sequence > latest.sequence) adopt(result.value);
         if (announced === requested) break;

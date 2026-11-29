@@ -28,6 +28,61 @@ describe('SE-ADAPTERS-1: host contract', () => {
     expect(await host.workbooks.load('a')).toEqual({ ok: false, error: { kind: 'denied' } });
   });
 
+  it('SE-ADAPTERS-3.2: keeps a detached conflict snapshot in its queued failures', async () => {
+    const memory = createMemoryHost();
+    const current = {
+      id: 'book',
+      revision: 'r1',
+      sequence: 1,
+      content: createWorkbook([['before']]),
+    };
+    memory.memory.failNext('load', { kind: 'conflict', current });
+    current.content.worksheets[0].data[0][0] = 'after';
+    const result = await memory.workbooks.load('book');
+    expect(result).toMatchObject({
+      ok: false,
+      error: { current: { content: { worksheets: [{ data: [['before']] }] } } },
+    });
+  });
+  it('SE-ADAPTERS-1.3: delivers saved revisions to each subscriber in order during reentrant saves', async () => {
+    const book = createWorkbook([['first']]);
+    const memory = createMemoryHost({ workbooks: { book } });
+    const save = memory.workbooks.save;
+    let nested: Promise<unknown> | undefined;
+    const seen: number[] = [];
+    requireDefined(memory.workbooks.subscribe)('book', (state) => {
+      if (state.sequence === 2)
+        nested = save('book', { baseRevision: state.revision, content: book });
+    });
+    requireDefined(memory.workbooks.subscribe)('book', (state) => seen.push(state.sequence));
+    await save('book', { baseRevision: 'r1', content: book });
+    await nested;
+    expect(seen).toEqual([2, 3]);
+  });
+  it('SE-ADAPTERS-1.3: drains committed revisions to healthy listeners before propagating a subscriber failure', async () => {
+    const book = createWorkbook([['first']]);
+    const memory = createMemoryHost({ workbooks: { book } });
+    const firstError = new Error('version observer failed');
+    let nested: Promise<unknown> | undefined;
+    const versions = vi.fn();
+    const seen: number[] = [];
+    requireDefined(memory.versions.subscribe)('book', () => {
+      if (nested) return;
+      nested = memory.workbooks.save('book', { baseRevision: 'r2', content: book });
+      throw firstError;
+    });
+    requireDefined(memory.versions.subscribe)('book', versions);
+    requireDefined(memory.workbooks.subscribe)('book', () => {
+      throw new Error('save observer failed');
+    });
+    requireDefined(memory.workbooks.subscribe)('book', (state) => seen.push(state.sequence));
+    await expect(memory.workbooks.save('book', { baseRevision: 'r1', content: book })).rejects.toBe(
+      firstError,
+    );
+    await expect(nested).resolves.toMatchObject({ ok: true, value: { sequence: 3 } });
+    expect(seen).toEqual([2, 3]);
+    expect(versions).toHaveBeenCalledTimes(2);
+  });
   it('SE-ADAPTERS-1.3: a save names its base revision and a stale one is a conflict with the stored workbook', async () => {
     const host = createMemoryHost({ workbooks: { a: createWorkbook([['1']]) }, now: () => at });
     const loaded = await host.workbooks.load('a');
@@ -199,6 +254,20 @@ describe('SE-ADAPTERS-3: in-memory host', () => {
 });
 
 describe('SE-ADAPTERS-4: presence', () => {
+  it('SE-ADAPTERS-4.2: snapshots a joined identity for publishing and withdrawing', () => {
+    const room = createMemoryPresenceRoom(),
+      person = { id: 'p', name: 'Pat' };
+    const publisher = room.join(person),
+      seen = vi.fn();
+    room.join({ id: 'q', name: 'Quinn' }).subscribe('book', seen);
+    publisher.publish('book', { at: null, status: 'active' });
+    person.id = 'another';
+    person.name = 'Changed';
+    publisher.publish('book', { at: null, status: 'idle' });
+    expect(seen).toHaveBeenLastCalledWith([{ id: 'p', name: 'Pat', at: null, status: 'idle' }]);
+    publisher.publish('book', null);
+    expect(seen).toHaveBeenLastCalledWith([]);
+  });
   it('SE-ADAPTERS-4.2: one subscriber cannot alter the next subscriber’s copy of a peer', () => {
     const room = createMemoryPresenceRoom();
     const publisher = room.join({ id: 'p', name: 'Pat' });

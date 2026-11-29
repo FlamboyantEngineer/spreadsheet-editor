@@ -28,3 +28,11 @@ export function gridCellAt(
     : engine?.getCellFromCoords?.(x, y);
   return cell?.tagName === 'TD' ? (cell as HTMLTableCellElement) : null;
 }
+
+/** The physical cell for an authored coordinate. CE aliases every covered record to its merge anchor. */
+export function gridDataCellAt(engine: JSpreadsheetWorksheetInstance, x: number, y: number) {
+  const cell = gridCellAt(engine, x, y);
+  if (!cell?.hasAttribute('data-merged')) return cell;
+  const row = engine.rows?.[y]?.element;
+  return row instanceof HTMLTableRowElement ? (row.cells[x + 1] ?? null) : cell;
+}

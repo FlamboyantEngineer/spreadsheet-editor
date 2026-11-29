@@ -147,14 +147,10 @@ function refreshedChange(
   };
 }
 
-/** Opens the suggestion's thread over the cells it changes on its first sheet. */
-function openSuggestionThread(
-  next: Workbook,
-  changes: SuggestedCellChange[],
-  { summary, stamp }: { summary: string; stamp: ReviewStamp },
-) {
+/** A cell discussion covers its changes on the first sheet; structure concerns the workbook. */
+function suggestionAnchor(changes: SuggestedCellChange[]) {
   const anchor = changes[0];
-  if (!anchor) return;
+  if (!anchor) return { scope: 'workbook' as const };
   const positions = changes
     .filter((change) => change.sheetId === anchor.sheetId)
     .map((change) => requireDefined(parseSpreadsheetAddress(change.address)));
@@ -165,10 +161,17 @@ function openSuggestionThread(
   const range =
     formatSpreadsheetAddress(x1, y1) +
     (x1 === x2 && y1 === y2 ? '' : ':' + formatSpreadsheetAddress(x2, y2));
+  return { sheetId: anchor.sheetId, range };
+}
+
+function openSuggestionThread(
+  next: Workbook,
+  changes: SuggestedCellChange[],
+  { summary, stamp }: { summary: string; stamp: ReviewStamp },
+) {
   (next.comments ??= []).push({
     id: stamp.id + '-thread',
-    sheetId: anchor.sheetId,
-    range,
+    ...suggestionAnchor(changes),
     state: 'open',
     suggestion: stamp.id,
     entries: [

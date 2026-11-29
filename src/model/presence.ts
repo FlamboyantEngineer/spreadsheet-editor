@@ -1,6 +1,12 @@
 import type { PresencePlace, PresenceStatus, SpreadsheetPeer } from '../host/presence-adapters.js';
 import { type CellSelection, normalizeSelection } from './editing.js';
-import { parseSpreadsheetAddress, parseSpreadsheetRange } from './spreadsheet-addressing.js';
+import { equal } from './operation-delta.js';
+import {
+  MAX_COLUMN_INDEX,
+  MAX_ROW_INDEX,
+  parseSpreadsheetAddress,
+  parseSpreadsheetRange,
+} from './spreadsheet-addressing.js';
 import type { Workbook } from './workbook.js';
 
 /** A peer placed on the workbook: their selection and lock as cell rectangles on a worksheet. */
@@ -17,7 +23,7 @@ export interface SpreadsheetCollaborator {
 function placeSelection(workbook: Workbook, place: PresencePlace | null | undefined) {
   if (!place || !workbook.worksheets.some((sheet) => sheet.id === place.sheetId)) return undefined;
   const range = parseSpreadsheetRange(place.range);
-  return range
+  return range && range.end.x <= MAX_COLUMN_INDEX && range.end.y <= MAX_ROW_INDEX
     ? {
         sheetId: place.sheetId,
         selection: { x1: range.start.x, y1: range.start.y, x2: range.end.x, y2: range.end.y },
@@ -72,15 +78,16 @@ export function selectionLock(
   { sheetId, selection }: { sheetId: string; selection: CellSelection },
   peers: readonly SpreadsheetCollaborator[],
 ): SpreadsheetCollaborator | undefined {
+  const target = normalizeSelection(selection);
   return peers.find((peer) => {
     if (!peer.editLock || collaboratorSheet(workbook, peer)?.id !== sheetId) return false;
     const lock = lockRange(peer);
     return Boolean(
       lock &&
-      lock.x1 <= selection.x2 &&
-      lock.x2 >= selection.x1 &&
-      lock.y1 <= selection.y2 &&
-      lock.y2 >= selection.y1,
+      lock.x1 <= target.x2 &&
+      lock.x2 >= target.x1 &&
+      lock.y1 <= target.y2 &&
+      lock.y2 >= target.y1,
     );
   });
 }
@@ -97,12 +104,14 @@ function dataChanged(sheet: Sheet, next: Sheet, range: CellSelection): boolean {
   return false;
 }
 
-function decorationChanged(sheet: Sheet, next: Sheet, range: CellSelection): boolean {
+function metadataChanged(sheet: Sheet, next: Sheet, range: CellSelection): boolean {
   const changed = new Set([
     ...Object.keys(sheet.style ?? {}),
     ...Object.keys(next.style ?? {}),
     ...Object.keys(sheet.formats ?? {}),
     ...Object.keys(next.formats ?? {}),
+    ...Object.keys(sheet.inputValues ?? {}),
+    ...Object.keys(next.inputValues ?? {}),
   ]);
   return [...changed].some((address) => {
     const cell = parseSpreadsheetAddress(address);
@@ -113,7 +122,8 @@ function decorationChanged(sheet: Sheet, next: Sheet, range: CellSelection): boo
       cell.y >= range.y1 &&
       cell.y <= range.y2 &&
       (sheet.style?.[address] !== next.style?.[address] ||
-        JSON.stringify(sheet.formats?.[address]) !== JSON.stringify(next.formats?.[address])),
+        !equal(sheet.formats?.[address], next.formats?.[address]) ||
+        !equal(sheet.inputValues?.[address], next.inputValues?.[address])),
     );
   });
 }
@@ -129,7 +139,8 @@ export function lockedChange(
     if (!range) return false;
     const sheet = collaboratorSheet(before, peer),
       next = after.worksheets.find((value) => value.id === sheet?.id);
-    if (!sheet || !next) return false;
-    return dataChanged(sheet, next, range) || decorationChanged(sheet, next, range);
+    if (!sheet || sheet === next) return false;
+    if (!next) return true;
+    return dataChanged(sheet, next, range) || metadataChanged(sheet, next, range);
   });
 }

@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { calculateWorkbook } from '../src/calculation/evaluator.js';
+import { createDocumentInsertion } from '../src/document/insertion.js';
+import { createWorkbook } from '../src/model/workbook.js';
 
 test('SE-LABS-3.1: a delayed table preview cannot replace a newer live insertion', async ({
   page,
@@ -155,6 +158,9 @@ test('SE-DOC-2.1, SE-UI-3.1: inserts ordinary tables and isolated live spreadshe
   const first = source.locator('td[data-x="0"][data-y="0"]').first();
   await expect(first).toHaveText('Example');
 
+  await page.getByRole('button', { name: 'Preview live spreadsheet', exact: true }).click();
+  await expect(embedded.getByLabel('Calculated cell value')).toHaveText('Example');
+
   await page.getByRole('button', { name: 'Preview full table', exact: true }).click();
   await expect(embedded).toHaveCount(0);
   await first.click();
@@ -184,4 +190,15 @@ test('SE-UI-2.1: a failed server request is visible and never falls back locally
   await expect(
     editor.getByRole('button', { name: 'Insert as document table', exact: true }),
   ).toBeDisabled();
+});
+
+test('SE-DOC-1.1: captured HTML displays every line and repeated spaces of a text cell', async ({
+  page,
+}) => {
+  const text = 'First  line\nNext\tcolumn  <literal>';
+  const workbook = createWorkbook([[text]]);
+  const capture = createDocumentInsertion(workbook, calculateWorkbook(workbook), { mode: 'table' });
+  if (capture.kind !== 'table') throw new Error('Expected a table.');
+  await page.setContent(capture.html);
+  expect(await page.getByRole('cell').innerText()).toBe(text);
 });

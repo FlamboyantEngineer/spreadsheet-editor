@@ -3,6 +3,7 @@ import type { WorkbookSession } from '../host/workbook-session.js';
 import type { CellSelection } from '../model/editing.js';
 import { parseSpreadsheetRange } from '../model/spreadsheet-addressing.js';
 import { copyWorkbook, type Workbook } from '../model/workbook.js';
+import { type CellDraft, changedDraft } from './cell-draft.js';
 import type { SpreadsheetEditorHandle, SpreadsheetEditorState } from './public-host.js';
 import { sessionErrorMessage } from './use-session-state.js';
 
@@ -15,7 +16,7 @@ export interface EditorLifecycle {
   save(): Promise<void>;
   flush(): Promise<void>;
   select(range: CellSelection, targetSheetId?: string): boolean;
-  draftTarget: { sheetId: string; x: number; y: number };
+  previewWorkbook: Workbook;
   state: SpreadsheetEditorState;
 }
 
@@ -24,7 +25,7 @@ interface EditorHandleRefs {
   alive: RefObject<boolean>;
   lifecycle: RefObject<EditorLifecycle>;
   latestWorkbook: RefObject<Workbook>;
-  draftRef: RefObject<{ key: string; value: string } | null>;
+  draftRef: RefObject<CellDraft | null>;
   nativeDraftRef: RefObject<{ x: number; y: number; text: string } | null>;
   session: () => WorkbookSession | null | undefined;
   errorNotice: RefObject<string | null>;
@@ -34,7 +35,6 @@ interface EditorHandleRefs {
 /** A detached copy of the editor's state, with its draft and the session's status. */
 function editorState({
   lifecycle,
-  latestWorkbook,
   draftRef,
   nativeDraftRef,
   session,
@@ -43,16 +43,8 @@ function editorState({
   const pending = draftRef.current;
   const current = lifecycle.current.state;
   const status = session()?.getSnapshot().status ?? null;
-  const target = lifecycle.current.draftTarget;
   const draftDirty =
-    !!nativeDraftRef.current ||
-    (!!pending &&
-      pending.value !==
-        String(
-          latestWorkbook.current.worksheets.find((value) => value.id === target.sheetId)?.data[
-            target.y
-          ]?.[target.x] ?? '',
-        ));
+    !!nativeDraftRef.current || changedDraft(lifecycle.current.previewWorkbook, pending);
   return structuredClone({
     ...current,
     dirty: !!status?.dirty || draftDirty,

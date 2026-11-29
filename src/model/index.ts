@@ -4,7 +4,14 @@ export * from './clipboard.js';
 export * from './delimited.js';
 export * from './editing.js';
 export * from './extent.js';
-export * from './formula-parser.js';
+export {
+  type BinaryOperator,
+  type ComparisonOperator,
+  type FormulaNode,
+  type FormulaSpan,
+  FormulaSyntaxError,
+  parseFormula,
+} from './formula-parser.js';
 export * from './formula-reference-parser.js';
 export {
   rewriteStructureReferences,

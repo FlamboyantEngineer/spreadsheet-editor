@@ -37,7 +37,7 @@ function ActionsMenu({ menus }: ToolbarSectionProps) {
   );
 }
 
-function HistoryGroup({ e, disabled }: ToolbarSectionProps) {
+function HistoryGroup({ e }: ToolbarSectionProps) {
   return (
     <ToolbarRowGroup className="se-editor__tool-group" aria-label="History">
       <Button
@@ -46,7 +46,7 @@ function HistoryGroup({ e, disabled }: ToolbarSectionProps) {
         label="Undo"
         variant="ghost"
         onPress={e.undo}
-        isDisabled={disabled || !e.canUndo}
+        isDisabled={!e.canUndo}
         tooltip="Undo"
         shortcut="Ctrl+Z"
       />
@@ -56,7 +56,7 @@ function HistoryGroup({ e, disabled }: ToolbarSectionProps) {
         label="Redo"
         variant="ghost"
         onPress={e.redo}
-        isDisabled={disabled || !e.canRedo}
+        isDisabled={!e.canRedo}
         tooltip="Redo"
         shortcut="Ctrl+Y"
       />

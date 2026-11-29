@@ -48,14 +48,6 @@ const valueKind: EagerFunction = (call) => {
   return call.name === 'ISTEXT' ? typeof value === 'string' : value === null;
 };
 
-const size: EagerFunction = (call) => {
-  requireArity(call, 1);
-  const range = call.args[0];
-  let length = 1;
-  if (Array.isArray(range)) length = call.name === 'ROWS' ? range.length : (range[0]?.length ?? 0);
-  return call.evaluation.math.parse(String(length));
-};
-
 const concat: EagerFunction = (call) => {
   requireArity(call, 1, 255);
   return call.flat.map(call.evaluation.values.text).join('');
@@ -203,8 +195,6 @@ export const BUILTIN_FUNCTIONS: Readonly<Record<string, EagerFunction>> = {
   ISNUMBER: valueKind,
   ISTEXT: valueKind,
   ISBLANK: valueKind,
-  ROWS: size,
-  COLUMNS: size,
   CONCAT: concat,
   CONCATENATE: concat,
   VALUE: textOf((call, source) => call.evaluation.math.parse(source)),

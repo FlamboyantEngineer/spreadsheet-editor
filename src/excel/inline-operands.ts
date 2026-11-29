@@ -1,15 +1,17 @@
 import { type CalculationResult, formulaOperandKey } from '../calculation/evaluator.js';
 import { type CellValue, isError, isNumeric } from '../calculation/values.js';
-import type { FormulaNode } from '../model/formula-parser.js';
+import type { FormulaNode, FormulaSpan } from '../model/formula-parser.js';
 import { capturedText } from './captured-text.js';
 import type { ExcelHostFunction } from './contracts.js';
 import { EXCEL_ERRORS, operandText } from './export-values.js';
 import { exportedFunctionName } from './formula-names.js';
-import { excelFormulaQuotes } from './string-value.js';
+import { excelFormulaQuotes, excelSheetReferences } from './string-value.js';
 
 /** What inlining one formula needs: where it is, the captured results and how to report a loss. */
 interface InlineRequest {
   formula: string;
+  sheetNames: ReadonlyMap<string, string>;
+  powers: ReadonlyMap<FormulaNode, FormulaSpan>;
   sheetId: string;
   x: number;
   y: number;
@@ -119,6 +121,12 @@ function visit(inlining: Inlining, node: FormulaNode) {
       });
     node.args.forEach((arg) => visit(inlining, arg));
   } else if (node.kind === 'binary') {
+    const power = inlining.powers.get(node);
+    if (power)
+      inlining.replacements.push(
+        { start: power.start, end: power.start + 2, text: '^(' },
+        { start: power.end, end: power.end, text: ')' },
+      );
     visit(inlining, node.left);
     visit(inlining, node.right);
   } else if (node.kind === 'unary') visit(inlining, node.operand);
@@ -135,7 +143,7 @@ export function inlineHostOperands(node: FormulaNode, request: InlineRequest): s
   let output = request.formula;
   for (const replacement of inlining.replacements.sort((a, b) => b.start - a.start))
     output = output.slice(0, replacement.start) + replacement.text + output.slice(replacement.end);
-  output = excelFormulaQuotes(output);
+  output = excelSheetReferences(excelFormulaQuotes(output), request.sheetNames);
   if (output.length > 8192) {
     request.loss('formula-length', 'The expanded formula exceeds Excel’s 8192-character limit.');
     return null;

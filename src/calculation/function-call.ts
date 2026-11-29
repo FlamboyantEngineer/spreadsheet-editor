@@ -1,4 +1,5 @@
 import { formatCellValue } from './format.js';
+import type { NumericOptions } from './rational.js';
 import type { createQuantityArithmetic } from './units.js';
 import {
   CalculationError,
@@ -18,6 +19,7 @@ export interface FunctionCall {
   readonly name: string;
   readonly args: readonly Value[];
   readonly math: Arithmetic;
+  readonly options: NumericOptions;
   readonly compare: (a: CellValue, b: CellValue) => number;
 }
 export type FunctionImpl = (call: FunctionCall) => Value;

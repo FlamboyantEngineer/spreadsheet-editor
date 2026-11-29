@@ -92,6 +92,8 @@ export function FullLab() {
   const [mode, setMode] = useState<'client' | 'server'>('client');
   const [digits, setDigits] = useState('32');
   const [insertion, setInsertion] = useState<DocumentInsertion | null>(null);
+  const [liveInsertionId, setLiveInsertionId] = useState(0);
+  const payload = useMemo(() => insertion && JSON.stringify(insertion, null, 2), [insertion]);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewPending, setPreviewPending] = useState(false);
   const tableRequest = useRef<AbortController | null>(null);
@@ -114,6 +116,7 @@ export function FullLab() {
     tableRequest.current = null;
     setPreviewPending(false);
     setPreviewError(null);
+    if (next?.kind === 'spreadsheet') setLiveInsertionId((id) => id + 1);
     setInsertion(next);
   }
   async function previewTable() {
@@ -268,7 +271,7 @@ export function FullLab() {
         {insertion?.kind === 'spreadsheet' && (
           <SpreadsheetEditor
             chrome="embedded"
-            key={JSON.stringify(insertion.workbook)}
+            key={liveInsertionId}
             aria-label="Inserted live spreadsheet"
             defaultValue={insertion.workbook}
             initialSheetId={insertion.sheetId}
@@ -276,10 +279,10 @@ export function FullLab() {
             display={display}
           />
         )}
-        {insertion && (
+        {payload && (
           <details>
             <summary>Insertion payload</summary>
-            <pre>{JSON.stringify(insertion, null, 2)}</pre>
+            <pre>{payload}</pre>
           </details>
         )}
       </section>

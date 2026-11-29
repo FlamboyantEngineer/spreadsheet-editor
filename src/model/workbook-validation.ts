@@ -247,7 +247,11 @@ export function assertWorkbook(
     workbook.worksheets.length > bounds.maxWorksheets
   )
     throw new TypeError('Invalid workbook version or worksheet count.');
-  assertReviewData(workbook as Workbook);
+  checkReviewData(
+    workbook as Workbook,
+    (snapshot) => assertWorkbook(snapshot, bounds),
+    bounds.maxCellLength,
+  );
   if (
     workbook.name !== undefined &&
     (typeof workbook.name !== 'string' || workbook.name.length > 512)
@@ -259,7 +263,7 @@ export function assertWorkbook(
 }
 
 export function assertReviewData(workbook: Workbook): void {
-  checkReviewData(workbook, (snapshot) => assertWorkbook(snapshot));
+  checkReviewData(workbook, assertWorkbook, DEFAULT_WORKBOOK_LIMITS.maxCellLength);
 }
 
 /** Complete a worksheet edit with identities covering its geometry and a valid workbook snapshot. */

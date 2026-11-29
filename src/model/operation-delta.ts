@@ -52,35 +52,37 @@ function withEmptyLists(merge: Merge): Merge {
 
 /** Removes or updates one entity the operation saw, in the merged list. */
 function changeEntity(
-  result: Entity[],
+  result: Map<string, Entity>,
   { previous, next, path }: { previous: Entity; next: Entity | undefined; path: string },
 ) {
-  const index = result.findIndex((item) => item.id === previous.id);
+  const current = result.get(previous.id);
   const at = `${path}/${previous.id}`;
   if (!next) {
-    if (index < 0) return;
-    if (!equal(result[index], previous)) throw new WorkbookOperationConflict(at);
-    result.splice(index, 1);
+    if (!current) return;
+    if (!equal(current, previous)) throw new WorkbookOperationConflict(at);
+    result.delete(previous.id);
   } else if (!equal(previous, next)) {
-    if (index < 0) throw new WorkbookOperationConflict(at);
-    result[index] = delta(result[index], { before: previous, after: next }, at) as Entity;
+    if (!current) throw new WorkbookOperationConflict(at);
+    result.set(previous.id, delta(current, { before: previous, after: next }, at) as Entity);
   }
 }
 
 /** Adds one entity the operation introduced, unless the same entity is already there. */
-function addEntity(result: Entity[], next: Entity, path: string) {
-  const existing = result.find((item) => item.id === next.id);
+function addEntity(result: Map<string, Entity>, next: Entity, path: string) {
+  const existing = result.get(next.id);
   if (existing && !equal(existing, next)) throw new WorkbookOperationConflict(`${path}/${next.id}`);
-  if (!existing) result.push(structuredClone(next));
+  if (!existing) result.set(next.id, structuredClone(next));
 }
 
 function mergeEntities({ current, before, after, path }: Merge<Entity[]>): Entity[] {
-  const result = structuredClone(current);
-  for (const previous of before)
-    changeEntity(result, { previous, next: after.find((item) => item.id === previous.id), path });
-  for (const next of after)
-    if (!before.some((item) => item.id === next.id)) addEntity(result, next, path);
-  return result;
+  const result = new Map(structuredClone(current).map((item) => [item.id, item]));
+  const afterById = new Map(after.map((item) => [item.id, item]));
+  for (const previous of before) {
+    changeEntity(result, { previous, next: afterById.get(previous.id), path });
+    afterById.delete(previous.id);
+  }
+  for (const next of afterById.values()) addEntity(result, next, path);
+  return [...result.values()];
 }
 
 function mergeLists({ current, before, after, path }: Merge<unknown[]>): unknown {
@@ -122,7 +124,7 @@ export function delta(current: unknown, sides: DeltaSides, path: string): unknow
   if (equal(current, sides.before) || equal(current, sides.after))
     return structuredClone(sides.after);
   const merge = withEmptyLists({ current, before: sides.before, after: sides.after, path });
-  if (rational(merge.before)) throw new WorkbookOperationConflict(path);
+  if (rational(merge.before) || rational(merge.after)) throw new WorkbookOperationConflict(path);
   if (listMerge(merge)) return mergeLists(merge);
   if (objectMerge(merge)) return mergeObjects(merge);
   throw new WorkbookOperationConflict(path);

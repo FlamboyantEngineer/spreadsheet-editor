@@ -10,7 +10,10 @@ import type { Frame, WorkbookEvaluation } from './workbook-evaluation.js';
 type NodeOf<K extends FormulaNode['kind']> = Extract<FormulaNode, { kind: K }>;
 
 function name(evaluation: WorkbookEvaluation, node: NodeOf<'name'>, frame: Frame): CellValue {
-  const value = hostValue(evaluation.host.readName?.(node.name, evaluation.formulaContext(frame)));
+  const value = hostValue(
+    evaluation.host.readName?.(node.name, evaluation.formulaContext(frame)),
+    evaluation.options.maxIntegerDigits,
+  );
   evaluation.rememberOperand(node, frame, { name: node.name, value });
   return value;
 }

@@ -34,11 +34,15 @@ function useOpenComment({ workbook, initialCommentId, grid, select }: CommentNav
       return;
     }
     const range = parseSpreadsheetRange(thread.range ?? '');
-    if (range && thread.sheetId)
-      select(
+    if (
+      range &&
+      thread.sheetId &&
+      !select(
         { x1: range.start.x, x2: range.end.x, y1: range.start.y, y2: range.end.y },
         thread.sheetId,
-      );
+      )
+    )
+      return;
     setCommentComposer(false);
     setActiveCommentId(id);
     grid.current?.releaseKeyboard();
@@ -140,14 +144,10 @@ export function useComments({
   function postComment(text: string) {
     if (!canComment) return;
     const meta = stamp();
-    commit(
-      commentedWorkbook(
-        workbook,
-        { scope: commentScope, sheetId: sheet.id, selection, idFactory },
-        { text, meta },
-      ),
-      'Add comment',
-    );
+    const target = { scope: commentScope, sheetId: sheet.id, selection, idFactory };
+    commit(commentedWorkbook(workbook, target, { text, meta }), 'Add comment', {
+      historyPermission: 'comment',
+    });
     setCommentComposer(false);
     if (commentScope === 'range') setActiveCommentId(meta.id);
   }

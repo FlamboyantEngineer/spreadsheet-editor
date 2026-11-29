@@ -70,3 +70,24 @@ describe('SE-CALC-4.1: exact and dimensionally valid selection statistics', () =
     ).toMatchObject({ count: 2, sum: null, average: null });
   });
 });
+
+it('SE-CALC-4.1: averages compatible kinds in any order and rejects mixed explicit kinds', () => {
+  const one = arithmetic.parse('1');
+  const untagged = makeQuantity(one, 'N*m'),
+    energy = makeQuantity(one, 'J'),
+    torque = makeQuantity(one, 'N*m', { quantityKind: 'torque' });
+  expect(summarizeCellValues([untagged, energy]).average).toEqual(energy);
+  expect(summarizeCellValues([energy, untagged]).average).toEqual(energy);
+  expect(summarizeCellValues([untagged, energy, torque]).average).toBeNull();
+});
+it('SE-CALC-4.1: averages a workbook-sized selection without a JavaScript argument limit', () => {
+  const one = arithmetic.parse('1');
+  const selection = Array.from({ length: 150000 }, () => one);
+  const last = { ...one, provenance: { survey: 'A' } };
+  selection[selection.length - 1] = last;
+  expect(summarizeCellValues(selection)).toMatchObject({
+    count: 150000,
+    average: last,
+    sum: { numerator: '150000', provenance: last.provenance },
+  });
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createWorkbook } from '../model/workbook.js';
-import { formatWorksheetCell } from './cell-format.js';
+import { formatExactDecimal, formatWorksheetCell } from './cell-format.js';
 import { calculateWorkbook } from './evaluator.js';
 
 describe('SE-CHROME-1.1: number formats preserve exact calculations', () => {
@@ -19,4 +19,13 @@ describe('SE-CHROME-1.1: number formats preserve exact calculations', () => {
     );
     expect(formatWorksheetCell(value, { kind: 'fraction' })).toBe('1/10000000000000000000000000');
   });
+});
+
+it('SE-CALC-6.1: the exact-decimal fallback uses each currency’s resolved fraction digits', () => {
+  for (const currency of ['JPY', 'KWD', 'USD']) {
+    const options = { style: 'currency' as const, currency };
+    expect(
+      formatExactDecimal('1234567890123456789.255', 'en-US', { ...options, forceFallback: true }),
+    ).toBe(formatExactDecimal('1234567890123456789.255', 'en-US', options));
+  }
 });

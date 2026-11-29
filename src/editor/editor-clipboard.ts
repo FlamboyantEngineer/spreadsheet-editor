@@ -5,6 +5,7 @@ import { parseDelimited, serializeDelimited } from '../model/delimited.js';
 import { writeCells } from '../model/editing.js';
 import { formatSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
 import type { CellInput } from '../model/workbook.js';
+import { draftAt } from './cell-draft.js';
 import {
   type ClipboardCopy,
   clipboardHtml,
@@ -31,7 +32,7 @@ function displayedSelection(
       const x = selection.x1 + dx,
         y = selection.y1 + dy;
       const key = calculationCellKey(sheet.id, x, y);
-      if (draft && x === selection.x1 && y === selection.y1) return draft.value;
+      if (draft && x === selection.x1 && y === selection.y1) return draft.text;
       if (!display.readyCells.has(key)) return cell;
       const hint = display.presentation?.cells[key];
       const format = display.previewSheet.formats?.[formatSpreadsheetAddress(x, y)];
@@ -48,9 +49,10 @@ function displayedSelection(
 function prepareCopy(core: EditorCore, cut: boolean) {
   const { sheet, selection, props, display, draftRef } = core;
   const pending = draftRef.current,
-    hasDraft = pending?.key === display.draftKey && pending.value !== String(display.authored),
+    hasDraft =
+      pending && draftAt(pending, sheet.id, selection) && pending.text !== String(display.authored),
     source = hasDraft
-      ? writeCells(display.previewWorkbook, [[pending.value]], {
+      ? writeCells(display.previewWorkbook, [[pending.text]], {
           sheetId: sheet.id,
           x: selection.x1,
           y: selection.y1,
@@ -190,7 +192,8 @@ export async function pasteFromClipboard(core: EditorCore) {
     next.y === core.selection.y1;
   if (
     changedNative ||
-    (draft !== core.draftRef.current && core.draftRef.current?.key === core.display.draftKey)
+    (draft !== core.draftRef.current &&
+      draftAt(core.draftRef.current, core.sheet.id, core.selection))
   ) {
     core.warn('The destination edit changed while pasting. Try Paste again.');
     return;

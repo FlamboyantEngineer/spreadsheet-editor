@@ -72,9 +72,12 @@ function hideBehindMirror(control: FormulaInput, onScroll: (left: number) => voi
 }
 
 /** The function name being typed before the caret of a formula, or nothing. */
-function completionWord(value: string, prefix: string): string {
-  if (!value.startsWith('=')) return '';
-  return /(?:^|[=+*/^&<>,(;\s-])([A-Za-z_][A-Za-z0-9_.]*)$/.exec(prefix)?.[1] ?? '';
+function completionQuery(input: FormulaInput): string | undefined {
+  const value = input.value;
+  if (!value.trimStart().startsWith('=')) return undefined;
+  const prefix = value.slice(0, input.selectionStart ?? value.length);
+  if (prefix.trimStart() === '=') return '';
+  return /(?:^|[=+*/^&<>,(;\s-])([A-Za-z_][A-Za-z0-9_.]*)$/.exec(prefix)?.[1]?.toUpperCase();
 }
 
 const completionText = (item: FormulaFunctionDescriptor) => item.insertText ?? item.name + '(';
@@ -84,6 +87,14 @@ function matchingCompletions(catalog: FormulaFunctionDescriptor[], query: string
     .filter((item) => [item.name, ...(item.aliases ?? [])].some((name) => name.startsWith(query)))
     .sort((a, b) => Number(b.name === query) - Number(a.name === query))
     .slice(0, 12);
+}
+
+function completionItem(item: FormulaFunctionDescriptor) {
+  return {
+    id: item.name,
+    label: item.name,
+    description: `${item.signature} — ${item.description}`,
+  };
 }
 
 /** Completes function names in the native editor through a completion list. */
@@ -117,15 +128,17 @@ function useFormulaCompletion(
     if (!current) return;
     onDraft(current.value);
     setValue(current.value);
-    const prefix = current.value.slice(0, current.selectionStart ?? current.value.length);
-    const word = completionWord(current.value, prefix);
-    setQuery(word.toUpperCase());
+    const word = completionQuery(current);
+    setQuery(word ?? '');
     setIndex(0);
-    setOpen(!!word || prefix === '=');
+    setOpen(word !== undefined);
   }
   function insert(text: string, replaceWord = false) {
     const current = input.current;
-    if (!current) return;
+    if (!current || (replaceWord && completionQuery(current) !== query)) {
+      setOpen(false);
+      return false;
+    }
     const end = current.selectionEnd ?? current.value.length;
     const start = (current.selectionStart ?? end) - (replaceWord ? query.length : 0);
     current.setRangeText(text, Math.max(0, start), end, 'end');
@@ -133,14 +146,15 @@ function useFormulaCompletion(
     onDraft(current.value);
     setValue(current.value);
     setOpen(false);
+    return true;
   }
   function onKey(event: KeyboardEvent<HTMLElement>) {
     if (!input.current || event.nativeEvent.isComposing || !open || !options.length) return;
     if (event.key === 'ArrowDown') setIndex((activeIndex + 1) % options.length);
     else if (event.key === 'ArrowUp') setIndex((activeIndex + options.length - 1) % options.length);
-    else if (event.key === 'Enter' || event.key === 'Tab')
-      insert(completionText(options[activeIndex]), true);
-    else if (event.key === 'Escape') setOpen(false);
+    else if (event.key === 'Enter' || event.key === 'Tab') {
+      if (!insert(completionText(options[activeIndex]), true)) return;
+    } else if (event.key === 'Escape') setOpen(false);
     else return;
     event.preventDefault();
     event.stopPropagation();
@@ -152,11 +166,7 @@ function useFormulaCompletion(
       anchorRef={input}
       isOpen={open && options.length > 0}
       onOpenChange={setOpen}
-      items={options.map((item) => ({
-        id: item.name,
-        label: item.name,
-        description: `${item.signature} — ${item.description}`,
-      }))}
+      items={options.map(completionItem)}
       activeKey={options[activeIndex]?.name ?? null}
       onActiveKeyChange={(key) => setIndex(options.findIndex((item) => item.name === key))}
       onAction={(key) => {
@@ -208,7 +218,9 @@ export function useNativeFormula({
   const input = useRef<FormulaInput | null>(null);
   const releaseEditor = useRef<(() => void) | null>(null);
   const [value, setValue] = useState('');
-  const references = value.startsWith('=') ? parseFormulaReferenceHighlights(value) : [];
+  const references = value.trimStart().startsWith('=')
+    ? parseFormulaReferenceHighlights(value)
+    : [];
   const highlighted = references.length > 0;
   const [mirror, setMirror] = useState<CSSProperties>({});
   const [scroll, setScroll] = useState(0);

@@ -211,6 +211,8 @@ describe('SE-HOST-MODEL-2.1: exact semantic operation round trips', () => {
       },
       stamp('suggestion'),
     );
+    // Earlier structural proposals had a discussion ID but no saved thread.
+    delete proposal.comments;
     const withComment = addComment(
       proposal,
       { sheetId, range: 'A2', text: 'Check this' },
@@ -323,6 +325,55 @@ describe('SE-HOST-5.1: transaction conflicts and bulk structure', () => {
     expect(applyWorkbookTransaction(independent, transaction)).toStrictEqual(
       writeCells(deleted, [['=Notes!A1', '="Sales Data!A1"']], { sheetId, x: 0, y: 0 }),
     );
+  });
+
+  it('checks a line deletion in the worksheet created by the same transaction', () => {
+    const baseline = createWorkbook([['existing']]);
+    const added = structuredClone(baseline);
+    added.worksheets.push({ id: 'new-sheet', name: 'New', data: [['keep'], ['remove']] });
+    const removed = changeWorkbookStructureWithOperations(
+      added,
+      { sheetId: 'new-sheet', materialize: false, idFactory: idFactory() },
+      { axis: 'row', kind: 'delete', index: 1, count: 1 },
+    );
+    const transaction = {
+      baseline,
+      transactionId: 'compound',
+      source: 'user' as const,
+      operations: [...commandOperations(baseline, added), ...removed.operations],
+    };
+    for (const current of [baseline, structuredClone(baseline)]) {
+      expect(applyWorkbookTransaction(current, transaction)).toEqual(removed.workbook);
+    }
+    expect(() => applyWorkbookTransaction(added, transaction)).toThrow();
+  });
+
+  it('checks an updated formatting proposal before deleting its worksheet', () => {
+    const initial = createWorkbook([['keep']]);
+    initial.worksheets.push({ id: 'data', name: 'Data', data: [['7']] });
+    const target = { sheetId: 'data', range: { x1: 0, x2: 0, y1: 0, y2: 0 } };
+    const proposeFormat = (base: Workbook, color: string) =>
+      proposeWorkbookChange(
+        base,
+        {
+          proposed: formatCells(base, target, { properties: { color } }),
+          summary: 'Format',
+        },
+        stamp('reviewer'),
+      );
+    const baseline = proposeFormat(initial, 'blue');
+    const current = proposeFormat(baseline, 'red');
+    const deleted = deleteWorksheet(baseline, 'data');
+    const transaction = {
+      baseline,
+      transactionId: 'delete',
+      source: 'user' as const,
+      operations: commandOperations(baseline, deleted),
+    };
+    expect(() => applyWorkbookTransaction(current, transaction)).toThrow(
+      'referential-delete-baseline',
+    );
+    expect(applyWorkbookTransaction(baseline, transaction)).toEqual(deleted);
   });
 
   it('performs a contiguous deletion without cloning the workbook once per line', () => {

@@ -5,7 +5,7 @@ import {
   parseSpreadsheetAddress,
 } from '../model/spreadsheet-addressing.js';
 import type { Worksheet } from '../model/workbook.js';
-import { gridCellAt } from './grid-cell.js';
+import { gridDataCellAt } from './grid-cell.js';
 import {
   DEFAULT_COLUMN_WIDTH,
   DEFAULT_ROW_HEADER_WIDTH,
@@ -116,7 +116,7 @@ function restyleCells(
   ]);
   for (const address of addresses) {
     const coords = parseSpreadsheetAddress(address);
-    const cell = coords && gridCellAt(engine, coords.x, coords.y);
+    const cell = coords && gridDataCellAt(engine, coords.x, coords.y);
     if (!cell || cell.classList.contains('editor')) continue;
     const before = previous?.style?.[address],
       after = next.style?.[address];
@@ -279,6 +279,14 @@ function presentCells(cells: HTMLElement[], authored: Worksheet['style'], scale:
   }
 }
 
+/** A row header that still carries the text metrics of another zoom level. */
+function staleRowHeader(engine: JSpreadsheetWorksheetInstance, y: number, scale: number) {
+  const header = engine.rows?.[y]?.element?.firstElementChild;
+  return header instanceof HTMLElement && (presentedScale.get(header) ?? 1) !== scale
+    ? header
+    : null;
+}
+
 /**
  * Present the cells of rows the row window has just attached: cells written for another zoom,
  * and, away from 100%, cells never presented. At 100% a cell without inline metrics needs
@@ -289,17 +297,21 @@ export function presentAttachedRows(engine: JSpreadsheetWorksheetInstance, rows:
   if (scale === undefined) return;
   const authored = authoredStyles.get(engine);
   const cells: HTMLElement[] = [];
-  for (const y of rows)
-    for (const record of engine.records?.[y] ?? []) {
-      const cell = record?.element as HTMLElement | undefined;
+  for (const y of rows) {
+    const header = staleRowHeader(engine, y, scale);
+    if (header) cells.push(header);
+    const row = engine.records?.[y] ?? [];
+    for (let x = 0; x < row.length; x++) {
+      const cell = gridDataCellAt(engine, x, y);
       if (!cell || cell.classList.contains('editor')) continue;
       const presented = presentedScale.get(cell);
       if (
         presented === undefined
-          ? scale !== 1 || !!authored?.[formatSpreadsheetAddress(Number(cell.dataset.x), y)]
+          ? scale !== 1 || !!authored?.[formatSpreadsheetAddress(x, y)]
           : presented !== scale
       )
         cells.push(cell);
     }
+  }
   if (cells.length) presentCells(cells, authored, scale);
 }

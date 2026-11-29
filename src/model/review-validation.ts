@@ -15,10 +15,10 @@ type SuggestedCell = Suggestion['changes'][number];
 const validId = (value: unknown) => typeof value === 'string' && value.length > 0;
 const validActor = (value: ReviewActor) =>
   value && typeof value.id === 'string' && value.id.length > 0 && typeof value.name === 'string';
-const validInput = (value: unknown) =>
+const validInput = (value: unknown, maxCellLength: number) =>
   value === null ||
   typeof value === 'boolean' ||
-  (typeof value === 'string' && value.length <= 10_000) ||
+  (typeof value === 'string' && value.length <= maxCellLength) ||
   (typeof value === 'number' && Number.isFinite(value));
 const validTime = (value: string) =>
   typeof value === 'string' && Number.isFinite(Date.parse(value));
@@ -97,6 +97,8 @@ function invalidSuggestionMetadata(suggestion: Suggestion): boolean {
   return (
     !validActor(suggestion.author) ||
     !validTime(suggestion.createdAt) ||
+    (suggestion.decidedAt !== undefined && !validTime(suggestion.decidedAt)) ||
+    (suggestion.decidedBy !== undefined && !validActor(suggestion.decidedBy)) ||
     (suggestion.updatedAt !== undefined && !validTime(suggestion.updatedAt)) ||
     (suggestion.commentThreadId !== undefined &&
       (typeof suggestion.commentThreadId !== 'string' || !suggestion.commentThreadId))
@@ -112,20 +114,20 @@ const invalidSuggestion = (suggestion: Suggestion) =>
   !Array.isArray(suggestion.changes) ||
   suggestion.changes.length > 50_000;
 
-const invalidCell = (change: SuggestedCell) =>
+const invalidCell = (change: SuggestedCell, maxCellLength: number) =>
   !change ||
   typeof change.sheetId !== 'string' ||
   !parseSpreadsheetAddress(change.address) ||
-  !validInput(change.before) ||
-  !validInput(change.after) ||
+  !validInput(change.before, maxCellLength) ||
+  !validInput(change.after, maxCellLength) ||
   (change.beforeStyle !== undefined && typeof change.beforeStyle !== 'string') ||
   (change.afterStyle !== undefined && typeof change.afterStyle !== 'string');
 
 /** Canonical inputs must be valid numbers that override no formula. */
-function checkInputValues(change: SuggestedCell) {
+function checkInputValues(change: SuggestedCell, maxCellLength: number) {
   for (const field of ['beforeInputValue', 'afterInputValue'] as const) {
     if (change[field] === undefined) continue;
-    assertNumericValue(change[field], 10_000);
+    assertNumericValue(change[field], maxCellLength);
     const input = field === 'beforeInputValue' ? change.before : change.after;
     if (typeof input === 'string' && input.trimStart().startsWith('='))
       throw new TypeError('A suggested canonical input cannot override a formula.');
@@ -159,7 +161,11 @@ function checkStructure(
     throw new TypeError('Invalid suggested structure operation.');
 }
 
-function checkSuggestions(workbook: Workbook, assertSnapshot: SnapshotCheck) {
+function checkSuggestions(
+  workbook: Workbook,
+  assertSnapshot: SnapshotCheck,
+  maxCellLength: number,
+) {
   if (workbook.suggestions !== undefined && !Array.isArray(workbook.suggestions))
     throw new TypeError('Invalid suggestions.');
   const suggestions = workbook.suggestions ?? [];
@@ -167,15 +173,21 @@ function checkSuggestions(workbook: Workbook, assertSnapshot: SnapshotCheck) {
     throw new TypeError('Invalid suggestion ids or count.');
   for (const suggestion of suggestions) {
     if (invalidSuggestion(suggestion)) throw new TypeError('Invalid suggestion.');
-    if (suggestion.changes.some(invalidCell)) throw new TypeError('Invalid suggested cell.');
-    suggestion.changes.forEach(checkInputValues);
-    suggestion.changes.forEach(checkFormats);
+    for (const change of suggestion.changes) {
+      if (invalidCell(change, maxCellLength)) throw new TypeError('Invalid suggested cell.');
+      checkInputValues(change, maxCellLength);
+      checkFormats(change);
+    }
     if (suggestion.structure) checkStructure(suggestion.structure, assertSnapshot);
   }
 }
 
 /** Validates comments and suggestions; structural snapshots go through `assertSnapshot`. */
-export function checkReviewData(workbook: Workbook, assertSnapshot: SnapshotCheck): void {
+export function checkReviewData(
+  workbook: Workbook,
+  assertSnapshot: SnapshotCheck,
+  maxCellLength: number,
+): void {
   checkComments(workbook);
-  checkSuggestions(workbook, assertSnapshot);
+  checkSuggestions(workbook, assertSnapshot, maxCellLength);
 }

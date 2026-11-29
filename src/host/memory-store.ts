@@ -8,6 +8,7 @@ export type MemoryRequest = 'load' | 'save' | 'versions' | 'drafts';
 interface Entry {
   versions: (WorkbookVersion & { content: Workbook })[];
   saved: Set<(state: SavedState) => void>;
+  notifications: SavedState[];
   changed: Set<() => void>;
 }
 
@@ -31,6 +32,25 @@ export const versionOf = (version: WorkbookVersion): WorkbookVersion => ({
   label: version.label,
 });
 
+/** Deliver committed revisions in order before a failing observer returns control to the caller. */
+function drainNotifications(entry: Entry): void {
+  let failure: { error: unknown } | undefined;
+  const notify = (observer: () => void) => {
+    try {
+      observer();
+    } catch (error) {
+      failure ??= { error };
+    }
+  };
+  // A nested save appends to the queue while the current revision is still being delivered.
+  for (const state of entry.notifications) {
+    entry.changed.forEach(notify);
+    entry.saved.forEach((onSaved) => notify(() => onSaved(stateOf(state))));
+  }
+  entry.notifications.length = 0;
+  if (failure) throw failure.error;
+}
+
 /** The stored workbooks, their versions and listeners, and the failures queued for requests. */
 export function createMemoryStore(
   { workbooks, now }: { workbooks: Readonly<Record<string, Workbook>>; now: () => string },
@@ -50,13 +70,12 @@ export function createMemoryStore(
       content: copy(content),
     };
     entry.versions.unshift(version);
-    entry.changed.forEach((onChange) => onChange());
     return version;
   };
   const entryOf = (id: string) => {
     let entry = entries.get(id);
     if (!entry) {
-      entry = { versions: [], saved: new Set(), changed: new Set() };
+      entry = { versions: [], saved: new Set(), changed: new Set(), notifications: [] };
       entries.set(id, entry);
     }
     return entry;
@@ -73,7 +92,8 @@ export function createMemoryStore(
     }),
     saveNew(entry: Entry, content: Workbook, label: string | null) {
       const version = record(entry, content, label);
-      entry.saved.forEach((onSaved) => onSaved(stateOf(version)));
+      entry.notifications.push(stateOf(version));
+      if (entry.notifications.length === 1) drainNotifications(entry);
       return version;
     },
     failed(request: MemoryRequest): { ok: false; error: HostError } | null {

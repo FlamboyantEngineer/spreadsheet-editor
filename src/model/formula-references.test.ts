@@ -27,6 +27,27 @@ describe('SE-CHROME-2.1, SE-CALC-2.1: formula reference tokens', () => {
     );
   });
 
+  it.each(["'", '"'])(
+    'recognizes %s as a numeric angle unit before later cell references',
+    (unit) => {
+      const expression = `1${unit} + A1 + 'Other sheet'!B2`;
+      expect(parseFormula(expression)).toMatchObject({
+        left: { left: { kind: 'quantity', unit }, right: { kind: 'reference' } },
+      });
+      expect(
+        parseFormulaReferenceHighlights('=' + expression).map((token) => token.originalText),
+      ).toEqual(['A1']);
+      expect(translateFormulaReferences('=' + expression, 1, 1)).toBe(
+        `=1${unit} + B2 + 'Other sheet'!C3`,
+      );
+      const workbook = createWorkbook([['=' + expression]]);
+      workbook.worksheets.push({ id: 'other', name: 'Other sheet', data: [['2']] });
+      expect(renameWorksheet(workbook, 'other', 'Inputs').worksheets[0].data[0][0]).toBe(
+        `=1${unit} + A1 + 'Inputs'!B2`,
+      );
+    },
+  );
+
   it('parses remainder before an operand and percent before an additive operator', () => {
     for (const operand of ['{{rate}}', 'Été!A1', '𐐀!A1', '#DIV/0!']) {
       expect(parseFormula('11 % ' + operand)).toMatchObject({ kind: 'binary', operator: '%' });

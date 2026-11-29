@@ -165,7 +165,7 @@ function tableRows(
 }
 
 const tableHtml = (rows: DocumentTableCell[][]) =>
-  `<table><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td colspan="${cell.colspan}" rowspan="${cell.rowspan}">${escapeHtml(cell.text)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  `<table style="white-space: pre-wrap"><tbody>${rows.map((row) => `<tr>${row.map((cell) => `<td colspan="${cell.colspan}" rowspan="${cell.rowspan}">${escapeHtml(cell.text)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 
 /** Projects a validated workbook and its matching result without copying either input. */
 export function createDocumentTable(

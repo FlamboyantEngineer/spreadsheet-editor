@@ -10,6 +10,7 @@ import {
   invertWorkbookOperations,
   writeCellsWithOperations,
 } from './operations.js';
+import { attributeCellChanges } from './provenance.js';
 import { requireDefined } from './require-defined.js';
 import { decideSuggestion, previewSuggestions, proposeWorkbookChange } from './review.js';
 import { changeWorkbookStructure } from './structure.js';
@@ -458,4 +459,26 @@ describe('SE-HOST-MODEL-3.1 and SE-REVIEW-8.1: authored clipboard and canonical 
       ),
     ).toThrow('changed since');
   });
+});
+
+it('SE-HOST-MODEL-1.1: attributes canonical edits with unchanged text in targeted and whole-workbook changes', () => {
+  const initial = createWorkbook([['same']]);
+  const authored = structuredClone(initial);
+  authored.worksheets[0].inputValues = { A1: rational };
+  const entry = { actor: stamp.actor, source: 'human' as const };
+  for (const targets of [undefined, new Map([['sheet-1', ['A1']]])]) {
+    for (const [before, after] of [
+      [initial, authored],
+      [authored, initial],
+    ]) {
+      const credited = attributeCellChanges(before, after, { ...entry, targets });
+      expect(credited.worksheets[0].cellProvenance?.A1).toEqual(entry);
+      expect(after.worksheets[0].cellProvenance).toBeUndefined();
+    }
+    const equivalent = structuredClone(authored);
+    equivalent.worksheets[0].inputValues = {
+      A1: { ...rational, provenance: { catalog: 'revision-1' } },
+    };
+    expect(attributeCellChanges(authored, equivalent, { ...entry, targets })).toBe(equivalent);
+  }
 });

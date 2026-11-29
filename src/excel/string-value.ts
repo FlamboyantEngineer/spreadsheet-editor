@@ -1,4 +1,5 @@
-import { quotedTextEnd } from '../model/formula-reference-token.js';
+import { formulaReferenceTokens, quotedTextEnd } from '../model/formula-reference-token.js';
+import { worksheetNameKey } from '../model/worksheet-name.js';
 
 /** Protect literal _xHHHH_ sequences before escaping characters ExcelJS normalizes or drops. */
 export function encodeSharedText(text: string): string {
@@ -34,6 +35,24 @@ export function excelFormulaQuotes(formula: string): string {
       cursor = end;
     }
     i = end - 1;
+  }
+  return parts.join('') + formula.slice(cursor);
+}
+
+/** Give Excel references the exported sheet name, quoting names the editor accepts unquoted. */
+export function excelSheetReferences(formula: string, names: ReadonlyMap<string, string>): string {
+  if (!formula.includes('!')) return formula;
+  const parts: string[] = [];
+  let cursor = 0;
+  for (const token of formulaReferenceTokens(formula)) {
+    if (!token.sheetName) continue;
+    const name = names.get(worksheetNameKey(token.sheetName)) ?? token.sheetName;
+    const quoted = formula[token.startIndex] === "'";
+    if (name === token.sheetName && (quoted || !/\s/.test(name))) continue;
+    // Find the last bang because a quoted sheet name may itself contain one.
+    const bang = formula.lastIndexOf('!', token.addressIndex - 1);
+    parts.push(formula.slice(cursor, token.startIndex), "'" + name.replaceAll("'", "''") + "'");
+    cursor = bang;
   }
   return parts.join('') + formula.slice(cursor);
 }

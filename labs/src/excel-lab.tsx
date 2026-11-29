@@ -2,31 +2,74 @@ import { Dialog } from '@flamboyantengineer/ui-components/dialog';
 import { FileField } from '@flamboyantengineer/ui-components/file-field';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CalculationResult } from '../../src/calculation/index.js';
-import type { XlsxImport } from '../../src/excel/contracts.js';
+import type { XlsxImport, XlsxReport, XlsxWarning } from '../../src/excel/contracts.js';
 import { READ_ONLY_CAPABILITIES } from '../../src/host/index.js';
 import { SpreadsheetEditor } from '../../src/index.js';
 import type { Workbook } from '../../src/model/index.js';
 import { requireDefined } from '../../src/model/require-defined.js';
 
 type Prepared = XlsxImport & { result: CalculationResult };
+const outcome = {
+  skipped: 'Skipped',
+  'not-imported': 'Not imported',
+  'stored-value': 'Stored value',
+  'not-exported': 'Not exported',
+} satisfies Record<XlsxWarning['disposition'], string>;
+
+function Warnings({ warnings }: Pick<XlsxReport, 'warnings'>) {
+  return warnings.length ? (
+    <ul>
+      {warnings.map((warning) => (
+        <li key={`${warning.disposition}:${warning.code}`}>
+          <strong>{outcome[warning.disposition]}:</strong> {warning.message} ({warning.count}){' '}
+          {warning.locations.join(', ')}
+          {warning.count > warning.locations.length ? ', …' : ''}
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p>No conversion warnings.</p>
+  );
+}
+async function requestExport(workbook: Workbook, result: CalculationResult, signal: AbortSignal) {
+  const response = await fetch('/api/xlsx/export', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', accept: 'multipart/form-data' },
+    body: JSON.stringify({ workbook, result }),
+    signal,
+  });
+  if (!response.ok) {
+    const body = (await response.json()) as { error: string };
+    throw new Error(body.error);
+  }
+  const data = await response.formData();
+  const file = data.get('workbook');
+  const report = data.get('report');
+  if (!(file instanceof Blob) || typeof report !== 'string')
+    throw new Error('Incomplete Excel export.');
+  return { file, report: JSON.parse(report) as XlsxReport };
+}
+
 export function useExcelLab() {
   const [open, setOpen] = useState(false),
     [pending, setPending] = useState(false),
     [prepared, setPrepared] = useState<Prepared | null>(null),
     [error, setError] = useState<string | null>(null),
-    [download, setDownload] = useState<string | null>(null);
+    [download, setDownload] = useState<{ url: string; report: XlsxReport } | null>(null);
   const request = useRef<((workbook: Workbook | null) => void) | null>(null),
-    controller = useRef<AbortController | null>(null);
+    controller = useRef<AbortController | null>(null),
+    exporting = useRef<AbortController | null>(null);
   useEffect(
     () => () => {
       controller.current?.abort();
+      exporting.current?.abort();
       request.current?.(null);
     },
     [],
   );
   useEffect(
     () => () => {
-      if (download) URL.revokeObjectURL(download);
+      if (download) URL.revokeObjectURL(download.url);
     },
     [download],
   );
@@ -76,24 +119,28 @@ export function useExcelLab() {
         setError(null);
       }),
     exportWorkbook: async (workbook: Workbook, result: CalculationResult) => {
-      const response = await fetch('/api/xlsx/export', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ workbook, result }),
-      });
-      if (!response.ok) {
-        const body = (await response.json()) as { error: string };
-        throw new Error(body.error);
+      exporting.current?.abort();
+      const current = new AbortController();
+      exporting.current = current;
+      try {
+        const { file, report } = await requestExport(workbook, result, current.signal);
+        if (!current.signal.aborted) setDownload({ url: URL.createObjectURL(file), report });
+      } catch (error) {
+        if (!current.signal.aborted) throw error;
+      } finally {
+        if (exporting.current === current) exporting.current = null;
       }
-      setDownload(URL.createObjectURL(await response.blob()));
     },
     download: download && (
-      <p className="lab-download" role="status">
-        Excel export is ready.{' '}
-        <a href={download} download="workbook.xlsx">
-          Download workbook.xlsx
-        </a>
-      </p>
+      <section className="lab-download" aria-label="Excel export">
+        <p role="status">
+          Excel export is ready.{' '}
+          <a href={download.url} download="workbook.xlsx">
+            Download workbook.xlsx
+          </a>
+        </p>
+        <Warnings warnings={download.report.warnings} />
+      </section>
     ),
     dialog: (
       <Dialog
@@ -144,21 +191,7 @@ export function useExcelLab() {
               }}
             />
             <h3>Conversion report</h3>
-            {prepared.report.warnings.length ? (
-              <ul>
-                {prepared.report.warnings.map((warning) => (
-                  <li key={`${warning.disposition}:${warning.code}`}>
-                    <strong>
-                      {warning.disposition === 'skipped' ? 'Skipped' : 'Not imported'}:
-                    </strong>{' '}
-                    {warning.message} ({warning.count}) {warning.locations.join(', ')}
-                    {warning.count > warning.locations.length ? ', …' : ''}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>No conversion warnings.</p>
-            )}
+            <Warnings warnings={prepared.report.warnings} />
           </>
         )}
       </Dialog>

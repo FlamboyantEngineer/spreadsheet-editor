@@ -157,6 +157,7 @@ a {
   margin-bottom: 8px;
 }
 .lab-document-table td {
+  white-space: pre-wrap;
   border: 1px solid var(--ref-border, #ddd);
   padding: 10px;
   font-size: 13px;

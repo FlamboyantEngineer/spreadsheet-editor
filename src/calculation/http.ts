@@ -1,5 +1,6 @@
 import { assertWorkbook, DEFAULT_WORKBOOK_LIMITS, type Workbook } from '../model/workbook.js';
 import { calculateWorkbook, type CalculationOptions, type FormulaHost } from './evaluator.js';
+import { DEFAULT_INTEGER_DIGITS } from './integer-digits.js';
 import type { CalculationProvider } from './provider.js';
 import { assertCalculationResult } from './result-validation.js';
 
@@ -63,6 +64,7 @@ export function createHttpCalculator(
   let sequence = 0;
   return {
     async calculate(workbook, calculationOptions, signal) {
+      signal?.throwIfAborted();
       assertWorkbook(workbook, calculationOptions);
       const requestId = String(++sequence);
       const headers = new Headers(options.headers);
@@ -113,7 +115,7 @@ const LIMIT_DEFAULTS: Required<Pick<CalculationOptions, NumericLimit>> = {
   ...DEFAULT_WORKBOOK_LIMITS,
   maxOperations: 2_000_000,
   maxDepth: 128,
-  maxIntegerDigits: 10_000,
+  maxIntegerDigits: DEFAULT_INTEGER_DIGITS,
   precision: 80,
 };
 
@@ -135,7 +137,11 @@ function calendarContext(
   const timeZone = ceilings.timeZone ?? options?.timeZone ?? 'UTC';
   if (typeof timeZone !== 'string' || timeZone.length > 100)
     throw new TypeError('Invalid calendar time zone.');
-  new Intl.DateTimeFormat('en-US', { timeZone });
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone });
+  } catch (error) {
+    throw new TypeError('Invalid calendar time zone.', { cause: error });
+  }
   const wordSizeBits = ceilings.wordSizeBits ?? options?.wordSizeBits;
   if (
     wordSizeBits !== undefined &&

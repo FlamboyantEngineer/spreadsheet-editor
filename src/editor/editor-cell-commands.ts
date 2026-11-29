@@ -156,10 +156,10 @@ export function mergeCells(core: EditorCore, unmerge = false) {
 /** Whether the host or the reader's current capabilities permit the next history command. */
 export function canTakeHistoryStep(core: EditorCore, direction: 'undo' | 'redo'): boolean {
   const host = core.props.undo;
-  if (host) return direction === 'undo' ? host.canUndo : host.canRedo;
+  if (host) return core.canWrite && (direction === 'undo' ? host.canUndo : host.canRedo);
   const entry =
     direction === 'undo' ? core.currentHistory.past.at(-1) : core.currentHistory.future[0];
-  if (!entry || entry.actorId !== core.actor.id || !core.canWrite) return false;
+  if (!entry || entry.actorId !== core.actor.id || core.mode === 'read') return false;
   switch (entry.permission) {
     case 'edit':
       return core.canEdit;
@@ -174,7 +174,15 @@ export function canTakeHistoryStep(core: EditorCore, direction: 'undo' | 'redo')
 
 /** One step back or forward, through the host's undo manager when it has one. */
 export function historyStep(core: EditorCore, direction: 'undo' | 'redo') {
-  if (!core.canWrite || !canTakeHistoryStep(core, direction)) return;
+  if (
+    !canTakeHistoryStep(core, direction) ||
+    !core.alive.current ||
+    core.live.current.props !== core.props ||
+    core.live.current.actorId !== core.actor.id ||
+    core.live.current.canEdit !== core.canEdit ||
+    core.live.current.canWrite !== core.canWrite
+  )
+    return;
   const host = core.props.undo;
   if (host) {
     attemptAction(core, () => (direction === 'undo' ? host.undo() : host.redo()));

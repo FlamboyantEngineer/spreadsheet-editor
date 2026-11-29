@@ -11,6 +11,7 @@ import { materializeWorksheetExtent } from './extent.js';
 import {
   annotationOperation,
   changeWorkbookStructureWithOperations,
+  collectCellOperations,
   geometryOperation,
   invertWorkbookOperations,
   sheetOperation,
@@ -376,4 +377,55 @@ describe('SE-HOST-1.1: atomic serialized operation application', () => {
       }),
     ).toThrow('referential-input-baseline');
   });
+});
+
+describe('SE-HOST-5.1: concurrent operation conflicts', () => {
+  it('treats two different initial canonical overrides as atomic writes', () => {
+    const initial = base();
+    const first = copyWorkbook(initial);
+    const second = copyWorkbook(initial);
+    const value = { kind: 'number' as const, numerator: '1', denominator: '2', approximate: false };
+    first.worksheets[0].inputValues = { A1: value };
+    second.worksheets[0].inputValues = { A1: { ...value, provenance: { catalog: 'v1' } } };
+    for (const [current, candidate] of [
+      [first, second],
+      [second, first],
+    ]) {
+      const operations = collectCellOperations(initial, candidate);
+      expect(() =>
+        applyWorkbookTransaction(current, {
+          transactionId: 'canonical',
+          source: 'user',
+          baseline: initial,
+          operations,
+        }),
+      ).toThrow(WorkbookOperationConflict);
+      expect(applyWorkbookOperations(candidate, operations)).toEqual(candidate);
+    }
+  });
+
+  it.each(['row', 'column'] as const)(
+    'rejects deleting the last surviving %s after a concurrent deletion',
+    (axis) => {
+      const initial = base();
+      const remove = (index: number) =>
+        changeWorkbookStructureWithOperations(
+          initial,
+          { sheetId: 'sheet-1', materialize: false },
+          { axis, kind: 'delete', index, count: 1 },
+        );
+      const latest = remove(0).workbook;
+      const remaining = axis === 'row' ? 'rowIds' : 'columnIds';
+      expect(latest.worksheets[0][remaining]).toHaveLength(1);
+      expect(() =>
+        applyWorkbookTransaction(latest, {
+          transactionId: 'last-line',
+          source: 'user',
+          baseline: initial,
+          operations: remove(1).operations,
+        }),
+      ).toThrow(WorkbookOperationConflict);
+      expect(latest.worksheets[0][remaining]).toEqual(initial.worksheets[0][remaining]?.slice(1));
+    },
+  );
 });

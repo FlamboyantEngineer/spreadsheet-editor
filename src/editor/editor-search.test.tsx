@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { calculateWorkbook } from '../calculation/evaluator.js';
 import { workbookCalculationKey } from '../calculation/publication.js';
@@ -230,4 +230,14 @@ describe('SE-CHROME-1.1 and SE-CHROME-3.1: search, clipboard and selection stati
     });
     expect(result.current.summary).toEqual({ count: 3, sum: '—', average: '—' });
   });
+});
+
+it('SE-PERF-2.1 summarizes a large selection intersecting ragged output without counting blank padding', async () => {
+  const workbook = createWorkbook([['ignore', '2', '3'], [], ['skip', 'pear']]);
+  const { result } = renderHook(() => useSpreadsheetEditor({ defaultValue: workbook }));
+  await waitFor(() => expect(result.current.calculation.status).toBe('ready'));
+  act(() => result.current.onGridSelection({ x1: 1, x2: 50, y1: 0, y2: 999 }));
+  expect(result.current.summary).toEqual({ count: 3, sum: '5', average: '2.5' });
+  act(() => result.current.onGridSelection({ x1: 8, x2: 57, y1: 0, y2: 999 }));
+  expect(result.current.summary).toEqual({ count: 0, sum: '0', average: '—' });
 });

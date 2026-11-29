@@ -1,4 +1,12 @@
-import { attach, dimensionOf, dimensions, nonSIKindPowers, raw, same } from './quantity-core.js';
+import {
+  attach,
+  dimensionOf,
+  dimensions,
+  nonSIKindPowers,
+  raw,
+  same,
+  sameQuantityKind,
+} from './quantity-core.js';
 import { createArithmetic, type NumericOptions } from './rational.js';
 import { resolveUnit } from './unit-resolution.js';
 import {
@@ -59,7 +67,11 @@ export function makeQuantity(
   const { quantityKind } = options;
   const math = createArithmetic(options),
     definition = resolveUnit(unit, options);
-  if (quantityKind && definition.quantityKind && quantityKind !== definition.quantityKind)
+  if (
+    quantityKind &&
+    definition.quantityKind &&
+    !sameQuantityKind(quantityKind, definition.quantityKind)
+  )
     throw new CalculationError('#VALUE!');
   const temperature = same(definition.dimension, dimensions.temperature) ? 'absolute' : undefined;
   return attach(math.add(math.multiply(raw(value), definition.factor), definition.offset), {
@@ -77,14 +89,13 @@ export function quantityInUnit(
   const math = createArithmetic(options),
     definition = resolveUnit(unit, options),
     normalized = normalizeNumericValue(value);
+  const checkKind =
+    (value.quantityKind && definition.quantityKind) ||
+    Object.keys(nonSIKindPowers(value.quantityKind)).length > 0 ||
+    Object.keys(nonSIKindPowers(definition.quantityKind)).length > 0;
   if (
     !same(dimensionOf(value), definition.dimension) ||
-    ((Object.keys(nonSIKindPowers(value.quantityKind)).length > 0 ||
-      Object.keys(nonSIKindPowers(definition.quantityKind)).length > 0) &&
-      value.quantityKind !== definition.quantityKind) ||
-    (value.quantityKind &&
-      definition.quantityKind &&
-      value.quantityKind !== definition.quantityKind)
+    (checkKind && !sameQuantityKind(value.quantityKind, definition.quantityKind))
   )
     throw new CalculationError('#VALUE!');
   const offset = normalized.temperature === 'difference' ? math.parse('0') : definition.offset;

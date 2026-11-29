@@ -1,7 +1,7 @@
+import { orderedJson } from '../calculation/publication.js';
 import { formulaReferenceTokens } from './formula-reference-token.js';
 import { WorkbookOperationConflict } from './operation-delta.js';
 import type { WorkbookChangeContext } from './operations.js';
-import type { SuggestedCellChange } from './review.js';
 import { type CellInput, type Workbook, type Worksheet, worksheetNameKey } from './workbook.js';
 
 type DeletedSheet = Pick<Worksheet, 'id' | 'name'>;
@@ -37,9 +37,6 @@ function hasNewComments(baseline: Workbook, current: Workbook, deleted: DeletedS
   });
 }
 
-const cellKey = ({ sheetId, address, before, after }: SuggestedCellChange) =>
-  JSON.stringify([sheetId, address, before, after]);
-
 function hasNewSuggestions(baseline: Workbook, current: Workbook, deleted: DeletedSheet): boolean {
   const prior = new Map(
     (baseline.suggestions ?? []).map((suggestion) => [suggestion.id, suggestion]),
@@ -48,13 +45,13 @@ function hasNewSuggestions(baseline: Workbook, current: Workbook, deleted: Delet
   return (current.suggestions ?? []).some((suggestion) => {
     const previous = prior.get(suggestion.id);
     if (suggestion === previous) return false;
-    const cells = new Set(previous?.changes.map(cellKey));
+    const cells = new Set(previous?.changes.map(orderedJson));
     return suggestion.changes.some(
       (cell) =>
-        !cells.has(cellKey(cell)) &&
         (cell.sheetId === deleted.id ||
           namesDeletedSheet(cell.before, name) ||
-          namesDeletedSheet(cell.after, name)),
+          namesDeletedSheet(cell.after, name)) &&
+        !cells.has(orderedJson(cell)),
     );
   });
 }

@@ -74,20 +74,28 @@ function readRange(
   return state.rows;
 }
 
+/** Resolves physical bounds without reading or allocating the cells they contain. */
+export function referenceBounds(
+  evaluation: WorkbookEvaluation,
+  node: ReferenceNode,
+  frame: Frame,
+): { sheet: number; bounds: Bounds } {
+  const sheet = evaluation.resolveSheet(node.sheetName, frame.sheet);
+  let bounds: Bounds;
+  if (node.kind === 'lines') {
+    evaluation.rememberExtent(frame, evaluation.workbook.worksheets[sheet].id);
+    bounds = lineBounds(node, evaluation.calculationExtent(sheet));
+  } else bounds = { start: node.start, end: node.end ?? node.start };
+  return { sheet, bounds };
+}
+
 /** Evaluates a cell, a range, or whole rows or columns. */
 export function evaluateReference(
   evaluation: WorkbookEvaluation,
   node: ReferenceNode,
   frame: Frame,
 ): Value {
-  const sheet = evaluation.resolveSheet(node.sheetName, frame.sheet);
-  let bounds: Bounds;
-  if (node.kind === 'lines') {
-    evaluation.rememberExtent(frame, evaluation.workbook.worksheets[sheet].id);
-    const extent = evaluation.calculationExtent(sheet);
-    if (!extent.columns || !extent.rows) return [];
-    bounds = lineBounds(node, extent);
-  } else bounds = { start: node.start, end: node.end ?? node.start };
+  const { sheet, bounds } = referenceBounds(evaluation, node, frame);
   charge(evaluation, node, { reader: keyFor(frame), bounds });
   if (node.kind === 'reference' && !node.end) {
     const target = { sheet, ...bounds.start };

@@ -85,7 +85,13 @@ export function useEditorEditActions(core: EditorCore) {
     attempt: (action: () => unknown) => attemptAction(core, action),
     applyFormula: () => applyFormula(core),
     cancelFormula: () => core.setDraft(null),
-    setDraftValue: (value: string) => core.setDraft({ key: core.display.draftKey, value }),
+    setDraftValue: (value: string) =>
+      core.setDraft({
+        sheetId: core.sheet.id,
+        x: core.selection.x1,
+        y: core.selection.y1,
+        text: value,
+      }),
     updateSheet: (next: Worksheet, change?: WorksheetEdit) => updateSheet(core, next, change),
     proposeCells: (values: CellInput[][], x: number, y: number) =>
       proposeCells(core, values, { x, y }),

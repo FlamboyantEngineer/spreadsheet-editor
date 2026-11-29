@@ -14,8 +14,8 @@ import type { SpreadsheetEditorController } from './use-editor.js';
 
 function editMenu({ e, item, write }: MenuContext): MenuEntry[] {
   return [
-    item('undo', 'Undo', { action: e.undo, isDisabled: write || !e.canUndo }),
-    item('redo', 'Redo', { action: e.redo, isDisabled: write || !e.canRedo }),
+    item('undo', 'Undo', { action: e.undo, isDisabled: !e.canUndo }),
+    item('redo', 'Redo', { action: e.redo, isDisabled: !e.canRedo }),
     { id: 'clipboard-separator', type: 'separator' },
     item('cut', 'Cut', { action: () => e.copy(true), isDisabled: write }),
     item('copy', 'Copy', { action: () => e.copy(), isDisabled: false }),

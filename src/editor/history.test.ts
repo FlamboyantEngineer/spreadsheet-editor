@@ -106,3 +106,30 @@ describe('SE-9: undo keeps operations, not workbook copies', () => {
     expect(kept).toEqual(steps.map(([name]) => ['add sheet', 'insert row'].includes(name)));
   });
 });
+
+it('SE-REVIEW-7.1 lets a comment-only reader undo and redo a comment beyond the authored extent', () => {
+  const workbook = createWorkbook([['original']]);
+  const { result } = renderHook(() =>
+    useSpreadsheetEditor({
+      defaultValue: workbook,
+      identity,
+      capabilities: { ...FULL_CAPABILITIES, edit: false, suggest: false },
+    }),
+  );
+  act(() => {
+    result.current.select({ x1: 4, y1: 2, x2: 4, y2: 2 });
+  });
+  act(() => {
+    result.current.beginComment();
+    result.current.postComment('Check E3');
+  });
+  const posted = result.current.workbook;
+  expect(posted.comments?.[0].range).toBe('E3');
+  expect(result.current.canWrite).toBe(false);
+  expect(result.current.canUndo).toBe(true);
+  act(() => result.current.undo());
+  expect(result.current.workbook).toStrictEqual(workbook);
+  expect(result.current.canRedo).toBe(true);
+  act(() => result.current.redo());
+  expect(result.current.workbook).toStrictEqual(posted);
+});

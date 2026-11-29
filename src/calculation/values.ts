@@ -177,14 +177,16 @@ export function normalizeNumericValue(value: NumericValue): NumericValue {
 export function mergeNumericProvenance(
   ...values: NumericValue[]
 ): Record<string, string> | undefined {
-  const provenance: Record<string, string> = Object.create(null) as Record<string, string>;
+  let provenance: Record<string, string> | undefined;
   for (const value of values) {
     if (!value.provenance) continue;
     for (const [key, revision] of Object.entries(value.provenance)) {
+      provenance ??= Object.create(null) as Record<string, string>;
       if (Object.hasOwn(provenance, key) && provenance[key] !== revision)
         throw new CalculationError('#VALUE!');
       provenance[key] = revision;
     }
   }
-  return Object.keys(provenance).length ? { ...provenance } : undefined;
+  if (provenance && Object.keys(provenance).length > 128) throw new CalculationError('#LIMIT!');
+  return provenance ? { ...provenance } : undefined;
 }

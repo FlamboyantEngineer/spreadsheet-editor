@@ -40,6 +40,170 @@ function host() {
 afterEach(() => vi.useRealTimers());
 
 describe('SE-SESSION-1.1: opening a stored workbook', () => {
+  it('settles opening on close even if the store ignores cancellation', async () => {
+    const memory = host();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const session = createWorkbookSession({
+      workbookId: 'book',
+      workbooks: {
+        ...memory.workbooks,
+        load: async (id) => {
+          await held;
+          return memory.workbooks.load(id);
+        },
+      },
+    });
+    try {
+      session.close();
+      await expect(
+        Promise.race([
+          session.ready,
+          new Promise((resolve) => setTimeout(() => resolve('pending'), 0)),
+        ]),
+      ).resolves.toBe(false);
+    } finally {
+      release();
+    }
+  });
+  it('retires an opening recovery read when Take Stored clears the draft', async () => {
+    const memory = host();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await memory.drafts.put('book', {
+      content: createWorkbook([['obsolete']]),
+      baseRevision: 'r1',
+      savedAt: 'earlier',
+    });
+    const get = vi.fn(async (id: string) => {
+      const before = await memory.drafts.get(id);
+      await held;
+      return before;
+    });
+    const session = createWorkbookSession({
+      workbooks: memory.workbooks,
+      workbookId: 'book',
+      drafts: { ...memory.drafts, get },
+    });
+    try {
+      await vi.waitFor(() => expect(get).toHaveBeenCalledOnce());
+      await session.takeStored();
+      release();
+      await session.ready;
+      expect(session.draft()).toBeNull();
+      expect(session.restoreDraft()).toBe(false);
+    } finally {
+      release();
+      session.close();
+    }
+  });
+  it('an opening load cannot roll back a newer Take Stored revision', async () => {
+    const memory = host();
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const load = vi.fn<WorkbookStoreAdapter['load']>(async (id) => {
+      const result = await memory.workbooks.load(id);
+      if (load.mock.calls.length === 1) await held;
+      return result;
+    });
+    const session = createWorkbookSession({
+      workbooks: { load, save: memory.workbooks.save },
+      workbookId: 'book',
+    });
+    try {
+      await memory.workbooks.save('book', {
+        baseRevision: 'r1',
+        content: createWorkbook([['newer']]),
+      });
+      const taking = session.takeStored();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      release();
+      await Promise.all([taking, session.ready]);
+      expect(session.status().revision).toBe('r2');
+      expect(session.workbook()?.worksheets[0].data).toEqual([['newer']]);
+    } finally {
+      release();
+      session.close();
+    }
+  });
+  it('keeps a newer opening when an earlier stored copy arrives last', async () => {
+    const memory = host();
+    const older = await memory.workbooks.load('book');
+    await memory.workbooks.save('book', {
+      baseRevision: 'r1',
+      content: createWorkbook([['newer']]),
+    });
+    const newer = await memory.workbooks.load('book');
+    let finishOpening = () => {},
+      finishExplicit = () => {};
+    const opening = new Promise<typeof newer>((resolve) => {
+      finishOpening = () => resolve(newer);
+    });
+    const explicit = new Promise<typeof older>((resolve) => {
+      finishExplicit = () => resolve(older);
+    });
+    const load = vi
+      .fn<WorkbookStoreAdapter['load']>()
+      .mockReturnValueOnce(opening)
+      .mockReturnValueOnce(explicit);
+    const session = createWorkbookSession({
+      workbookId: 'book',
+      workbooks: { load, save: memory.workbooks.save },
+    });
+    try {
+      const take = session.takeStored();
+      await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+      finishOpening();
+      await session.ready;
+      expect(session.status().revision).toBe('r2');
+      finishExplicit();
+      await take;
+      expect(session.status().revision).toBe('r2');
+      expect(session.workbook()?.worksheets[0].data).toEqual([['newer']]);
+      expect(load).toHaveBeenCalledTimes(2);
+    } finally {
+      session.close();
+    }
+  });
+  it.each([true, false])(
+    'rechecks a stale discard before dropping dirty edits (store catches up: %s)',
+    async (catchesUp) => {
+      const memory = host();
+      const older = await memory.workbooks.load('book');
+      await memory.workbooks.save('book', {
+        baseRevision: 'r1',
+        content: createWorkbook([['newer']]),
+      });
+      const newer = await memory.workbooks.load('book');
+      const load = vi
+        .fn<WorkbookStoreAdapter['load']>()
+        .mockResolvedValueOnce(newer)
+        .mockResolvedValueOnce(older)
+        .mockResolvedValue(catchesUp ? newer : older);
+      const session = createWorkbookSession({
+        workbookId: 'book',
+        workbooks: { load, save: memory.workbooks.save },
+        autosaveDelay: Infinity,
+      });
+      try {
+        await session.ready;
+        change(session, 'local');
+        if (catchesUp) await session.takeStored();
+        else await expect(session.takeStored()).rejects.toThrow('older');
+        expect(load).toHaveBeenCalledTimes(3);
+        expect(session.status()).toMatchObject({ revision: 'r2', dirty: !catchesUp });
+        expect(session.workbook()?.worksheets[0].data).toEqual([[catchesUp ? 'newer' : 'local']]);
+      } finally {
+        session.close();
+      }
+    },
+  );
   it('shares a pending reload across a burst of saved revisions and catches up to the latest', async () => {
     const memory = host();
     let release = () => {};
@@ -120,6 +284,61 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
 });
 
 describe('SE-SESSION-1.2: causal save coverage', () => {
+  it('never applies a save receipt after closing between asynchronous continuations', async () => {
+    for (let turns = 0; turns < 8; turns++) {
+      const memory = host();
+      let answerSave = () => {};
+      const save: WorkbookStoreAdapter['save'] = () =>
+        new Promise((resolve) => {
+          answerSave = () => resolve({ ok: true, value: { revision: 'r2', sequence: 2 } });
+        });
+      const session = createWorkbookSession({
+        workbooks: { load: memory.workbooks.load, save },
+        workbookId: 'book',
+        autosaveDelay: Infinity,
+      });
+      await session.ready;
+      change(session, 'mine');
+      const completed = session.save().then(
+        () => true,
+        () => false,
+      );
+      answerSave();
+      for (let turn = 0; turn < turns; turn++) await Promise.resolve();
+      const atClose = session.getSnapshot();
+      session.close();
+      expect(await completed).toBe(atClose.status.phase === 'saved');
+      expect(session.getSnapshot()).toBe(atClose);
+    }
+  });
+  it('releases waiting Save and Flush callers on close while the store is writing', async () => {
+    const memory = host();
+    const { store, held } = heldStore(memory.workbooks);
+    const session = createWorkbookSession({
+      workbookId: 'book',
+      workbooks: store,
+      autosaveDelay: Infinity,
+    });
+    await session.ready;
+    change(session, 'mine');
+    const callers = Promise.allSettled([session.save(), session.flush()]);
+    session.close();
+    try {
+      const result = await Promise.race([
+        callers,
+        new Promise((resolve) => setTimeout(() => resolve('pending'), 0)),
+      ]);
+      expect(result).toEqual(
+        Array.from({ length: 2 }, () => ({
+          status: 'rejected',
+          reason: expect.objectContaining({ message: expect.stringContaining('closed') }),
+        })),
+      );
+    } finally {
+      await held[0].answer();
+    }
+    expect(session.status().revision).toBe('r1');
+  });
   it('shows a newer save announced while Take Stored was loading the previous revision', async () => {
     const memory = host();
     let release = () => {};
