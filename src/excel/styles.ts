@@ -24,15 +24,16 @@ const LOCALE_IDS: Record<string, string> = {
 };
 const SYMBOL_CURRENCIES: Record<string, string> = { $: 'USD', '€': 'EUR', '£': 'GBP', '¥': 'JPY' };
 
-/** The locale and currency of a `[$CUR-LCID]` tag; null when the locale ID is not supported. */
-function formatTag(code: string): { locale?: string; currency?: string } | null {
-  const tag = /\[\$([A-Z]{3}|[$€£¥]?)-([0-9a-f]+)\]/i.exec(code);
-  if (!tag) return {};
-  const id = tag[2].replace(/^0+/, '').toUpperCase();
-  const locale = Object.keys(LOCALE_IDS).find((key) => LOCALE_IDS[key] === id);
-  if (!locale) return null;
+/** The currency and optional locale of one Excel tag in the chosen format section. */
+function formatTag(token: string | undefined): { locale?: string; currency?: string } | null {
+  if (!token) return {};
+  const tag = /^\[\$([A-Z]{3}|[$€£¥]?)(?:-([0-9a-f]+))?\]$/i.exec(token);
+  if (!tag) return null;
+  const id = tag[2]?.replace(/^0+/, '').toUpperCase();
+  const locale = id && Object.keys(LOCALE_IDS).find((key) => LOCALE_IDS[key] === id);
+  if (id && !locale) return null;
   const currency = tag[1] ? (SYMBOL_CURRENCIES[tag[1]] ?? tag[1].toUpperCase()) : undefined;
-  return { locale, ...(currency ? { currency } : {}) };
+  return { ...(locale && { locale }), ...(currency && { currency }) };
 }
 
 /** A quoted suffix is a unit format only when the unit registry recognizes it. */
@@ -65,6 +66,7 @@ function currencyFormat(
 interface FormatSection {
   pattern: string;
   literal: string | undefined;
+  tag?: string;
   hasModifiers: boolean;
   elapsed: boolean;
 }
@@ -86,6 +88,9 @@ function formatSection(code: string): FormatSection {
     if (token.startsWith('"')) {
       if (section.literal !== undefined) section.hasModifiers = true;
       section.literal = token.slice(1, -1).trim();
+    } else if (token.startsWith('[$')) {
+      if (section.tag) section.hasModifiers = true;
+      else section.tag = token;
     } else if (token.length > 1) {
       section.hasModifiers = true;
       section.elapsed ||= /^\[(?:hh?|mm?|ss?)\]$/i.test(token);
@@ -114,7 +119,8 @@ function bodyFormat(
   const calendar = calendarFormat(body);
   if (calendar) return calendar;
   if (body.includes('%')) return { kind: 'percent', decimals };
-  const priced = currencyFormat(body + (literal ?? ''), { currency, decimals });
+  const quotedSymbol = literal && Object.hasOwn(SYMBOL_CURRENCIES, literal) ? literal : '';
+  const priced = currencyFormat(body + quotedSymbol, { currency, decimals });
   if (priced) return priced;
   if (/[eE][+-]/.test(body)) return { kind: 'scientific', decimals };
   return /^[#0.,()\-+\s]+$/.test(body)
@@ -128,9 +134,9 @@ export function importNumberFormat(code: string | undefined): {
 } {
   if (!code || code === 'General' || code === '@')
     return { format: { kind: 'general' }, lossy: false };
-  const metadata = formatTag(code);
+  const section = formatSection(code);
+  const metadata = formatTag(section.tag);
   if (!metadata) return { format: null, lossy: true };
-  const section = formatSection(code.replace(/\[\$[^\]]*\]/g, ''));
   const format = section.elapsed
     ? null
     : bodyFormat(section.pattern.trim(), { ...metadata, literal: section.literal });

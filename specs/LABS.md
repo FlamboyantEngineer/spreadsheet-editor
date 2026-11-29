@@ -8,6 +8,8 @@
 
 Following ui-components' lab policy, the launcher shall try the requested port and up to 19 subsequent ports on `EADDRINUSE`, without exceeding port 65535. It shall bind the actual API-capable server rather than probing and releasing a port, and print the selected URL. Other listen errors fail immediately. `--strict-port` shall disable fallback, including in the Playwright web-server command; `--port 0` shall use one operating-system-assigned port. CLI host/port flags override `LABS_HOST`/`LABS_PORT` defaults. Retrying must preserve request handlers and remove temporary listen/error listeners on every attempt. The static ui-components launcher is not used here because the harness also owns calculation/Excel endpoints and must keep server bundles private.
 
+Playwright explicitly binds the lab to the host and port in its test URL, including when local shell defaults specify a different address.
+
 Implementation: `scripts/labs.mjs`, `scripts/lib/labs-server.mjs`, `scripts/build-labs.mjs`, `labs/src/main.tsx`.
 
 Verification: `src/tooling/labs-server.test.ts`, `e2e/editor.spec.ts`, launched by the Playwright web-server configuration through npm run labs with --strict-port.
@@ -18,7 +20,7 @@ Verification: `src/tooling/labs-server.test.ts`, `e2e/editor.spec.ts`, launched 
 
 A fresh source checkout shall start with `npm run labs`, without a preceding install command. Node 22.13+ within Node 22 or Node 24+, npm and Git remain system prerequisites. `.nvmrc` selects Node 24 locally and in CI, and `.npmrc` rejects unsupported runtimes during installation. The launcher and standalone labs build shall inspect mandatory installed packages and npm's installed lockfile against the committed lockfile, verify prepared UI assets and exercise esbuild's native binary in a separate process. Missing, stale, incomplete or wrong-platform installs shall trigger one `npm ci --include=dev --include=optional --ignore-scripts=false` before building; production/omit/ignore-scripts defaults must not prevent setup. Healthy installs shall be reused without network installation. The installer shall run the current Node executable with npm's JavaScript CLI path, including on Windows and in paths containing spaces, without a shell or npm.cmd.
 
-Installation errors retain npm's output and exit code and stop startup without retry loops. A successful install must pass readiness checks before build or serving. Actual source/build failures remain visible and do not trigger dependency reinstall. The public UI library requires no private token. Git package preparation continues to launch the current Node executable directly.
+The readiness check resolves the Excel lab's HTML and XML parser entry points and checks package manifests within the process file-descriptor limit. Installation errors retain npm's output and exit code and stop startup without retry loops. A successful install must pass readiness checks before build or serving. Actual source/build failures remain visible and do not trigger dependency reinstall. The public UI library requires no private token. Git package preparation continues to launch the current Node executable directly.
 
 Implementation: `scripts/lib/labs-dependencies.mjs`, `scripts/lib/labs-setup.mjs`, `scripts/labs.mjs`, `scripts/build-labs.mjs`, `scripts/prepare.mjs`.
 
@@ -29,6 +31,8 @@ Verification: `src/tooling/labs-startup.test.ts`, existing browser labs tests.
 ### SE-LABS-3.1 - Independent configurations
 
 The labs index shall link to minimal, embedded, full editor, host integration and large worksheet pages. Each page uses the public ui-components lab bar and settings controls; selections follow navigation. Minimal provides the editable grid and sheet bar, embedded provides compact tools inside an application-owned workspace, full provides all menus and review commands, host integration demonstrates lifecycle and authoritative result contracts, and the large worksheet holds 10,000 cells (or `?rows=` rows of 25 columns) for the grid budgets in SE-PERF-1.1. Reference presentation must keep formula entry, address and formatting controls usable at desktop/tablet/mobile widths without horizontal page overflow. Generic field labels remain accessible while compact chrome omits visible labels and empty feedback rows.
+
+Choosing a new document insertion or resetting the full lab cancels a pending table preview. A delayed calculation must leave the newer preview visible.
 
 Implementation: `labs/src/main.tsx`, `labs/src/full-lab.tsx`, `labs/src/host-lab.tsx`, `labs/src/large-lab.tsx`, `labs/src/excel-lab.tsx`.
 

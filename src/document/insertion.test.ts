@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { calculateWorkbook } from '../calculation/evaluator.js';
 import { createWorkbook } from '../model/workbook.js';
 import { createDocumentInsertion } from './insertion.js';
+import { isDocumentTableReady } from './table-capture.js';
 
 describe('SE-DOC-1.1: document insertion modes', () => {
   it('creates an ordinary table from calculated text, with no live formulas', () => {
@@ -79,6 +80,14 @@ describe('SE-DOC-1.1: document insertion modes', () => {
     expect(() => createDocumentInsertion(workbook, null, { mode: 'spreadsheet' })).toThrow(
       'Invalid insertion range.',
     );
+  });
+  it('rejects oversized table capture requests and reports them as unavailable to the UI', () => {
+    const workbook = createWorkbook([['value']]);
+    const range = 'A1:A50001';
+    expect(isDocumentTableReady(workbook.worksheets[0], range, () => true)).toBe(false);
+    expect(() =>
+      createDocumentInsertion(workbook, calculateWorkbook(workbook), { mode: 'table', range }),
+    ).toThrow('Invalid insertion range.');
   });
   it('rejects a normal table without computed values', () => {
     expect(() => createDocumentInsertion(createWorkbook(), null, { mode: 'table' })).toThrow(

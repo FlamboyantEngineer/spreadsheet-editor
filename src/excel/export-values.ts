@@ -5,6 +5,7 @@ import { createArithmetic } from '../calculation/rational.js';
 import { type CellValue, isError, isNumeric, type NumericValue } from '../calculation/values.js';
 import type { FormulaNode } from '../model/formula-parser.js';
 import type { ExcelHostFunction } from './contracts.js';
+import { excelFormulaString } from './string-value.js';
 
 /** The error codes Excel has; other calculation errors are exported as their text. */
 export const EXCEL_ERRORS = ['#DIV/0!', '#VALUE!', '#REF!', '#NAME?', '#NUM!', '#N/A'];
@@ -72,7 +73,7 @@ export function operandText(value: CellValue): string {
     return value.denominator === '1'
       ? value.numerator
       : `(${value.numerator}/${value.denominator})`;
-  if (typeof value === 'string') return '"' + value.replaceAll('"', '""') + '"';
+  if (typeof value === 'string') return excelFormulaString(value);
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
   return isError(value) ? value.code : '""';
 }

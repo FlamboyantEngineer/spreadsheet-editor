@@ -1,13 +1,50 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { FULL_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import { createWorkbook, type Workbook } from '../model/workbook.js';
+import type { SpreadsheetEditorProps } from './contracts.js';
 import { useSpreadsheetEditor } from './use-editor.js';
 
 const identity = createMemoryHost({ reader: { id: 'alex', name: 'Alex' } }).identity;
 
 describe('SE-9: undo keeps operations, not workbook copies', () => {
+  it('SE-REVIEW-2.1 keeps canonical history out of Reviewing and respects the actor who made each step', () => {
+    const workbook = createWorkbook([['before']]);
+    const props: SpreadsheetEditorProps = { defaultValue: workbook, identity };
+    const { result, rerender } = renderHook(
+      (current: SpreadsheetEditorProps) => useSpreadsheetEditor(current),
+      { initialProps: props },
+    );
+    act(() => {
+      result.current.proposeCells([['authored']], 0, 0);
+    });
+    const after = result.current.workbook;
+    rerender({ ...props, capabilities: { ...FULL_CAPABILITIES, edit: false } });
+    expect(result.current.canUndo).toBe(false);
+    act(() => result.current.undo());
+    expect(result.current.workbook).toBe(after);
+    act(() => {
+      result.current.proposeCells([['suggested']], 0, 0);
+    });
+    expect(result.current.canUndo).toBe(true);
+    act(() => result.current.undo());
+    expect(result.current.workbook).toEqual(after);
+    expect(result.current.canUndo).toBe(false);
+    rerender({
+      ...props,
+      identity: createMemoryHost({ reader: { id: 'other', name: 'Other reader' } }).identity,
+    });
+    expect(result.current.canRedo).toBe(false);
+    act(() => result.current.redo());
+    expect(result.current.workbook).toEqual(after);
+    rerender(props);
+    expect(result.current.canUndo).toBe(true);
+    act(() => result.current.undo());
+    expect(result.current.sheet.data).toEqual([['before']]);
+  });
+
   it('undoes and redoes every kind of step back to exactly the same workbook', () => {
     const { result } = renderHook(() =>
       useSpreadsheetEditor({

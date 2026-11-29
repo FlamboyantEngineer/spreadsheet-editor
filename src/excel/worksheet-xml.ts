@@ -2,8 +2,11 @@ import { parseSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
 import { addWarningLocation } from './warnings.js';
 import { readXlsxXml } from './xlsx-xml.js';
 
-const TEXT = { kind: 'text' } as const;
-export type XmlCellValue = typeof TEXT | { kind: 'number' | 'iso-date'; lexeme: string };
+const INLINE_TEXT = { kind: 'inline-text' } as const;
+export type XmlCellValue =
+  | typeof INLINE_TEXT
+  | { kind: 'number' | 'iso-date' | 'scalar-text'; lexeme: string }
+  | { kind: 'array-formula'; range: string };
 
 export interface WorksheetXml {
   rows: number[];
@@ -16,6 +19,7 @@ interface CellXml {
   address: string;
   type: string;
   explicitText: boolean;
+  arrayRange?: string;
   value?: string;
 }
 
@@ -39,17 +43,27 @@ function rowWithGeometry(attributes: Readonly<Record<string, string>>): number |
 }
 
 /** Determine what the XML contributes beyond ExcelJS's cell view. */
-function openCellValue(cell: CellXml, name: string): boolean {
-  if (name === 'f') cell.type = 'formula';
-  if ((name === 'is' && cell.type === 'inlineStr') || (name === 'v' && cell.type === 'str'))
-    cell.explicitText = true;
-  if (name !== 'v' || (cell.type !== 'n' && cell.type !== 'd')) return false;
+function openCellValue(
+  cell: CellXml,
+  name: string,
+  attributes: Readonly<Record<string, string>>,
+): boolean {
+  if (name === 'f') {
+    cell.type = 'formula';
+    const [start, end] = attributes.ref?.split(':') ?? [];
+    if (attributes.t === 'array' && end && start !== end) cell.arrayRange = attributes.ref;
+  }
+  if (name === 'is' && cell.type === 'inlineStr') cell.explicitText = true;
+  if (name !== 'v' || !['n', 'd', 'str'].includes(cell.type)) return false;
   cell.value = '';
   return true;
 }
 
 function xmlValue(cell: CellXml): XmlCellValue | undefined {
-  if (cell.explicitText) return TEXT;
+  if (cell.arrayRange) return { kind: 'array-formula', range: cell.arrayRange };
+  if (cell.explicitText) return INLINE_TEXT;
+  if (cell.type === 'str' && cell.value !== undefined)
+    return { kind: 'scalar-text', lexeme: cell.value };
   if (cell.type === 'd' && cell.value) return { kind: 'iso-date', lexeme: cell.value };
   const lexeme = cell.value?.trim();
   return cell.type === 'n' && lexeme ? { kind: 'number', lexeme } : undefined;
@@ -83,7 +97,7 @@ export function readWorksheetXml(bytes: Uint8Array, cellLimit: number): Workshee
         if (cells.size >= cellLimit) throw new RangeError('XLSX exceeds the stored cell limit.');
         cell = readCell(attributes.r, attributes.t, cells);
       }
-      if (depth === 5 && cell) readingValue = openCellValue(cell, name);
+      if (depth === 5 && cell) readingValue = openCellValue(cell, name, attributes);
     },
     close(depth) {
       if (depth === 5) readingValue = false;

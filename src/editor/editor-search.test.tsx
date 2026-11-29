@@ -85,6 +85,63 @@ describe('SE-CHROME-1.1 and SE-CHROME-3.1: search, clipboard and selection stati
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    { query: 'i', before: ['İ', 'Ii', 'i'], after: ['İ', 'xx', 'x'], hits: [1, 2] },
+    { query: 'σ', before: ['ς', 'Σςσ', 'σ'], after: ['x', 'xxx', 'x'], hits: [0, 1, 2] },
+  ])(
+    'finds and replaces the same Unicode case variants for $query',
+    ({ query, before, after, hits }) => {
+      const { result } = renderHook(() =>
+        useSpreadsheetEditor({ defaultValue: createWorkbook([before]) }),
+      );
+      act(() => {
+        result.current.setShowFind(true);
+        result.current.setQuery(query);
+      });
+      expect(result.current.matches.map((match) => match.x)).toEqual(hits);
+      act(() => result.current.navigateMatch(1));
+      expect(result.current.selection.x1).toBe(hits[0]);
+      act(() => expect(result.current.replace(true, 'x')).toBe(hits.length));
+      expect(result.current.sheet.data[0]).toEqual(after);
+    },
+  );
+
+  it('navigates Unicode matches in shown text and replaces only authored occurrences', () => {
+    const workbook = createWorkbook([['ſſ', '=A1']]);
+    const snapshot = {
+      inputKey: workbookCalculationKey(workbook),
+      revision: 1,
+      status: 'ready' as const,
+      result: calculateWorkbook(workbook),
+    };
+    const { result } = renderHook(() =>
+      useSpreadsheetEditor({ defaultValue: workbook, calculation: { mode: 'external', snapshot } }),
+    );
+    act(() => {
+      result.current.setShowFind(true);
+      result.current.setQuery('s');
+    });
+    expect(result.current.matches.map((match) => match.authored)).toEqual([true, false]);
+    act(() => result.current.navigateMatch(-1));
+    expect(result.current.selection.x1).toBe(1);
+    act(() => expect(result.current.replace(false, 'x')).toBe(0));
+    act(() => result.current.navigateMatch(1));
+    act(() => expect(result.current.replace(false, 'x')).toBe(1));
+    expect(result.current.sheet.data[0]).toEqual(['xſ', '=A1']);
+  });
+
+  it('treats regexp punctuation in the query and dollar substitutions in the replacement literally', () => {
+    const workbook = createWorkbook([['a.*b.*', 'aXb', '.*']]);
+    const { result } = renderHook(() => useSpreadsheetEditor({ defaultValue: workbook }));
+    act(() => {
+      result.current.setShowFind(true);
+      result.current.setQuery('.*');
+    });
+    expect(result.current.matches.map((match) => match.x)).toEqual([0, 2]);
+    act(() => expect(result.current.replace(true, '$&')).toBe(2));
+    expect(result.current.sheet.data[0]).toEqual(['a$&b$&', 'aXb', '$&']);
+  });
+
   it('keeps a protected draft when it makes the displayed replacement target stale', () => {
     const onChange = vi.fn();
     const { result } = renderHook(() =>

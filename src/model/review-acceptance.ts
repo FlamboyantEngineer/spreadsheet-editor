@@ -1,5 +1,6 @@
 import { writeAuthoredCellState } from './authored-cell.js';
 import type { WorkbookIdFactory } from './extent.js';
+import { equal } from './operation-delta.js';
 import type { WorkbookOperation } from './operations.js';
 import { requireDefined } from './require-defined.js';
 import type { SpreadsheetSuggestion, SuggestedCellChange } from './review.js';
@@ -9,8 +10,6 @@ import type { Workbook, Worksheet } from './workbook.js';
 
 type Structure = NonNullable<SpreadsheetSuggestion['structure']>;
 type Point = { x: number; y: number };
-
-const json = (value: unknown) => JSON.stringify(value);
 
 /** Threads and suggestions on sheets a structural suggestion removed become orphaned or outdated. */
 function markRemovedSheets(next: Workbook) {
@@ -24,7 +23,7 @@ function markRemovedSheets(next: Workbook) {
 }
 
 function acceptStructure(next: Workbook, structure: Structure, idFactory?: WorkbookIdFactory) {
-  if (json(next.worksheets) !== json(structure.before))
+  if (!equal(next.worksheets, structure.before))
     throw new Error('The workbook changed since this structural suggestion.');
   if (structure.operation) {
     const { sheetId, change } = structure.operation;
@@ -46,8 +45,8 @@ function unchanged(sheet: Worksheet | undefined, point: Point | null, change: Su
     !!point &&
     (sheet.data[point.y]?.[point.x] ?? null) === change.before &&
     sheet.style?.[change.address] === change.beforeStyle &&
-    json(sheet.formats?.[change.address]) === json(change.beforeFormat) &&
-    json(sheet.inputValues?.[change.address]) === json(change.beforeInputValue)
+    equal(sheet.formats?.[change.address], change.beforeFormat) &&
+    equal(sheet.inputValues?.[change.address], change.beforeInputValue)
   );
 }
 
@@ -93,10 +92,7 @@ export function acceptSuggestion(
 /** Accepted values are the suggestion author's, by provenance. */
 export function recordProvenance(next: Workbook, suggestion: SpreadsheetSuggestion) {
   for (const change of suggestion.changes) {
-    if (
-      change.before === change.after &&
-      json(change.beforeInputValue) === json(change.afterInputValue)
-    )
+    if (change.before === change.after && equal(change.beforeInputValue, change.afterInputValue))
       continue;
     const sheet = next.worksheets.find((sheet) => sheet.id === change.sheetId);
     if (sheet)

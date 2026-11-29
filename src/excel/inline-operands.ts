@@ -4,6 +4,8 @@ import type { FormulaNode } from '../model/formula-parser.js';
 import { capturedText } from './captured-text.js';
 import type { ExcelHostFunction } from './contracts.js';
 import { EXCEL_ERRORS, operandText } from './export-values.js';
+import { exportedFunctionName } from './formula-names.js';
+import { excelFormulaQuotes } from './string-value.js';
 
 /** What inlining one formula needs: where it is, the captured results and how to report a loss. */
 interface InlineRequest {
@@ -28,18 +30,6 @@ interface Inlining extends InlineRequest {
   unavailable: boolean;
 }
 
-const ALIASES: Readonly<Record<string, string>> = {
-  AVG: 'AVERAGE',
-  CEILINGMATH: 'CEILING.MATH',
-  CEILINGPRECISE: 'CEILING.PRECISE',
-  FLOORMATH: 'FLOOR.MATH',
-  FLOORPRECISE: 'FLOOR.PRECISE',
-  RANKAVG: 'RANK.AVG',
-  RANKEQ: 'RANK.EQ',
-  STDEVS: 'STDEV.S',
-  VARS: 'VAR.S',
-};
-
 function unavailable(inlining: Inlining, code: string, message: string): undefined {
   inlining.unavailable = true;
   inlining.loss(code, message);
@@ -48,6 +38,8 @@ function unavailable(inlining: Inlining, code: string, message: string): undefin
 
 /** The loss for a part Excel has no equivalent for, if the node is one. */
 function refusal(node: FormulaNode): [string, string] | undefined {
+  if (node.kind === 'binary' && node.operator === '%')
+    return ['formula-remainder', 'Excel has no infix operator for the editor’s signed remainder.'];
   if (node.kind === 'quantity' || (node.kind === 'call' && ['EXPM1', 'LOG1P'].includes(node.name)))
     return [
       'formula-stored-value',
@@ -118,11 +110,12 @@ function visit(inlining: Inlining, node: FormulaNode) {
   if (node.kind === 'name' || (node.kind === 'call' && inlining.functions.has(node.name)))
     return inlineHost(inlining, node);
   if (node.kind === 'call') {
-    if (node.span && Object.hasOwn(ALIASES, node.name))
+    const storedName = exportedFunctionName(node.name);
+    if (node.span && storedName !== node.name)
       inlining.replacements.push({
         start: node.span.start,
         end: node.span.start + node.name.length,
-        text: ALIASES[node.name],
+        text: storedName,
       });
     node.args.forEach((arg) => visit(inlining, arg));
   } else if (node.kind === 'binary') {
@@ -142,6 +135,7 @@ export function inlineHostOperands(node: FormulaNode, request: InlineRequest): s
   let output = request.formula;
   for (const replacement of inlining.replacements.sort((a, b) => b.start - a.start))
     output = output.slice(0, replacement.start) + replacement.text + output.slice(replacement.end);
+  output = excelFormulaQuotes(output);
   if (output.length > 8192) {
     request.loss('formula-length', 'The expanded formula exceeds Excel’s 8192-character limit.');
     return null;

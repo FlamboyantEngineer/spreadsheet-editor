@@ -9,6 +9,7 @@ import type { SpreadsheetMode } from './contracts.js';
 import {
   type BorderKind,
   borderSelection,
+  canTakeHistoryStep,
   clearCells,
   formatSelection,
   historyStep,
@@ -97,6 +98,8 @@ export function useEditorEditActions(core: EditorCore) {
     merge: (unmerge = false) => mergeCells(core, unmerge),
     structure: (axis: StructureChange['axis'], kind: StructureChange['kind'], after = false) =>
       structureChange(core, { axis, kind }, after),
+    canUndo: canTakeHistoryStep(core, 'undo'),
+    canRedo: canTakeHistoryStep(core, 'redo'),
     undo: () => historyStep(core, 'undo'),
     redo: () => historyStep(core, 'redo'),
     copy: (cut = false) => copyCells(core, cut),

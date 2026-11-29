@@ -1,8 +1,9 @@
-import { extendWorksheetIdentities, type WorkbookIdFactory } from './extent.js';
+import type { WorkbookIdFactory } from './extent.js';
 import { requireDefined } from './require-defined.js';
 import type { ReviewStamp, SpreadsheetComment } from './review.js';
 import { parseSpreadsheetRange } from './spreadsheet-addressing.js';
 import { copyWorkbook, type Workbook } from './workbook.js';
+import { finishWorksheetEdit } from './workbook-validation.js';
 
 /** A new comment thread: the range it anchors to and its opening text. */
 export interface NewComment {
@@ -38,12 +39,11 @@ export function addComment(
       entries: [{ id: stamp.id, author: stamp.actor.id, text: text.trim(), createdAt: stamp.time }],
     },
   ];
-  extendWorksheetIdentities(
+  return finishWorksheetEdit(
+    next,
     requireDefined(next.worksheets.find((sheet) => sheet.id === sheetId)),
     idFactory,
-    next,
   );
-  return next;
 }
 
 export function updateComment(

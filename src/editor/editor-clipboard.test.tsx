@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { createMemoryHost } from '../host/memory-host.js';
 import { createMemoryPresenceRoom } from '../host/memory-presence.js';
 import { createWorkbook } from '../model/workbook.js';
 import type { SpreadsheetClipboardData } from './clipboard-payload.js';
@@ -56,6 +57,75 @@ describe('SE-CHROME-3.1: native and host clipboard actions preserve ownership', 
     await act(() => result.current.paste());
     expect(result.current.sheet.data[0]).toEqual([null, '2', '=1+1', '2']);
     expect(onChange).toHaveBeenCalledTimes(3);
+  });
+
+  it.each(['formula bar', 'grid'])(
+    'preserves a newer %s draft at the destination of a delayed paste',
+    async (location) => {
+      const held = heldRead();
+      const onChange = vi.fn();
+      const { result } = renderHook(() =>
+        useSpreadsheetEditor({
+          defaultValue: createWorkbook([['old']]),
+          onChange,
+          clipboard: { readText: () => held.promise, writeText: async () => {} },
+        }),
+      );
+      const pending = result.current.paste();
+      act(() => {
+        if (location === 'grid') result.current.setNativeDraft({ x: 0, y: 0, text: 'new draft' });
+        else result.current.setDraftValue('new draft');
+      });
+      await act(async () => {
+        held.resolve('clipboard');
+        await pending;
+      });
+      expect(result.current.sheet.data).toEqual([['old']]);
+      expect(result.current.draftCell?.text).toBe('new draft');
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it('publishes a delayed paste through the current host callback', async () => {
+    const held = heldRead();
+    const original = vi.fn(),
+      current = vi.fn();
+    const value = createWorkbook([['old']]);
+    const clipboard = { readText: () => held.promise, writeText: async () => {} };
+    const { result, rerender } = renderHook(
+      (onChange) => useSpreadsheetEditor({ value, onChange, clipboard }),
+      { initialProps: original },
+    );
+    const paste = result.current.paste();
+    rerender(current);
+    await act(async () => {
+      held.resolve('new');
+      await paste;
+    });
+    expect(original).not.toHaveBeenCalled();
+    expect(current).toHaveBeenCalledOnce();
+    expect(current.mock.calls[0][0].worksheets[0].data).toEqual([['new']]);
+  });
+
+  it('discards a pending paste when the active reader changes', async () => {
+    const held = heldRead();
+    const value = createWorkbook([['old']]);
+    const onChange = vi.fn();
+    const clipboard = { readText: () => held.promise, writeText: async () => {} };
+    const first = createMemoryHost({ reader: { id: 'one', name: 'First' } }).identity;
+    const second = createMemoryHost({ reader: { id: 'two', name: 'Second' } }).identity;
+    const { result, rerender } = renderHook(
+      (identity) => useSpreadsheetEditor({ value, clipboard, onChange, identity }),
+      { initialProps: first },
+    );
+    const pending = result.current.paste();
+    rerender(second);
+    await act(async () => {
+      held.resolve('clipboard');
+      await pending;
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(result.current.sheet.data).toEqual([['old']]);
   });
 
   it('does not commit a delayed paste after the reader leaves Authoring', async () => {

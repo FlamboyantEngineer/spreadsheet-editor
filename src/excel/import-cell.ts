@@ -1,16 +1,16 @@
 import type ExcelJS from 'exceljs';
 import { isFormula, isNumericInputText } from '../calculation/cell-evaluation.js';
-import { SUPPORTED_FUNCTIONS } from '../calculation/evaluator.js';
 import { formatCellValue } from '../calculation/format.js';
 import type { Arithmetic } from '../calculation/rational.js';
 import { serializeCellStyle } from '../model/editing.js';
-import { type FormulaNode, parseFormula } from '../model/formula-parser.js';
 import { DEFAULT_WORKBOOK_LIMITS } from '../model/limits.js';
 import { requireDefined } from '../model/require-defined.js';
 import type { CellFormat } from '../model/review.js';
 import type { CellInput, Worksheet } from '../model/workbook.js';
 import { borderStroke } from './borders.js';
 import type { XlsxReport, XlsxWarning } from './contracts.js';
+import { importFormula, sourceFormula } from './import-formula.js';
+import { decodeExcelText } from './string-value.js';
 import { importCellStyle, type importNumberFormat } from './styles.js';
 import type { ReportedWarning } from './warnings.js';
 import type { XmlCellValue } from './worksheet-xml.js';
@@ -25,37 +25,6 @@ export interface ImportContext {
   /** Whether the workbook counts dates from 1904, so date serials shift by 1462 days. */
   date1904: boolean;
   external: ReadonlyMap<string, unknown>;
-}
-
-/** Function names a formula calls that neither the catalog nor the host provides. */
-function unsupported(node: FormulaNode, external: ReadonlyMap<string, unknown>): string[] {
-  if (node.kind === 'call')
-    return [
-      ...(!SUPPORTED_FUNCTIONS.includes(node.name) && !external.has(node.name) ? [node.name] : []),
-      ...node.args.flatMap((arg) => unsupported(arg, external)),
-    ];
-  if (node.kind === 'binary')
-    return [...unsupported(node.left, external), ...unsupported(node.right, external)];
-  return node.kind === 'unary' ? unsupported(node.operand, external) : [];
-}
-
-function formulaValue(context: ImportContext, formula: string, location: string): CellInput {
-  context.report.formulas++;
-  try {
-    for (const name of unsupported(parseFormula(formula), context.external))
-      context.warn({
-        code: `formula:${name}`,
-        message: `${name} is retained but is unavailable in the calculation catalog.`,
-        location,
-      });
-  } catch {
-    context.warn({
-      code: 'malformed-formula',
-      message: 'Formula is retained as authored but cannot be parsed.',
-      location,
-    });
-  }
-  return '=' + formula;
 }
 
 function authoredNumber(context: ImportContext, number: string, format: CellFormat | null) {
@@ -106,12 +75,29 @@ function literalText(value: string, format: CellFormat | null) {
     : value;
 }
 
+/** ExcelJS decodes shared and rich strings. Its ordinary inline strings still contain XLSX escapes. */
+function excelCellValue(
+  context: ImportContext,
+  cell: ExcelJS.Cell,
+  { location, format, inline }: CellPlace & { inline: boolean },
+): CellInput {
+  const value = cell.value ?? (inline ? '' : null);
+  if (typeof value === 'number' || value instanceof Date)
+    throw new TypeError(`${location}: numeric cell has no exact XML value.`);
+  if (typeof value === 'object' && value !== null)
+    return literalText(objectValue(context, value, { cell, location }), format);
+  if (typeof value === 'string')
+    return literalText(inline ? decodeExcelText(value) : value, format);
+  return value;
+}
+
 function cellValue(
   context: ImportContext,
   { cell, sourceValue }: { cell: ExcelJS.Cell; sourceValue: XmlCellValue | undefined },
   { location, format }: CellPlace,
 ): CellInput {
-  if (cell.formula) return formulaValue(context, cell.formula, location);
+  const formula = sourceFormula(cell);
+  if (formula) return importFormula(context, formula, location);
   if (sourceValue?.kind === 'iso-date') {
     context.warn({
       code: 'iso-date-text',
@@ -126,12 +112,13 @@ function cellValue(
     if (!isNumericInputText(number)) throw new TypeError(`${location}: invalid numeric cell.`);
     return authoredNumber(context, number, format);
   }
-  const value = cell.value ?? (sourceValue?.kind === 'text' ? '' : null);
-  if (typeof value === 'number' || value instanceof Date)
-    throw new TypeError(`${location}: numeric cell has no exact XML value.`);
-  if (typeof value === 'object' && value !== null)
-    return literalText(objectValue(context, value, { cell, location }), format);
-  return typeof value === 'string' ? literalText(value, format) : value;
+  if (sourceValue?.kind === 'scalar-text')
+    return literalText(decodeExcelText(sourceValue.lexeme), format);
+  return excelCellValue(context, cell, {
+    location,
+    format,
+    inline: sourceValue?.kind === 'inline-text',
+  });
 }
 
 /** Errors and booleans center, authored numbers align right and everything else left. */
@@ -230,6 +217,13 @@ export function importCell(
 ) {
   if (cell.isMerged && cell.master.address !== cell.address) return;
   const location = `${sheet.name}!${address}`;
+  if (sourceValue?.kind === 'array-formula')
+    context.warn({
+      code: 'array-formula-range',
+      message:
+        'Only the anchor retains its formula. Other stored cells in the Excel array range become independent values.',
+      location: `${sheet.name}!${sourceValue.range}`,
+    });
   const format = readCellFormat(context, cell.numFmt, { sourceValue, location });
   if (format && format.kind !== 'general') requireDefined(sheet.formats)[address] = { ...format };
   const place = { location, format };

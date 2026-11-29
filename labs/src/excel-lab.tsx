@@ -147,7 +147,7 @@ export function useExcelLab() {
             {prepared.report.warnings.length ? (
               <ul>
                 {prepared.report.warnings.map((warning) => (
-                  <li key={warning.code}>
+                  <li key={`${warning.disposition}:${warning.code}`}>
                     <strong>
                       {warning.disposition === 'skipped' ? 'Skipped' : 'Not imported'}:
                     </strong>{' '}

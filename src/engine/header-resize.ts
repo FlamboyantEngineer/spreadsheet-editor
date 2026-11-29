@@ -37,7 +37,6 @@ interface Drag {
   pointerId: number;
   start: number;
   scale: number;
-  delta: number;
   worksheet: JSpreadsheetWorksheetInstance;
   originals: {
     index: number;
@@ -133,7 +132,6 @@ function beginDrag(event: PointerEvent<HTMLDivElement>, options: Options): Drag 
     pointerId: event.pointerId,
     start: header.axis === 'column' ? event.clientX : event.clientY,
     scale,
-    delta: 0,
     worksheet,
     originals: originalsOf(options, worksheet, header),
   };
@@ -141,12 +139,16 @@ function beginDrag(event: PointerEvent<HTMLDivElement>, options: Options): Drag 
 
 const clampedSize = (size: number) => Math.max(1, Math.min(2000, size));
 
+function dragDelta(current: Drag, event: PointerEvent<HTMLDivElement>) {
+  const coordinate = current.axis === 'column' ? event.clientX : event.clientY;
+  return (coordinate - current.start) / current.scale;
+}
+
 /** Shows the dragged sizes through the engine's measures only. */
 function previewDrag(current: Drag, event: PointerEvent<HTMLDivElement>) {
-  current.delta =
-    ((current.axis === 'column' ? event.clientX : event.clientY) - current.start) / current.scale;
+  const delta = dragDelta(current, event);
   for (const original of current.originals) {
-    const size = String(clampedSize(original.size + current.delta) * current.scale);
+    const size = String(clampedSize(original.size + delta) * current.scale);
     if (current.axis === 'column')
       applyJSpreadsheetColumnMeasure(current.worksheet, original.index, {
         attributeWidth: size,
@@ -161,18 +163,18 @@ function previewDrag(current: Drag, event: PointerEvent<HTMLDivElement>) {
 }
 
 /** The worksheet with the dragged lines at their new sizes. */
-function resizedWorksheet(worksheet: Worksheet, current: Drag): Worksheet {
+function resizedWorksheet(worksheet: Worksheet, current: Drag, delta: number): Worksheet {
   if (current.axis === 'column') {
     const columns = [...(worksheet.columns ?? [])];
     for (const { index, size } of current.originals) {
       while (columns.length <= index) columns.push({});
-      columns[index] = { ...columns[index], width: clampedSize(size + current.delta) };
+      columns[index] = { ...columns[index], width: clampedSize(size + delta) };
     }
     return { ...worksheet, columns };
   }
   const rows = { ...worksheet.rows };
   for (const { index, size } of current.originals)
-    rows[index] = { height: clampedSize(size + current.delta) };
+    rows[index] = { height: clampedSize(size + delta) };
   return { ...worksheet, rows };
 }
 
@@ -223,6 +225,11 @@ export function useHeaderResize(options: Options) {
   }
   useDragCancellation(options, { active, drag }, cancel);
   function start(event: PointerEvent<HTMLDivElement>): boolean {
+    if (drag.current) {
+      event.preventDefault();
+      event.stopPropagation();
+      return true;
+    }
     const next = beginDrag(event, latest.current);
     if (!next) return false;
     const root = requireDefined(latest.current.root.current);
@@ -237,6 +244,7 @@ export function useHeaderResize(options: Options) {
     if (!current) return false;
     event.preventDefault();
     event.stopPropagation();
+    if (event.pointerId !== current.pointerId) return true;
     if (latest.current.getWorksheet() !== current.worksheet) {
       cancel();
       return true;
@@ -250,17 +258,25 @@ export function useHeaderResize(options: Options) {
     if (!current) return false;
     event.preventDefault();
     event.stopPropagation();
-    const unchanged = Math.abs(current.delta) < 0.01;
+    if (event.pointerId !== current.pointerId) return true;
+    const delta = dragDelta(current, event);
     restore(current);
     drag.current = null;
     setActive(false);
     releasePointer(latest.current.root.current, current.pointerId);
     latest.current.onGeometryChange(current.axis);
     const options = latest.current;
-    if (unchanged || !options.canResize || options.getWorksheet() !== current.worksheet)
+    if (
+      Math.abs(delta) < 0.01 ||
+      !options.canResize ||
+      options.getWorksheet() !== current.worksheet
+    )
       return true;
-    options.onChange(resizedWorksheet(options.worksheet, current));
+    options.onChange(resizedWorksheet(options.worksheet, current, delta));
     return true;
   }
-  return { start, move, finish, cancel, active };
+  function cancelPointer(pointerId: number) {
+    if (drag.current?.pointerId === pointerId) cancel();
+  }
+  return { start, move, finish, cancel, cancelPointer, active };
 }

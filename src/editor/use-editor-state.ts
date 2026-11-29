@@ -178,10 +178,10 @@ export function useEditorLive(
   }, []);
   const latestWorkbook = useRef(workbook);
   const live = useRef(current);
-  const { canEdit, canWrite, props, peers } = current;
+  const { canEdit, canWrite, props, peers, sheetId, actorId } = current;
   useLayoutEffect(() => {
-    live.current = { canEdit, canWrite, props, peers };
-  }, [canEdit, canWrite, props, peers]);
+    live.current = { canEdit, canWrite, props, peers, sheetId, actorId };
+  }, [canEdit, canWrite, props, peers, sheetId, actorId]);
   // Read the callback through `live` so a host's inline callback is not a dependency (SE-HOST-2.1).
   useEffect(() => {
     live.current.props.onPanelChange?.({ id: panel, expanded: panelOpen });

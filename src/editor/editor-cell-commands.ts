@@ -153,12 +153,30 @@ export function mergeCells(core: EditorCore, unmerge = false) {
   );
 }
 
+/** Whether the host or the reader's current capabilities permit the next history command. */
+export function canTakeHistoryStep(core: EditorCore, direction: 'undo' | 'redo'): boolean {
+  const host = core.props.undo;
+  if (host) return direction === 'undo' ? host.canUndo : host.canRedo;
+  const entry =
+    direction === 'undo' ? core.currentHistory.past.at(-1) : core.currentHistory.future[0];
+  if (!entry || entry.actorId !== core.actor.id || !core.canWrite) return false;
+  switch (entry.permission) {
+    case 'edit':
+      return core.canEdit;
+    case 'decide':
+      return core.canDecide;
+    case 'comment':
+      return core.canComment;
+    case 'suggest':
+      return core.capabilities.suggest && core.props.features?.suggestions !== false;
+  }
+}
+
 /** One step back or forward, through the host's undo manager when it has one. */
 export function historyStep(core: EditorCore, direction: 'undo' | 'redo') {
-  if (!core.canWrite) return;
+  if (!core.canWrite || !canTakeHistoryStep(core, direction)) return;
   const host = core.props.undo;
   if (host) {
-    if (!(direction === 'undo' ? host.canUndo : host.canRedo)) return;
     attemptAction(core, () => (direction === 'undo' ? host.undo() : host.redo()));
     return;
   }

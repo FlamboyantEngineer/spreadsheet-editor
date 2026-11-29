@@ -134,6 +134,8 @@ export function extendWorksheetIdentities(
 ): void {
   if (!sheet.rowIds && !sheet.columnIds) return;
   const extent = worksheetExtent(sheet, workbook);
+  if (extent.columns * extent.rows > DEFAULT_WORKBOOK_LIMITS.maxCells)
+    throw new RangeError('Worksheet extent exceeds the cell limit.');
   for (const [axis, length] of [
     ['row', extent.rows],
     ['column', extent.columns],

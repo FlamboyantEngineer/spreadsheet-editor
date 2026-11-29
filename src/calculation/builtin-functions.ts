@@ -1,6 +1,7 @@
 import { AGGREGATE_FUNCTIONS } from './aggregate-functions.js';
 import { type EagerCall, type EagerFunction, requireArity } from './builtin-call.js';
 import { CALENDAR_FUNCTIONS } from './calendar-functions.js';
+import { flat, truth } from './function-call.js';
 import { CalculationError, isNumeric, type NumericValue } from './values.js';
 
 const constant =
@@ -17,8 +18,21 @@ const notAvailable: EagerFunction = (call) => {
 
 const logical: EagerFunction = (call) => {
   requireArity(call, 1, 255);
-  const { truth } = call.evaluation.values;
-  return call.name === 'AND' ? call.flat.every(truth) : call.flat.some(truth);
+  let count = 0,
+    trueCount = 0;
+  const asBoolean = call.name === 'XOR' ? truth : call.evaluation.values.truth;
+  for (const [index, argument] of call.args.entries()) {
+    const kind = call.node.args[index].kind;
+    const fromCells = Array.isArray(argument) || kind === 'reference' || kind === 'lines';
+    for (const value of flat(argument)) {
+      if (fromCells && (value === null || typeof value === 'string')) continue;
+      count++;
+      if (asBoolean(value)) trueCount++;
+    }
+  }
+  if (!count) throw new CalculationError('#VALUE!');
+  if (call.name === 'XOR') return trueCount % 2 === 1;
+  return call.name === 'AND' ? trueCount === count : trueCount > 0;
 };
 
 const not: EagerFunction = (call) => {
@@ -138,7 +152,9 @@ const binaryMath: EagerFunction = (call) => {
     QUOTIENT_ROUNDING[name as keyof typeof QUOTIENT_ROUNDING],
   );
   if (name === 'MOD') return math.subtract(a, math.multiply(b, quotient));
-  return name === 'QUOTIENT' ? quotient : math.multiply(b, quotient);
+  if (name === 'QUOTIENT') return quotient;
+  if (BigInt(a.numerator) > 0n && BigInt(b.numerator) < 0n) throw new CalculationError('#NUM!');
+  return math.multiply(b, quotient);
 };
 
 const unaryMath: EagerFunction = (call) => {
@@ -182,6 +198,7 @@ export const BUILTIN_FUNCTIONS: Readonly<Record<string, EagerFunction>> = {
   NA: notAvailable,
   AND: logical,
   OR: logical,
+  XOR: logical,
   NOT: not,
   ISNUMBER: valueKind,
   ISTEXT: valueKind,

@@ -113,6 +113,20 @@ describe('SE-ADAPTERS-3: in-memory host', () => {
     ]);
   });
 
+  it('SE-ADAPTERS-3.2 and SE-ADAPTERS-3.3: retains its own directory and resolves duplicate IDs in request order', async () => {
+    const original = { id: 'a', name: 'Alex' };
+    const host = createMemoryHost({ people: [original, { id: 'a', name: 'Other' }] });
+    original.name = 'Edited outside the host';
+    original.id = 'other';
+    const resolved = await host.identity.resolvePeople(['a', 'unknown', 'a']);
+    expect(resolved).toEqual([
+      { id: 'a', name: 'Alex' },
+      { id: 'a', name: 'Alex' },
+    ]);
+    resolved[0].name = 'Edited by caller';
+    expect(await host.identity.findPeople('alex')).toEqual([{ id: 'a', name: 'Alex' }]);
+  });
+
   it('SE-ADAPTERS-1.5 and SE-ADAPTERS-3.4: keeps every saved state as a version, newest first, and restores one', async () => {
     const host = createMemoryHost({ workbooks: { a: createWorkbook([['1']]) }, now: () => at });
     await host.workbooks.save('a', { content: createWorkbook([['2']]), baseRevision: 'r1' });

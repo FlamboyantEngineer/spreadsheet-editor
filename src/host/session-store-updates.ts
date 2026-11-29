@@ -14,18 +14,33 @@ export function watchStoredWorkbook(
   adopt: (workbook: StoredWorkbook) => void,
 ) {
   let announced: SavedState | undefined;
-  async function refresh() {
+  let loading: Promise<void> | undefined;
+  function needsLoad() {
     const stored = current();
-    if (
-      !stored ||
-      !announced ||
-      announced.sequence <= stored.sequence ||
-      announced.revision === stored.revision
-    )
-      return;
-    const result = await answer(() => workbooks.load(workbookId, signal));
-    const latest = current();
-    if (latest && result.ok && result.value.sequence > latest.sequence) adopt(result.value);
+    return (
+      stored &&
+      announced &&
+      announced.sequence > stored.sequence &&
+      announced.revision !== stored.revision
+    );
+  }
+  async function catchUp() {
+    try {
+      while (needsLoad()) {
+        const requested = announced;
+        const result = await answer(() => workbooks.load(workbookId, signal));
+        const latest = current();
+        if (latest && result.ok && result.value.sequence > latest.sequence) adopt(result.value);
+        if (announced === requested) break;
+      }
+    } finally {
+      loading = undefined;
+    }
+  }
+  function refresh() {
+    if (loading || !needsLoad()) return loading;
+    loading = Promise.resolve().then(catchUp);
+    return loading;
   }
   let stop = workbooks.subscribe?.(workbookId, (state) => {
     if (!announced || state.sequence > announced.sequence) announced = state;

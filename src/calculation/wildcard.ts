@@ -1,5 +1,5 @@
 import { checked, fail, type FunctionCall } from './function-call.js';
-import type { CellValue } from './values.js';
+import { CalculationError, type CellValue, isNumeric } from './values.js';
 
 interface Token {
   character: string;
@@ -74,7 +74,8 @@ const COMPARISONS: Readonly<Record<string, (order: number) => boolean>> = {
 function criterionTarget(call: FunctionCall, operand: string): CellValue {
   try {
     return call.math.parse(operand);
-  } catch {
+  } catch (error) {
+    if (!(error instanceof CalculationError) || error.code !== '#VALUE!') throw error;
     const upper = operand.toUpperCase();
     return upper === 'TRUE' || upper === 'FALSE' ? upper === 'TRUE' : operand;
   }
@@ -98,5 +99,7 @@ export function compileCriterion(
     };
   }
   const compare = COMPARISONS[operator];
+  if (isNumeric(target) && operator !== '=' && operator !== '<>')
+    return (value) => isNumeric(value) && compare(call.compare(value, target));
   return (value) => compare(call.compare(value, target));
 }

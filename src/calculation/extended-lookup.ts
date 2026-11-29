@@ -13,7 +13,7 @@ import {
   type Value,
   zeroOf,
 } from './function-call.js';
-import type { CellValue } from './values.js';
+import { type CellValue, isError } from './values.js';
 import { compileWildcard, hasWildcard } from './wildcard.js';
 
 function transpose(call: FunctionCall) {
@@ -22,11 +22,12 @@ function transpose(call: FunctionCall) {
   return Array.from({ length: rows[0]?.length ?? 0 }, (_, x) => rows.map((row) => row[x] ?? null));
 }
 
-function position(call: FunctionCall, value: Value): number {
+function position(call: FunctionCall, value: Value, minimum = 0): number {
   const numeric = number(call, value);
   if (numeric.dimension || numeric.quantityKind) fail();
   const whole = BigInt(numeric.numerator) / BigInt(numeric.denominator);
-  if (whole < 0n || whole > 1048576n) fail('#REF!');
+  if (whole < BigInt(minimum)) fail(minimum === 0 ? '#REF!' : '#VALUE!');
+  if (whole > 1048576n) fail('#REF!');
   return Number(whole);
 }
 
@@ -59,7 +60,16 @@ const LOOKUP_ARITY: Readonly<Record<string, readonly [number, number]>> = {
 function lookupEntries(call: FunctionCall, rows: CellValue[][]): CellValue[] {
   if (call.name === 'VLOOKUP') return rows.map((row) => row[0] ?? null);
   if (call.name === 'HLOOKUP') return rows[0] ?? [];
+  if (rows.length > 1 && (rows[0]?.length ?? 0) > 1) fail('#N/A');
   return flat(call.args[1]);
+}
+
+/** A two-argument LOOKUP searches the first line on the longer axis and reads the last. */
+function lookupVectors(call: FunctionCall, rows: CellValue[][]): [CellValue[], CellValue[]] {
+  if (call.args[2] !== undefined) return [flat(call.args[1]), flat(call.args[2])];
+  const width = rows[0]?.length ?? 0;
+  if (width > rows.length) return [rows[0], rows[rows.length - 1]];
+  return [rows.map((row) => row[0] ?? null), rows.map((row) => row[width - 1] ?? null)];
 }
 
 /** 0 for an exact match, 1 for the last entry not above the target, -1 for not below it. */
@@ -86,12 +96,7 @@ function lookupMatcher(call: FunctionCall, target: CellValue, mode: number) {
 function lookupOutput(call: FunctionCall, rows: CellValue[][], found: number): CellValue {
   const { name, args } = call;
   if (name === 'MATCH') return call.math.parse(String(found + 1));
-  if (name === 'LOOKUP') {
-    const result = flat(args[2] ?? args[1])[found];
-    if (result === undefined) fail('#N/A');
-    return result ?? zeroOf(call);
-  }
-  const output = integer(call, args[2], [1, 16384]) - 1;
+  const output = position(call, args[2], 1) - 1;
   const result = name === 'VLOOKUP' ? rows[found]?.[output] : rows[output]?.[found];
   if (result === undefined) fail('#REF!');
   return result ?? zeroOf(call);
@@ -102,16 +107,29 @@ function lookup(call: FunctionCall) {
   arity(call, ...LOOKUP_ARITY[name]);
   const target = checked(scalar(args[0])),
     rows = matrix(args[1]);
-  const entries = lookupEntries(call, rows),
-    mode = lookupMode(call);
+  const [entries, results] =
+    name === 'LOOKUP' ? lookupVectors(call, rows) : [lookupEntries(call, rows)];
+  const mode = lookupMode(call);
   const matches = lookupMatcher(call, target, mode);
   let found = -1;
   for (let i = 0; i < entries.length; i++) {
-    if (!matches(entries[i])) continue;
+    const entry = entries[i];
+    if (
+      name === 'LOOKUP' &&
+      (entry === null ||
+        isError(entry) ||
+        (typeof target === 'string' && typeof entry !== 'string'))
+    )
+      continue;
+    if (!matches(entry)) continue;
     found = i;
     if (mode === 0) break;
   }
   if (found < 0) fail('#N/A');
+  if (results) {
+    if (found >= results.length) fail('#N/A');
+    return results[found] ?? zeroOf(call);
+  }
   return lookupOutput(call, rows, found);
 }
 

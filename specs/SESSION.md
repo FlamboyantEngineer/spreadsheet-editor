@@ -10,6 +10,8 @@ The session shall load the workbook (`workbooks.load`) and report `loading`, the
 
 `getSnapshot()` returns the workbook, status, draft offer and local revision from one update. Its identity stays stable between notifications. Server rendering shows the opening state for a configured session and renders local or controlled editors normally.
 
+Save notifications that arrive during a reload share the pending request. If newer revisions were announced and the response does not cover them, the clean session loads the latest revision.
+
 Implementation: `src/host/workbook-session.ts`, `src/editor/use-session-state.ts`, `src/editor/spreadsheet-editor.tsx`
 Verification: `src/host/workbook-session.test.ts`, `src/editor/host-integration.test.tsx`
 
@@ -21,6 +23,8 @@ Autosave runs `autosaveDelay` milliseconds after the last change (1000 by defaul
 
 Taking the stored copy waits for a save already in progress. A save requested while that choice is pending waits for its outcome and submits only changes still pending afterward. A local edit during the reload keeps the local workbook and rejects the choice. A newer stored revision announced during a successful reload is fetched before the choice completes.
 
+Closing a session cancels any autosave retry timer immediately and rejects callers waiting on that retry. The retry delay is capped by the time left in the 30-second window.
+
 Implementation: `src/host/workbook-session.ts`, `src/host/transaction-receipts.ts`
 Verification: `src/host/workbook-session.test.ts`, `src/editor/host-integration.test.tsx`, `src/editor/use-editor.test.ts`
 
@@ -29,6 +33,10 @@ Verification: `src/host/workbook-session.test.ts`, `src/editor/host-integration.
 Given a `drafts` adapter, the session shall keep unsaved content as a draft `draftDelay` milliseconds after the last change (300 by default), with the revision it was edited from, and clear it once a save covers every change. A session that opens a workbook with a kept draft offers it (`draft()`), marked `stale` when the stored revision moved on since; the editor shows a banner (`.se-editor__draft`) to restore it as unsaved changes (`restoreDraft`) or discard it (`discardDraft`).
 
 Draft puts and clears run in order within a session. A failed Flush retains pending draft work. A conflicting remote revision is the target for an explicit overwrite and leaves the recovery draft's edit base unchanged. Restoring a stale draft uses its recorded edit base for the next save.
+
+Sessions given the same draft adapter instance also order puts and clears for the same workbook across session replacement. Recovery reads wait for already queued writes to that workbook. Other workbook IDs and other adapter instances remain independent. Coordination across clients or processes belongs to the host store.
+
+When a successful save covers only earlier edits, the session records the outstanding edits against the newly saved revision for recovery. Dismissing an earlier visit’s offer preserves newer unsaved content. A save or an explicit reload that clears the recovery data also retires the offer. Restored drafts carry a local revision and have no editor transaction ID of their own. Closing the session cancels scheduled writes even when a change subscriber closes it synchronously. Receipts and draft decisions after the session closes cannot clear a later session’s draft. An unavailable draft reader leaves a successfully loaded workbook available without a recovery offer.
 
 Implementation: `src/host/workbook-session.ts`, `src/editor/spreadsheet-editor.tsx`
 Verification: `src/host/workbook-session.test.ts`

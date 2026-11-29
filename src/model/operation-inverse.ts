@@ -1,74 +1,50 @@
 import { invertCellShape } from './operation-cell-shape.js';
+import { equal } from './operation-delta.js';
 import type { WorkbookOperation } from './operations.js';
-import { moveReviewReferences } from './review-reference-move.js';
+import { moveReviewReferences, type ReviewReferenceMove } from './review-reference-move.js';
 
 type CellsOperation = Extract<WorkbookOperation, { kind: 'cells' }>;
 type LinesOperation = Extract<WorkbookOperation, { kind: 'lines' }>;
-type InsertedLines = Map<string, { row: Set<string>; column: Set<string> }>;
-
-/** The ids of every line the operations insert, by sheet and axis. */
-function insertedLines(operations: readonly WorkbookOperation[]): InsertedLines {
-  const inserted: InsertedLines = new Map();
-  for (const operation of operations) {
-    if (operation.kind !== 'lines' || operation.extentOnly || operation.action !== 'insert')
-      continue;
-    let axes = inserted.get(operation.sheetId);
-    if (!axes) {
-      axes = { row: new Set(), column: new Set() };
-      inserted.set(operation.sheetId, axes);
-    }
-    for (const id of operation.ids) axes[operation.axis].add(id);
-  }
-  return inserted;
-}
-
-/**
- * Removing inserted lines removes their new cells too; do not write to those identities after
- * the inverse line command has removed them.
- */
-function invertCells(
-  operation: CellsOperation,
-  inserted: InsertedLines,
-): WorkbookOperation | undefined {
-  const axes = inserted.get(operation.sheetId);
-  const changes = operation.changes
-    .filter(
-      (change) => !axes?.row.has(change.rowId ?? '') && !axes?.column.has(change.columnId ?? ''),
-    )
-    .map(({ inverseBaselineValue, ...change }) => ({
-      ...change,
-      address: change.beforeAddress ?? change.address,
-      beforeAddress: change.address,
-      before: {
-        ...structuredClone(change.after),
-        value: inverseBaselineValue ?? change.after.value,
-      },
-      after: structuredClone(change.before),
-    }));
-  const shape = operation.shape && invertCellShape(operation.shape);
-  return changes.length || shape ? { ...operation, changes, ...(shape && { shape }) } : undefined;
-}
-
-/** The inverse line command, then the cells, geometry and merges it restores. */
-function invertLines(operation: LinesOperation): WorkbookOperation[] {
-  const { sheetId } = operation;
-  const inverse: WorkbookOperation[] = [
-    {
-      ...operation,
-      preparation: undefined,
-      restoreLayout: true,
-      dataRows: operation.dataRows && {
-        before: operation.dataRows.after,
-        after: operation.dataRows.before,
-      },
-      action: operation.action === 'insert' ? 'delete' : 'insert',
-      beforeGeometry: operation.afterGeometry,
-      afterGeometry: operation.beforeGeometry,
-      beforeMerges: operation.afterMerges,
-      afterMerges: operation.beforeMerges,
+function invertCells(operation: CellsOperation, structural = false): CellsOperation {
+  const changes = operation.changes.map(({ inverseBaselineValue, ...change }) => ({
+    ...change,
+    address: change.beforeAddress ?? change.address,
+    ...(change.beforeAddress !== undefined && { beforeAddress: change.address }),
+    before: {
+      ...structuredClone(change.after),
+      value: inverseBaselineValue ?? change.after.value,
     },
-  ];
-  if (operation.action === 'delete' && operation.deletedCells?.length)
+    after: structuredClone(change.before),
+    // The forward move already produced this formula when an inverse is itself undone.
+    ...(structural &&
+      !equal(change.before, change.after) &&
+      typeof change.after.value === 'string' && { inverseBaselineValue: change.after.value }),
+  }));
+  const shape = operation.shape && invertCellShape(operation.shape);
+  return { ...operation, changes, ...(shape && { shape }) };
+}
+
+function reverseLine(operation: LinesOperation): LinesOperation {
+  return {
+    ...operation,
+    preparation: undefined,
+    dataRows: operation.dataRows && {
+      before: operation.dataRows.after,
+      after: operation.dataRows.before,
+    },
+    action: operation.action === 'insert' ? 'delete' : 'insert',
+    beforeGeometry: operation.afterGeometry,
+    afterGeometry: operation.beforeGeometry,
+    beforeMerges: operation.afterMerges,
+    afterMerges: operation.beforeMerges,
+  };
+}
+
+/** Data and layout restored by the inverse line command itself. */
+function restoredLayout(operation: LinesOperation): WorkbookOperation[] {
+  const { sheetId } = operation;
+  const inverse: WorkbookOperation[] = [];
+  if (operation.action === 'insert' && operation.deletedCells?.length)
     inverse.push({
       kind: 'cells',
       sheetId,
@@ -82,17 +58,22 @@ function invertLines(operation: LinesOperation): WorkbookOperation[] {
     inverse.push({
       kind: 'geometry',
       sheetId,
-      before: structuredClone(operation.afterGeometry),
-      after: structuredClone(operation.beforeGeometry),
+      before: structuredClone(operation.beforeGeometry),
+      after: structuredClone(operation.afterGeometry),
     });
   if (operation.beforeMerges || operation.afterMerges)
     inverse.push({
       kind: 'merges',
       sheetId,
-      before: structuredClone(operation.afterMerges),
-      after: structuredClone(operation.beforeMerges),
+      before: structuredClone(operation.beforeMerges),
+      after: structuredClone(operation.afterMerges),
     });
   return inverse;
+}
+
+function reverseReviewMove(move: ReviewReferenceMove): ReviewReferenceMove {
+  const kind = move.change.kind === 'insert' ? 'delete' : 'insert';
+  return { ...move, change: { ...move.change, kind } };
 }
 
 function invertOther(operation: WorkbookOperation): WorkbookOperation {
@@ -103,11 +84,16 @@ function invertOther(operation: WorkbookOperation): WorkbookOperation {
       beforeOrder: [...operation.afterOrder],
       afterOrder: [...operation.beforeOrder],
     };
-  if (operation.kind === 'annotations') {
+  if (operation.kind === 'annotations' && operation.inverseReferenceMove) {
     const before = structuredClone(operation.after);
-    if (operation.inverseReferenceMove)
-      moveReviewReferences(before, operation.inverseReferenceMove);
-    return { kind: 'annotations', before, after: structuredClone(operation.before) };
+    const move = operation.inverseReferenceMove;
+    moveReviewReferences(before, move);
+    return {
+      kind: 'annotations',
+      before,
+      after: structuredClone(operation.before),
+      inverseReferenceMove: reverseReviewMove(move),
+    };
   }
   const swapped = operation as WorkbookOperation & { before: unknown; after: unknown };
   return {
@@ -117,29 +103,120 @@ function invertOther(operation: WorkbookOperation): WorkbookOperation {
   } as WorkbookOperation;
 }
 
-/** Invert recorded command semantics; structure remains explicit even for blank lines. */
+/** Line commands record their formula and annotation rewrites in the same coordinate frame. */
+function lineRewrite(operation: WorkbookOperation): boolean {
+  if (operation.kind === 'annotations') return !!operation.inverseReferenceMove;
+  return (
+    operation.kind === 'cells' &&
+    !operation.shape &&
+    operation.changes.length > 0 &&
+    operation.changes.every((change) => change.beforeAddress !== undefined)
+  );
+}
+
+function invertGroup([first, ...rewrites]: WorkbookOperation[]): WorkbookOperation[] {
+  if (first.kind === 'cells')
+    return first.changes.length || first.shape ? [invertCells(first)] : [];
+  if (first.kind !== 'lines') return [invertOther(first)];
+  if (first.extentOnly)
+    return [{ ...first, action: first.action === 'insert' ? 'delete' : 'insert' }];
+  const reversed = { ...reverseLine(first), restoreLayout: true as const };
+  const inverse: WorkbookOperation[] = [reversed, ...restoredLayout(reversed)];
+  for (const rewrite of rewrites.reverse())
+    inverse.push(rewrite.kind === 'cells' ? invertCells(rewrite, true) : invertOther(rewrite));
+  if (first.preparation)
+    inverse.push({
+      kind: 'line-frame',
+      sheetId: first.sheetId,
+      before: first.preparation.after,
+      after: first.preparation.before,
+    });
+  return inverse;
+}
+
+/** Rebuild the forward corrections paired with an inverse, keeping the next undo lossless. */
+function forwardRewrite(operation: WorkbookOperation): WorkbookOperation[] {
+  if (operation.kind === 'annotations' && operation.inverseReferenceMove) {
+    const before = structuredClone(operation.after);
+    const after = structuredClone(before);
+    const move = operation.inverseReferenceMove;
+    moveReviewReferences(after, move);
+    return [{ kind: 'annotations', before, after, inverseReferenceMove: reverseReviewMove(move) }];
+  }
+  if (operation.kind !== 'cells') return [];
+  const changes = operation.changes.map((change) => ({
+    ...change,
+    address: change.beforeAddress ?? change.address,
+    beforeAddress: change.address,
+    before: structuredClone(change.after),
+    // Legacy records omit the forward formula. Let the move supply it and retain the old
+    // undo baseline in a no-op cell patch for the next inversion.
+    after:
+      change.inverseBaselineValue === undefined
+        ? structuredClone(change.after)
+        : { ...structuredClone(change.before), value: change.inverseBaselineValue },
+    ...(typeof change.before.value === 'string' && { inverseBaselineValue: change.before.value }),
+  }));
+  return [{ ...operation, changes }];
+}
+
+function forwardGroup(
+  first: LinesOperation,
+  rewrites: WorkbookOperation[],
+  frame: WorkbookOperation | undefined,
+): WorkbookOperation[] {
+  const line = reverseLine(first);
+  delete line.restoreLayout;
+  if (frame?.kind === 'line-frame') line.preparation = { before: frame.after, after: frame.before };
+  return [line, ...rewrites.reverse().flatMap(forwardRewrite)];
+}
+
+/** Already-emitted restoration patches belong to the inverse line, not to separate user edits. */
+function skipRestoredLayout(
+  operations: readonly WorkbookOperation[],
+  index: number,
+  line: LinesOperation,
+): number {
+  for (const expected of restoredLayout(line)) if (equal(operations[index], expected)) index++;
+  return index;
+}
+
+/** Read a line command and the correction records generated in its coordinate frame. */
+function readLineGroup(
+  first: LinesOperation,
+  operations: readonly WorkbookOperation[],
+  start: number,
+) {
+  let index = first.restoreLayout ? skipRestoredLayout(operations, start, first) : start;
+  const annotation = operations[index];
+  // Older undo records put an untagged annotation ahead of the formula corrections.
+  // Its ordinary inverse still runs before the forward line move.
+  const legacy =
+    first.restoreLayout && annotation?.kind === 'annotations' && !annotation.inverseReferenceMove;
+  if (legacy) index++;
+  const rewrites: WorkbookOperation[] = [];
+  while (index < operations.length && lineRewrite(operations[index]))
+    rewrites.push(operations[index++]);
+  if (!first.restoreLayout) return { inverse: invertGroup([first, ...rewrites]), index };
+  const frame = operations[index];
+  const paired = frame?.kind === 'line-frame' && frame.sheetId === first.sheetId;
+  const inverse = forwardGroup(first, rewrites, paired ? frame : undefined);
+  if (legacy) inverse.unshift(invertOther(annotation));
+  return { inverse, index: paired ? index + 1 : index };
+}
+
+/** Undo commands in reverse order, applying a line's own rewrites after its inverse move. */
 export function invertWorkbookOperations(
   operations: readonly WorkbookOperation[],
 ): WorkbookOperation[] {
-  const inserted = insertedLines(operations);
-  let inverse: WorkbookOperation[] = [];
-  for (const operation of [...operations].reverse()) {
-    if (operation.kind === 'cells') {
-      const cells = invertCells(operation, inserted);
-      if (cells) inverse.push(cells);
-    } else if (operation.kind === 'lines' && !operation.extentOnly) {
-      // The inverse line command runs before every inverse recorded so far.
-      inverse = [...invertLines(operation), ...inverse];
-      if (operation.preparation)
-        inverse.push({
-          kind: 'line-frame',
-          sheetId: operation.sheetId,
-          before: operation.preparation.after,
-          after: operation.preparation.before,
-        });
-    } else if (operation.kind === 'lines') {
-      inverse.push({ ...operation, action: operation.action === 'insert' ? 'delete' : 'insert' });
-    } else inverse.push(invertOther(operation));
+  const groups: WorkbookOperation[][] = [];
+  for (let index = 0; index < operations.length;) {
+    const first = operations[index++];
+    if (first.kind === 'lines' && !first.extentOnly) {
+      const group = readLineGroup(first, operations, index);
+      groups.push(group.inverse);
+      index = group.index;
+    } else groups.push(invertGroup([first]));
   }
-  return inverse;
+  return groups.reverse().flat();
 }

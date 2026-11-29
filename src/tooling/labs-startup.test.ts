@@ -62,7 +62,7 @@ function checkout(installed = false) {
   cpSync(scripts, join(directory, 'scripts'), { recursive: true });
   const manifest = {
     type: 'module',
-    dependencies: { 'fixture-runtime': '1.0.0' },
+    dependencies: { 'fixture-runtime': '1.0.0', parse5: '8.1.1', saxes: '6.0.0' },
     devDependencies: { esbuild: '^1.0.0' },
   };
   writeJson(join(directory, 'package.json'), manifest);
@@ -72,6 +72,8 @@ function checkout(installed = false) {
       '': manifest,
       'node_modules/esbuild': { version: '1.0.0', resolved: 'fixture:esbuild', dev: true },
       'node_modules/fixture-runtime': { version: '1.0.0' },
+      'node_modules/parse5': { version: '8.1.1' },
+      'node_modules/saxes': { version: '6.0.0' },
       'node_modules/fixture-transitive': { version: '2.0.0' },
     },
   });
@@ -126,6 +128,46 @@ function calls(directory: string) {
 }
 
 describe('SE-LABS-2.1: self-bootstrapping portable startup', () => {
+  it.skipIf(process.platform === 'win32')(
+    'reuses a healthy tree with a low file-descriptor limit',
+    () => {
+      const directory = checkout(true);
+      const lock = lockFor(directory);
+      for (let index = 0; index < 100; index++) {
+        const location = `node_modules/fixture-extra-${index}`;
+        lock.packages[location] = { version: '1.0.0' };
+        fakePackage(directory, location, '1.0.0');
+      }
+      writeJson(join(directory, 'package-lock.json'), lock);
+      delete lock.packages[''];
+      writeJson(join(directory, 'node_modules/.package-lock.json'), lock);
+      const result = spawnSync(
+        'sh',
+        [
+          '-c',
+          'ulimit -n 64 && exec "$@"',
+          'sh',
+          process.execPath,
+          '--input-type=module',
+          '--eval',
+          'import { ensureLabsDependencies } from "./scripts/lib/labs-dependencies.mjs"; await ensureLabsDependencies(process.cwd());',
+        ],
+        { cwd: directory, encoding: 'utf8', env: { ...process.env, npm_execpath: '' } },
+      );
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+    },
+  );
+  it.each(['parse5', 'saxes'])(
+    'repairs a missing %s entry before building the Excel lab',
+    (name) => {
+      const directory = checkout(true);
+      rmSync(join(directory, 'node_modules', name, 'index.js'));
+      expect(ensure(directory).status).toBe(0);
+      expect(existsSync(join(directory, 'node_modules', name, 'index.js'))).toBe(true);
+      expect(calls(directory)).toHaveLength(1);
+    },
+  );
   it.each(['labs.mjs', 'build-labs.mjs'])(
     'installs before building %s from a fresh checkout, including under production/omit settings',
     (script) => {

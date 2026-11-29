@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { borderCells, clearSelection, formatCells, mergeSelection } from './editing.js';
 import { worksheetExtent } from './extent.js';
 import { requireDefined } from './require-defined.js';
+import { addComment } from './review.js';
 import { createWorkbook } from './workbook.js';
 
 const range = { x1: 0, y1: 0, x2: 5, y2: 5 };
@@ -58,5 +59,31 @@ describe('SE-CHROME-2.1: commands name an unknown worksheet', () => {
       () => mergeSelection(workbook, { sheetId: 'missing', range }),
     ])
       expect(command).toThrow(new RangeError('Unknown worksheet.'));
+  });
+});
+
+it('SE-HOST-MODEL-1.1: rejects presentation edits or review anchors outside the worksheet budget', () => {
+  const workbook = createWorkbook();
+  workbook.worksheets[0].minDimensions = [5, 1];
+  const target = { sheetId: 'sheet-1', range: { x1: 0, x2: 1, y1: 60_000, y2: 60_000 } };
+  expect(() => formatCells(workbook, target, { properties: { color: 'red' } })).toThrow(
+    'cell limit',
+  );
+  expect(() => borderCells(workbook, target, 'all')).toThrow('cell limit');
+  expect(() => mergeSelection(workbook, target)).toThrow('cell limit');
+  expect(() =>
+    addComment(
+      workbook,
+      { ...target, range: 'A60001', text: 'Check' },
+      {
+        id: 'comment',
+        actor: { id: 'reader', name: 'Reader' },
+        time: '2026-01-01T00:00:00Z',
+      },
+    ),
+  ).toThrow('cell limit');
+  expect(workbook.worksheets[0]).toStrictEqual({
+    ...createWorkbook().worksheets[0],
+    minDimensions: [5, 1],
   });
 });

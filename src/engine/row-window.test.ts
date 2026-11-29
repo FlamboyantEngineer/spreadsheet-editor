@@ -89,6 +89,21 @@ describe('SE-PERF-1.1: the grid attaches only the rows near the viewport', () =>
     expect(attached).toHaveBeenCalledWith(Array.from({ length: 41 }, (_, index) => 230 + index));
   });
 
+  it('skips the worksheet merge scan while scrolling inside the attached rows', () => {
+    const enumerate = vi.fn(Reflect.ownKeys);
+    const merges = new Proxy<Record<string, [number, number]>>(
+      { A11: [1, 2] },
+      { ownKeys: enumerate },
+    );
+    const { engine } = engineRows(300, merges);
+    windowGridRows(engine, () => {});
+    enumerate.mockClear();
+    const content = requireDefined(engine.content);
+    content.scrollTop = 24;
+    content.dispatchEvent(new Event('scroll'));
+    expect(enumerate).not.toHaveBeenCalled();
+  });
+
   it('attaches every row of a merge that crosses the window edge', () => {
     // A10 spans 30 rows, from row 9 to row 38.
     const { engine } = engineRows(300, { A10: [1, 30] });

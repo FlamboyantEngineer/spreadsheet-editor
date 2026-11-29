@@ -23,45 +23,62 @@ export function useWorkbookVersions(
   workbookId: string | undefined,
   active: boolean,
 ): WorkbookVersionList {
-  const [versions, setVersions] = useState(NO_VERSIONS);
+  const [listed, setListed] = useState<{
+    store: VersionStoreAdapter;
+    workbookId: string;
+    versions: readonly WorkbookVersion[];
+    error: string | null;
+  } | null>(null);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const request = useRef<AbortController | null>(null);
-
-  const refresh = useCallback(() => {
-    if (!store || workbookId === undefined) return;
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    setLoading(true);
-    void store
-      .list(workbookId, controller.signal)
-      .catch((reason: unknown) => ({
-        ok: false as const,
-        error: { message: reason instanceof Error ? reason.message : 'Could not list versions.' },
-      }))
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        setLoading(false);
-        if (result.ok) {
-          setVersions(result.value);
-          setError(null);
-        } else setError(result.error.message ?? 'Could not list versions.');
-      });
-  }, [store, workbookId]);
+  const reload = useRef<(() => void) | null>(null);
+  const refresh = useCallback(() => reload.current?.(), []);
 
   useEffect(() => {
     if (!active || !store || workbookId === undefined) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the list loads from the host's store while the pane is open
+    let request: AbortController | undefined;
+    const load = () => {
+      request?.abort();
+      const controller = new AbortController();
+      request = controller;
+      setLoading(true);
+      void store
+        .list(workbookId, controller.signal)
+        .catch((reason: unknown) => ({
+          ok: false as const,
+          error: { message: reason instanceof Error ? reason.message : 'Could not list versions.' },
+        }))
+        .then((result) => {
+          if (controller.signal.aborted) return;
+          setLoading(false);
+          setListed((previous) => ({
+            store,
+            workbookId,
+            versions: result.ok
+              ? result.value
+              : previous?.store === store && previous.workbookId === workbookId
+                ? previous.versions
+                : NO_VERSIONS,
+            error: result.ok ? null : (result.error.message ?? 'Could not list versions.'),
+          }));
+        });
+    };
+    reload.current = load;
+
     refresh();
     const stop = store.subscribe?.(workbookId, refresh);
     return () => {
+      reload.current = null;
+      request?.abort();
       stop?.();
-      request.current?.abort();
-      request.current = null;
       setLoading(false);
     };
   }, [active, store, workbookId, refresh]);
 
-  return { versions, loading, error, refresh };
+  const current = listed?.store === store && listed?.workbookId === workbookId ? listed : null;
+  return {
+    versions: current?.versions ?? NO_VERSIONS,
+    loading,
+    error: current?.error ?? null,
+    refresh,
+  };
 }

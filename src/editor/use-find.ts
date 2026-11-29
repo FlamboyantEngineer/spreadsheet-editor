@@ -32,6 +32,11 @@ type SheetFindSources = Omit<FindSources, 'result'> & {
 
 const noMatches: FindMatch[] = [];
 
+/** A literal substring matcher using Unicode simple case folding for both find and replace. */
+function literalQuery(query: string, all = false): RegExp {
+  return new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), all ? 'giu' : 'iu');
+}
+
 /** The text the grid shows for a cell, or nothing while its value is not ready. */
 function shownText(
   sheet: Worksheet,
@@ -56,17 +61,15 @@ function findMatches(
   query: string,
   { result, ...sources }: FindSources,
 ): FindMatch[] {
-  const needle = query.toLowerCase();
+  const pattern = literalQuery(query);
   const valuesBySheet = new Map(result?.worksheets.map((sheet) => [sheet.id, sheet.values]));
   const matches: FindMatch[] = [];
   for (const sheet of workbook.worksheets) {
     const sheetSources = { ...sources, values: valuesBySheet.get(sheet.id) };
     sheet.data.forEach((row, y) =>
       row.forEach((value, x) => {
-        const authored = String(value ?? '')
-          .toLowerCase()
-          .includes(needle);
-        if (authored || shownText(sheet, { x, y }, sheetSources).toLowerCase().includes(needle))
+        const authored = pattern.test(String(value ?? ''));
+        if (authored || pattern.test(shownText(sheet, { x, y }, sheetSources)))
           matches.push({ sheetId: sheet.id, x, y, authored });
       }),
     );
@@ -128,7 +131,7 @@ export function replaceMatches(
   targets: readonly FindMatch[],
   { query, text, all }: Replacement,
 ): { workbook: Workbook; count: number } | null {
-  const pattern = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), all ? 'gi' : 'i');
+  const pattern = literalQuery(query, all);
   const sources = new Map(base.worksheets.map((sheet) => [sheet.id, sheet]));
   const replacements = targets.flatMap(({ sheetId, x, y }) => {
     const sheet = requireDefined(sources.get(sheetId));

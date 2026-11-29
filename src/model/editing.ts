@@ -5,16 +5,16 @@ import {
   worksheetOf,
   writeCellStyle,
 } from './cell-styles.js';
-import { extendWorksheetIdentities, type WorkbookIdFactory } from './extent.js';
+import type { WorkbookIdFactory } from './extent.js';
 import { requireDefined } from './require-defined.js';
 import { formatSpreadsheetAddress, parseSpreadsheetAddress } from './spreadsheet-addressing.js';
 import {
-  assertWorkbook,
   type CellInput,
   copyWorkbook,
   DEFAULT_WORKBOOK_LIMITS,
   type Workbook,
 } from './workbook.js';
+import { finishWorksheetEdit } from './workbook-validation.js';
 
 export interface CellSelection {
   x1: number;
@@ -103,9 +103,7 @@ export function writeCells(
       if (sheet.inputValues) delete sheet.inputValues[formatSpreadsheetAddress(x + dx, y + dy)];
     });
   });
-  extendWorksheetIdentities(sheet, idFactory);
-  assertWorkbook(next);
-  return next;
+  return finishWorksheetEdit(next, sheet, idFactory);
 }
 
 export function readSelection(
@@ -192,8 +190,7 @@ export function borderCells(
       } else if (targeted(cell, side)) toggleBorder(style, side, remove);
     writeCellStyle(sheet.style, cell.address, style);
   }
-  extendWorksheetIdentities(sheet, idFactory);
-  return next;
+  return finishWorksheetEdit(next, sheet, idFactory);
 }
 
 export function mergeSelection(
@@ -217,6 +214,5 @@ export function mergeSelection(
   }
   if (!unmerge && (r.x2 > r.x1 || r.y2 > r.y1))
     sheet.mergeCells[formatSpreadsheetAddress(r.x1, r.y1)] = [r.x2 - r.x1 + 1, r.y2 - r.y1 + 1];
-  extendWorksheetIdentities(sheet, idFactory);
-  return next;
+  return finishWorksheetEdit(next, sheet, idFactory);
 }

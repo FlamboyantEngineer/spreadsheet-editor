@@ -20,9 +20,15 @@ type WorkbookShape = Map<string, SheetShape>;
  * workbook from them. Any other step (lines, sheets, replacement) keeps a snapshot of the side
  * it returns to.
  */
-type HistoryEntry = { label: string; operations: WorkbookOperation[] } & (
-  { shapes: { before: WorkbookShape; after: WorkbookShape } } | { snapshot: Workbook }
-);
+export type HistoryPermission = 'edit' | 'suggest' | 'comment' | 'decide';
+interface HistoryCommand {
+  label: string;
+  actorId: string;
+  permission: HistoryPermission;
+}
+type HistoryEntry = HistoryCommand & { operations: WorkbookOperation[] } & (
+    { shapes: { before: WorkbookShape; after: WorkbookShape } } | { snapshot: Workbook }
+  );
 
 const REBUILT = new Set<WorkbookOperation['kind']>([
   'cells',
@@ -65,16 +71,16 @@ function shapeOf(workbook: Workbook, operations: readonly WorkbookOperation[]): 
 /** Record a step: `previous` is the workbook before it and `next` the one after it. */
 export function historyEntry(
   { previous, next }: { previous: Workbook; next: Workbook },
-  label: string,
+  command: HistoryCommand,
   operations: WorkbookOperation[],
 ): HistoryEntry {
   return operations.every((operation) => REBUILT.has(operation.kind))
     ? {
-        label,
+        ...command,
         operations,
         shapes: { before: shapeOf(previous, operations), after: shapeOf(next, operations) },
       }
-    : { label, operations, snapshot: copyWorkbook(previous) };
+    : { ...command, operations, snapshot: copyWorkbook(previous) };
 }
 
 function restoreShape(sheet: Worksheet, shape: SheetShape) {

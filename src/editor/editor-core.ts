@@ -21,6 +21,8 @@ export interface SheetView {
   viewport: { left: number; top: number };
 }
 export type LiveEditor = {
+  sheetId: string;
+  actorId: string;
   canEdit: boolean;
   canWrite: boolean;
   props: SpreadsheetEditorProps;

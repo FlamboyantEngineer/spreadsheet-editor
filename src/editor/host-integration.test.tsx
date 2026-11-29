@@ -606,6 +606,33 @@ describe('SE-HOST-3.1 and SE-HOST-4.1: authoritative values, drafts and result s
 });
 
 describe('SE-REVIEW-1.1: comment authors are named through identity', () => {
+  it.each(['morgan', 'team\nmorgan'])(
+    'resolves the complete id %j again when the identity adapter changes',
+    async (id) => {
+      const workbook = createWorkbook();
+      workbook.comments = [
+        {
+          id: 'thread',
+          scope: 'workbook',
+          state: 'open',
+          entries: [
+            { id: 'post', author: id, text: 'New comment', createdAt: '2026-11-10T12:00:00Z' },
+          ],
+        },
+      ];
+      const first = createMemoryHost({ people: [{ id, name: 'First name' }] }).identity;
+      const next = createMemoryHost({ people: [{ id, name: 'Updated name' }] }).identity;
+      const { result, rerender } = renderHook(
+        (identity) => useSpreadsheetEditor({ value: workbook, identity }),
+        { initialProps: first },
+      );
+      await waitFor(() => expect(result.current.personName(id)).toBe('First name'));
+      rerender(next);
+      expect(result.current.personName(id)).toBe(id);
+      await waitFor(() => expect(result.current.personName(id)).toBe('Updated name'));
+    },
+  );
+
   it('resolves stored person ids and shows an unknown id as itself', async () => {
     const workbook = createWorkbook([['1']]);
     workbook.comments = [

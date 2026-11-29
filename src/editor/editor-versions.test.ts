@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { HostResult, WorkbookVersion } from '../host/adapters.js';
 import { FULL_CAPABILITIES } from '../host/capabilities.js';
 import { createMemoryHost } from '../host/memory-host.js';
 import { createWorkbookSession } from '../host/workbook-session.js';
@@ -57,6 +58,30 @@ describe('SE-ADAPTERS-5.1: saved versions through the version store', () => {
         'r1',
       ]),
     );
+  });
+
+  it('isolates a replacement version store and ignores late refreshes after the history pane closes', async () => {
+    const { result, rerender, props, host } = await openVersions();
+    act(() => result.current.openPanel('history'));
+    await waitFor(() => expect(result.current.versionList.versions).toHaveLength(1));
+    let finish!: (result: HostResult<WorkbookVersion[]>) => void;
+    const list = vi.fn(
+      () =>
+        new Promise<HostResult<WorkbookVersion[]>>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    rerender({ ...props, versions: { ...host.versions, list } });
+    expect(result.current.versionList.versions).toEqual([]);
+    await waitFor(() => expect(list).toHaveBeenCalledOnce());
+    const refresh = result.current.versionList.refresh;
+    act(() => result.current.setPanelOpen(false));
+    await act(async () => {
+      finish({ ok: true, value: [] });
+    });
+    act(refresh);
+    expect(list).toHaveBeenCalledOnce();
+    expect(result.current.versionList.loading).toBe(false);
   });
 
   it('opens a version read-only in place of the workbook and returns to the current one', async () => {

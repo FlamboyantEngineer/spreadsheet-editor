@@ -16,8 +16,11 @@ describe('SE-UI-1.1: bounded selection publication', () => {
       (request) => frames.delete(request),
     );
     const range = (x: number) => ({ x1: 0, y1: 0, x2: x, y2: 99 });
-    selections.start();
+    selections.start(4);
     for (let x = 0; x < 26; x++) selections.update(range(x));
+    selections.start(8);
+    selections.finish(8);
+    expect(selections.dragging).toBe(true);
     expect(publish).not.toHaveBeenCalled();
     expect(frames.size).toBe(1);
     requireDefined(frames.values().next().value)(0);
@@ -41,13 +44,13 @@ describe('SE-UI-1.1: bounded selection publication', () => {
       cancel,
     );
     const range = { x1: 0, y1: 0, x2: 25, y2: 99 };
-    selections.start();
+    selections.start(4);
     selections.update(range);
     callback(0);
     selections.finish();
     expect(publish).toHaveBeenCalledTimes(2);
     expect(publish).toHaveBeenLastCalledWith(range);
-    selections.start();
+    selections.start(4);
     selections.update(range);
     selections.dispose();
     expect(cancel).toHaveBeenCalledWith(1);

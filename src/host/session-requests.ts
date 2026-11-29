@@ -19,7 +19,19 @@ export class HostRequestError extends Error {
 }
 
 export const closedError = () => new Error('The workbook session has closed.');
-const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+function waitForRetry(milliseconds: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const cancel = () => {
+      clearTimeout(timer);
+      reject(closedError());
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', cancel);
+      resolve();
+    }, milliseconds);
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+}
 
 /** A host request's answer; a request that throws answers that the store is unavailable. */
 export async function answer<T>(request: () => Promise<HostResult<T>>): Promise<HostResult<T>> {
@@ -42,14 +54,11 @@ export async function requestSessionSave<T>(
     if (signal.aborted) throw closedError();
     const result = await answer(request);
     if (signal.aborted) throw closedError();
-    if (
-      result.ok ||
-      !automatic ||
-      result.error.kind !== 'unavailable' ||
-      Date.now() - started >= RETRY_WINDOW
-    )
+    const remaining = started + RETRY_WINDOW - Date.now();
+    if (result.ok || !automatic || result.error.kind !== 'unavailable' || remaining <= 0)
       return result;
-    await wait(delay);
+    await waitForRetry(Math.min(delay, remaining), signal);
+    if (Date.now() > started + RETRY_WINDOW) return result;
     delay = Math.min(4000, delay * 2);
   }
 }

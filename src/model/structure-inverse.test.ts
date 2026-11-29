@@ -6,6 +6,7 @@ import {
   changeWorkbookStructureWithOperations,
   invertWorkbookOperations,
   type WorkbookOperation,
+  writeCellsWithOperations,
 } from './operations.js';
 import { requireDefined } from './require-defined.js';
 import { addComment } from './review.js';
@@ -96,6 +97,85 @@ const cases: [
 ];
 
 describe('SE-HOST-5.1: structure operations and their inverses', () => {
+  it('undoes successive line commands and later cell edits in their own coordinate frames', () => {
+    const before = rich();
+    const removed = lines(before, { axis: 'row', kind: 'delete', index: 1, count: 1 });
+    const inserted = lines(removed.workbook, {
+      axis: 'column',
+      kind: 'insert',
+      index: 1,
+      count: 1,
+    });
+    const edited = writeCellsWithOperations(inserted.workbook, [['=A2']], {
+      sheetId: 'sheet-1',
+      x: 1,
+      y: 1,
+    });
+    const operations = [...removed.operations, ...inserted.operations, ...edited.operations];
+    const forward = applyWorkbookTransaction(before, {
+      baseline: before,
+      source: 'user',
+      transactionId: 'group',
+      operations,
+    });
+    expect(forward).toStrictEqual(edited.workbook);
+    const reversed = applyWorkbookTransaction(forward, {
+      baseline: forward,
+      source: 'undo',
+      transactionId: 'reverse-group',
+      operations: invertWorkbookOperations(operations),
+    });
+    expect(reversed).toStrictEqual(before);
+  });
+
+  it('replays a compound edit by inverting its serialized undo records', () => {
+    const before = createWorkbook([
+      ['=B2', 'other', '=SUM(B2:C3)'],
+      ['4', '7', '6'],
+      ['3', '4', '=A2+B1'],
+    ]);
+    before.worksheets[0].minDimensions = [3, 3];
+    const row = changeWorkbookStructureWithOperations(
+      before,
+      { sheetId: 'sheet-1' },
+      { axis: 'row', kind: 'delete', index: 2, count: 1 },
+    );
+    const column = changeWorkbookStructureWithOperations(
+      row.workbook,
+      { sheetId: 'sheet-1' },
+      { axis: 'column', kind: 'delete', index: 0, count: 1 },
+    );
+    const undo: WorkbookOperation[] = JSON.parse(
+      JSON.stringify(invertWorkbookOperations([...row.operations, ...column.operations])),
+    );
+    const restored = applyWorkbookOperations(column.workbook, undo);
+    expect(restored).toStrictEqual(before);
+    const redo = invertWorkbookOperations(undo);
+    expect(applyWorkbookOperations(restored, redo)).toStrictEqual(column.workbook);
+    expect(column.workbook.worksheets[0].data[0][1]).toBe('=SUM(A2:B2)');
+    expect(applyWorkbookOperations(column.workbook, invertWorkbookOperations(redo))).toStrictEqual(
+      before,
+    );
+  });
+
+  it('reads earlier transported row-undo records with untagged annotation and formula corrections', () => {
+    const before = rich();
+    const changed = lines(before, { axis: 'row', kind: 'delete', index: 1, count: 1 });
+    const undo: WorkbookOperation[] = JSON.parse(
+      JSON.stringify(invertWorkbookOperations(changed.operations)),
+    );
+    for (const record of undo) {
+      if (record.kind === 'annotations') delete record.inverseReferenceMove;
+      if (record.kind === 'cells')
+        for (const change of record.changes) delete change.inverseBaselineValue;
+    }
+    const redo = invertWorkbookOperations(undo);
+    expect(applyWorkbookOperations(before, redo)).toStrictEqual(changed.workbook);
+    expect(applyWorkbookOperations(changed.workbook, invertWorkbookOperations(redo))).toStrictEqual(
+      before,
+    );
+  });
+
   it.each(cases)('%s, then its inverse, restores the workbook exactly', (_name, change) => {
     const initial = rich();
     const changed = change(copyWorkbook(initial));
@@ -105,6 +185,8 @@ describe('SE-HOST-5.1: structure operations and their inverses', () => {
     expect(
       applyWorkbookOperations(applied, invertWorkbookOperations(changed.operations)),
     ).toStrictEqual(initial);
+    const redo = invertWorkbookOperations(invertWorkbookOperations(changed.operations));
+    expect(applyWorkbookOperations(initial, redo)).toStrictEqual(changed.workbook);
   });
 
   // A rename's inverse renames back and restores the formulas the rename rewrote. A formula

@@ -134,7 +134,7 @@ console.log('Isolated Excel import and stored-result export passed.');
 // Exercise the actual tarball as a downstream package, including files/exports and CSS.
 const { mkdtemp, mkdir, writeFile, symlink, cp, rm } = await import('node:fs/promises');
 const { tmpdir } = await import('node:os');
-const { join } = await import('node:path');
+const { dirname, join } = await import('node:path');
 const consumer = await mkdtemp(join(tmpdir(), 'spreadsheet-consumer-'));
 try {
   const root = fileURLToPath(new URL('../', import.meta.url));
@@ -159,6 +159,12 @@ try {
   await mkdir(unpacked);
   execFileSync('tar', ['-xzf', join(consumer, packed[0].filename), '-C', unpacked]);
   const packageRoot = join(unpacked, 'package');
+  for (const { path } of packed[0].files) {
+    if (!path.endsWith('.map')) continue;
+    const mapFile = join(packageRoot, path);
+    const map = JSON.parse(await readFile(mapFile, 'utf8'));
+    for (const source of map.sources) await access(join(dirname(mapFile), source));
+  }
   await symlink(join(root, 'node_modules'), join(packageRoot, 'node_modules'), 'junction');
   await mkdir(join(consumer, 'node_modules', '@flamboyantengineer'), { recursive: true });
   await symlink(

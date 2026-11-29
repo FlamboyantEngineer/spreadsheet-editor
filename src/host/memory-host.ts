@@ -63,7 +63,16 @@ export interface MemoryHost extends SpreadsheetHost {
   memory: MemoryHostControls;
 }
 
-function identityAdapter(reader: EditorPerson, people: readonly EditorPerson[]): IdentityAdapter {
+function identityAdapter(
+  reader: EditorPerson,
+  directory: readonly EditorPerson[],
+): IdentityAdapter {
+  const people = [
+    reader,
+    ...directory.filter((person) => person.id !== reader.id).map((person) => ({ ...person })),
+  ];
+  const byId = new Map<string, EditorPerson>();
+  for (const person of people) if (!byId.has(person.id)) byId.set(person.id, person);
   return {
     currentPerson: () => ({ ...reader }),
     async findPeople(query) {
@@ -74,7 +83,7 @@ function identityAdapter(reader: EditorPerson, people: readonly EditorPerson[]):
     },
     async resolvePeople(ids) {
       return ids.flatMap((id) => {
-        const person = people.find((candidate) => candidate.id === id);
+        const person = byId.get(id);
         return person ? [{ ...person }] : [];
       });
     },
@@ -192,7 +201,6 @@ function draftsAdapter(store: MemoryStore): DraftsAdapter {
 /** A complete host kept in memory, for labs, tests and standalone pages (SE-ADAPTERS-3). */
 export function createMemoryHost(options: MemoryHostOptions = {}): MemoryHost {
   const reader = { ...(options.reader ?? { id: 'reader', name: 'Reader' }) };
-  const people = [reader, ...(options.people ?? []).filter((person) => person.id !== reader.id)];
   const now = options.now ?? (() => new Date().toISOString());
   let capabilities = { ...(options.capabilities ?? FULL_CAPABILITIES) };
   const capabilityListeners = new Set<(capabilities: EditorCapabilities) => void>();
@@ -200,7 +208,7 @@ export function createMemoryHost(options: MemoryHostOptions = {}): MemoryHost {
   const store = createMemoryStore({ workbooks: options.workbooks ?? {}, now }, reader.id);
   const presence = (options.presence ?? createMemoryPresenceRoom()).join(reader);
   return {
-    identity: identityAdapter(reader, people),
+    identity: identityAdapter(reader, options.people ?? []),
     permissions: {
       capabilities: async () => ({ ...capabilities }),
       subscribe(_workbookId, onCapabilities) {

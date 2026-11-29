@@ -127,16 +127,13 @@ function textMask(call: FunctionCall) {
 
 function information(call: FunctionCall) {
   const { name, args } = call;
-  arity(call, 1, name === 'XOR' ? 255 : 1);
+  arity(call, 1);
   const value = scalar(args[0]);
   if (name === 'ISLOGICAL') return typeof value === 'boolean';
   if (name === 'ISNONTEXT') return typeof value !== 'string';
-  if (name === 'N') {
-    checked(value);
-    if (isNumeric(value)) return value;
-    return value === true ? oneOf(call) : zeroOf(call);
-  }
-  return args.flatMap(flat).filter((item) => truth(item)).length % 2 === 1;
+  checked(value);
+  if (isNumeric(value)) return value;
+  return value === true ? oneOf(call) : zeroOf(call);
 }
 
 export const TEXT_FUNCTIONS: Readonly<Record<string, FunctionImpl>> = {
@@ -157,6 +154,5 @@ export const TEXT_FUNCTIONS: Readonly<Record<string, FunctionImpl>> = {
   TEXT: textMask,
   ISLOGICAL: information,
   ISNONTEXT: information,
-  XOR: information,
   N: information,
 };

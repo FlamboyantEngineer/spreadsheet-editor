@@ -1,7 +1,7 @@
 import { Button } from '@flamboyantengineer/ui-components/button';
 import { SelectField } from '@flamboyantengineer/ui-components/select-field';
 import { TextField } from '@flamboyantengineer/ui-components/text-field';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   calculateWorkbook,
   createClientCalculator,
@@ -94,6 +94,8 @@ export function FullLab() {
   const [insertion, setInsertion] = useState<DocumentInsertion | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [previewPending, setPreviewPending] = useState(false);
+  const tableRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => tableRequest.current?.abort(), []);
   const server = useMemo(() => createHttpCalculator('/api/calculate'), []);
   const client = useMemo(() => createClientCalculator(), []);
   const display = useMemo(
@@ -107,18 +109,37 @@ export function FullLab() {
     () => (mode === 'server' ? ({ mode, provider: server } as const) : ({ mode } as const)),
     [mode, server],
   );
+  function showInsertion(next: DocumentInsertion | null) {
+    tableRequest.current?.abort();
+    tableRequest.current = null;
+    setPreviewPending(false);
+    setPreviewError(null);
+    setInsertion(next);
+  }
   async function previewTable() {
+    tableRequest.current?.abort();
+    const controller = new AbortController();
+    tableRequest.current = controller;
     setPreviewPending(true);
     setPreviewError(null);
     try {
-      const result = await (mode === 'server' ? server : client).calculate(workbook);
-      setInsertion(
-        createDocumentInsertion(workbook, result, { mode: 'table', range: 'A1:C7', display }),
+      const result = await (mode === 'server' ? server : client).calculate(
+        workbook,
+        undefined,
+        controller.signal,
       );
+      if (!controller.signal.aborted)
+        setInsertion(
+          createDocumentInsertion(workbook, result, { mode: 'table', range: 'A1:C7', display }),
+        );
     } catch (error) {
-      setPreviewError(error instanceof Error ? error.message : 'Preview failed.');
+      if (!controller.signal.aborted)
+        setPreviewError(error instanceof Error ? error.message : 'Preview failed.');
     } finally {
-      setPreviewPending(false);
+      if (!controller.signal.aborted) {
+        tableRequest.current = null;
+        setPreviewPending(false);
+      }
     }
   }
   return (
@@ -145,7 +166,7 @@ export function FullLab() {
           onChange={setWorkbook}
           calculation={selectedMode}
           display={display}
-          onInsert={setInsertion}
+          onInsert={showInsertion}
           identity={hosts[actorId === 'alex' ? 'alex' : 'morgan'].identity}
         />
       </section>
@@ -195,7 +216,7 @@ export function FullLab() {
           <Button
             onPress={() => {
               replaceWorkbook(sample);
-              setInsertion(null);
+              showInsertion(null);
             }}
           >
             Reset workbook
@@ -235,7 +256,7 @@ export function FullLab() {
         </Button>
         <Button
           onPress={() =>
-            setInsertion(
+            showInsertion(
               createDocumentInsertion(workbook, null, { mode: 'spreadsheet', range: 'A1:C7' }),
             )
           }

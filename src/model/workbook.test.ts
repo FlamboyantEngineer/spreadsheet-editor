@@ -17,6 +17,17 @@ describe('SE-CALC-2.1: portable workbook and parser', () => {
     expect(() => assertWorkbook(duplicate)).toThrow('unique');
     expect(() => assertWorkbook(createWorkbook([['a', 'b']]), { maxCells: 1 })).toThrow('limit');
   });
+  it('SE-HOST-MODEL-1.1: counts metadata-only cells across worksheets without data rows', () => {
+    const workbook = createWorkbook([]);
+    workbook.worksheets[0].style = { A1: 'color: red', B1: 'color: red' };
+    workbook.worksheets.push({
+      ...structuredClone(workbook.worksheets[0]),
+      id: 'other',
+      name: 'Other',
+    });
+    expect(() => assertWorkbook(workbook, { maxCells: 4 })).not.toThrow();
+    expect(() => assertWorkbook(workbook, { maxCells: 3 })).toThrow('cell limit');
+  });
   it('rejects geometry that would exceed the bounded grid area', () => {
     const workbook = createWorkbook();
     workbook.worksheets[0].minDimensions = [16384, 1048576];

@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { IdentityAdapter } from '../host/adapters.js';
+import type { EditorPerson, IdentityAdapter } from '../host/adapters.js';
 import type { ReviewActor, SpreadsheetComment } from '../model/review.js';
 
+const NO_NAMES: ReadonlyMap<string, string> = new Map();
 const NO_PEOPLE: readonly (string | null)[] = [];
 
 /**
@@ -24,7 +25,11 @@ export function usePersonNames(
     others?: readonly (string | null)[] | undefined;
   },
 ): (id: string) => string {
-  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+  const [cache, setCache] = useState<{
+    identity: IdentityAdapter;
+    names: ReadonlyMap<string, string>;
+  } | null>(null);
+  const names = cache && cache.identity === identity ? cache.names : NO_NAMES;
   const wanted = useMemo(() => {
     const ids = new Set<string>();
     for (const thread of comments ?? []) {
@@ -39,30 +44,25 @@ export function usePersonNames(
     ids.delete(actor.id);
     return [...ids].filter((id) => !names.has(id)).sort();
   }, [comments, others, actor.id, names]);
-  const key = wanted.join('\n');
+  const key = wanted.length ? JSON.stringify(wanted) : '';
 
   useEffect(() => {
     if (!identity || !key) return;
     let current = true;
-    const ids = key.split('\n');
-    identity.resolvePeople(ids).then(
-      (people) => {
-        if (!current) return;
-        setNames((known) => {
-          const next = new Map(known);
-          for (const id of ids) next.set(id, people.find((person) => person.id === id)?.name ?? id);
-          return next;
-        });
-      },
-      () => {
-        if (current)
-          setNames((known) => new Map([...known, ...ids.map((id) => [id, id] as const)]));
-      },
-    );
+    const ids = JSON.parse(key) as string[];
+    function accept(people: readonly EditorPerson[]) {
+      if (!current || !identity) return;
+      const resolved = new Map<string, string>();
+      for (const { id, name } of people) if (!resolved.has(id)) resolved.set(id, name);
+      const next = new Map(names);
+      for (const id of ids) next.set(id, resolved.get(id) ?? id);
+      setCache({ identity, names: next });
+    }
+    void identity.resolvePeople(ids).then(accept, () => accept([]));
     return () => {
       current = false;
     };
-  }, [identity, key]);
+  }, [identity, key, names]);
 
   return useCallback(
     (id: string) => (id === actor.id ? actor.name : (names.get(id) ?? id)),
