@@ -251,7 +251,9 @@
         <h1>Spreadsheet editor review</h1>
         <p class="lead">
           The review branch corrects lost edits, incorrect numeric results, Excel conversion losses
-          and grid failures when multiple editors share a page.
+          and grid failures when multiple editors share a page. Excel import also implements the
+          approved handling of ISO-typed dates, preserving their exact source text and reporting the
+          conversion.
         </p>
         <ul class="sources">
           <li>
@@ -274,7 +276,7 @@
           <dt>Base revision</dt>
           <dd>dev · d0f50e25e88c923a4bc45e51a56f67f47332dd97</dd>
           <dt>Tested revision</dt>
-          <dd>b7585fcb2ef724120c3ec6bd3d89ed06caf69178</dd>
+          <dd>4eeecb14d0d7e163c2a7ef6a3b7a205e17985d30</dd>
           <dt>Review branch</dt>
           <dd>fix/spreadsheet-review-2026-11-29</dd>
           <dt>Reviewed</dt>
@@ -308,7 +310,7 @@
           <tbody>
             <tr>
               <th scope="row">Unit and integration tests</th>
-              <td>681 passed, 1 expected failure</td>
+              <td>683 passed, 1 expected failure</td>
               <td>
                 All 58 test files passed. The existing expected failure concerns rewriting a later
                 formula when undoing a sheet rename through direct operation application. The
@@ -348,13 +350,23 @@
                 browser and build work. The full suite passed on rerun with the original threshold.
               </td>
             </tr>
+            <tr>
+              <th scope="row">ISO date conversion</th>
+              <td>35 focused Excel tests passed</td>
+              <td>
+                A separate check used the public worker API for import, export and reimport. The
+                pre-fix worker rejected the workbook. The fixed worker located the warning at
+                Calendar!A1, retained all nine fractional digits and the +05:45 offset, and reported
+                ISTEXT as true. The numeric date stayed 46000.
+              </td>
+            </tr>
           </tbody>
         </table>
       </section>
       <section aria-labelledby="findings">
         <h2 id="findings">Findings and changes</h2>
         <details>
-          <summary>Browse 41 findings</summary>
+          <summary>Browse 42 findings</summary>
           <ol class="index">
             <li><a href="#finding-1">A hyperlink can hide an authored formula</a></li>
             <li>
@@ -496,6 +508,9 @@
               <a href="#finding-41"
                 >Import reparsed the same number format for every matching cell</a
               >
+            </li>
+            <li>
+              <a href="#finding-42">An ISO-typed date cell could stop an entire workbook import</a>
             </li>
           </ol>
         </details>
@@ -1993,17 +2008,58 @@
             </dd>
           </dl>
         </article>
+        <article id="finding-42">
+          <p class="meta">
+            Excel import <span aria-hidden="true">·</span> Implemented on review branch
+          </p>
+          <h3>An ISO-typed date cell could stop an entire workbook import</h3>
+          <dl class="detail">
+            <dt>Impact</dt>
+            <dd>
+              A valid OOXML cell with t=&quot;d&quot; and the value 2010-01-01 stopped an otherwise
+              valid import with the error “numeric cell has no exact XML value.”
+            </dd>
+            <dt>Change</dt>
+            <dd>
+              The importer now preserves the source text of ISO-typed date cells, including
+              fractional seconds and time-zone offsets. The grouped iso-date-text warning says “The
+              ISO date is stored as literal text with its original spelling.”
+            </dd>
+            <dt>Verification</dt>
+            <dd>
+              Tested both Excel calendars with a leap day, two offset or UTC timestamps carrying
+              nine fractional digits, an ordinary date serial and a formula with a stale ISO date
+              cache. The three authored ISO dates triggered warnings, ISTEXT returned true, COUNT
+              included only the numeric serial, and export and reimport preserved the original
+              strings.
+            </dd>
+            <dt>Evidence</dt>
+            <dd>
+              <ul class="sources">
+                <li>
+                  <a
+                    href="https://github.com/FlamboyantEngineer/spreadsheet-editor/blob/d0f50e25e88c923a4bc45e51a56f67f47332dd97/src/excel/import-cell.ts#L120"
+                    >src/excel/import-cell.ts:120</a
+                  >
+                </li>
+                <li>
+                  <a
+                    href="https://github.com/FlamboyantEngineer/spreadsheet-editor/blob/4eeecb14d0d7e163c2a7ef6a3b7a205e17985d30/src/excel/round-trip.test.ts#L247"
+                    >Approved behavior and round-trip regression</a
+                  >
+                </li>
+              </ul>
+            </dd>
+          </dl>
+        </article>
       </section>
       <section aria-labelledby="decisions">
         <h2 id="decisions">Decisions</h2>
         <ul class="sources">
           <li>
-            Excel ISO date cells are awaiting a representation decision. A valid OOXML
-            t=&quot;d&quot; cell containing 2010-01-01 currently stops the workbook import with
-            “numeric cell has no exact XML value.” Numeric Excel date serials are supported. The
-            options are to retain the ISO text with a conversion warning, add typed-date support
-            with defined time-zone and fractional-second semantics, or retain the current rejection.
-            This case is open in the review.
+            The approved Excel import policy preserves the exact text of ISO-typed dates. Each
+            affected cell is counted in the import report under the iso-date-text warning. Numeric
+            Excel dates continue through the existing serial conversion.
           </li>
         </ul>
       </section>
