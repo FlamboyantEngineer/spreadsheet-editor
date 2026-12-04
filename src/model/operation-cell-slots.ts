@@ -11,17 +11,17 @@ interface RowLength extends Change<number> {
   id?: string | undefined;
 }
 /** Blank data slots and empty maps that authored cell states alone cannot represent. */
-export interface CellOperationShape {
+export interface CellOperationSlots {
   count?: Change<number> | undefined;
   lengths: RowLength[];
   maps: (Change<boolean> & { field: MetadataField })[];
 }
 
-export function collectCellShape(
+export function collectCellSlots(
   before: Worksheet,
   after: Worksheet,
   { rows, addresses }: { rows: Iterable<number>; addresses?: ReadonlySet<string> | undefined },
-): CellOperationShape | undefined {
+): CellOperationSlots | undefined {
   const count =
     before.data.length === after.data.length
       ? undefined
@@ -53,11 +53,11 @@ const swap = <T, Entry extends Change<T>>(change: Entry): Entry => ({
   after: change.before,
 });
 
-export function invertCellShape(shape: CellOperationShape): CellOperationShape {
+export function invertCellSlots(slots: CellOperationSlots): CellOperationSlots {
   return {
-    count: shape.count && swap(shape.count),
-    lengths: shape.lengths.map((length) => swap(length)),
-    maps: shape.maps.map((map) => swap(map)),
+    count: slots.count && swap(slots.count),
+    lengths: slots.lengths.map((length) => swap(length)),
+    maps: slots.maps.map((map) => swap(map)),
   };
 }
 
@@ -78,13 +78,13 @@ function restoreRowCount(data: Worksheet['data'], count: number) {
 }
 
 /** Capture the current frame first so undo never trims another writer's stored cells. */
-export function restoreCellShape(
+export function restoreCellSlots(
   sheet: Worksheet,
-  shape: CellOperationShape,
+  slots: CellOperationSlots,
   rowIndex: ReadonlyMap<string, number> | undefined,
 ): () => void {
-  const count = shape.count?.before === sheet.data.length ? shape.count.after : undefined;
-  const lengths = shape.lengths.flatMap(({ row, id, before, after }) => {
+  const count = slots.count?.before === sheet.data.length ? slots.count.after : undefined;
+  const lengths = slots.lengths.flatMap(({ row, id, before, after }) => {
     const index = id === undefined ? row : rowIndex?.get(id);
     return index !== undefined && (sheet.data[index]?.length ?? 0) === before
       ? [{ index, after }]
@@ -93,7 +93,7 @@ export function restoreCellShape(
   return () => {
     for (const length of lengths) restoreRowLength(sheet.data, length);
     if (count !== undefined) restoreRowCount(sheet.data, count);
-    for (const { field, after } of shape.maps) {
+    for (const { field, after } of slots.maps) {
       if (after) sheet[field] ??= {};
       else if (sheet[field] && !Object.keys(sheet[field]).length) delete sheet[field];
     }

@@ -1,5 +1,5 @@
 import type { NumericValue } from '../calculation/values.js';
-import type { CellOperationShape } from './operation-cell-shape.js';
+import type { CellOperationSlots } from './operation-cell-slots.js';
 import type { CellFormat } from './review.js';
 import type { ReviewReferenceMove } from './review-reference-move.js';
 import type { CellInput, CellProvenance, Workbook, Worksheet } from './workbook.js';
@@ -47,7 +47,7 @@ export type WorksheetGeometry = Pick<
 >;
 export type WorkbookOperation =
   | { kind: 'workbook-metadata'; before: Pick<Workbook, 'name'>; after: Pick<Workbook, 'name'> }
-  | { kind: 'cells'; sheetId: string; changes: WorkbookCellChange[]; shape?: CellOperationShape }
+  | { kind: 'cells'; sheetId: string; changes: WorkbookCellChange[]; shape?: CellOperationSlots }
   | {
       kind: 'lines';
       sheetId: string;

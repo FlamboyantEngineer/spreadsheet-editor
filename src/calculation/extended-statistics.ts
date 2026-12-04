@@ -22,7 +22,7 @@ interface ConditionTest {
   matches: (value: CellValue) => boolean;
 }
 
-function sameShape(left: Value, right: Value): boolean {
+function sameDimensions(left: Value, right: Value): boolean {
   const a = matrix(left),
     b = matrix(right);
   return a.length === b.length && (a[0]?.length ?? 0) === (b[0]?.length ?? 0);
@@ -40,7 +40,7 @@ function conditionTests(
     size = rows.length * (rows[0]?.length ?? 0);
   for (let i = 0; i < pairs.length; i += 2) {
     const values = flat(pairs[i]);
-    if (values.length !== size || (call.name.endsWith('IFS') && !sameShape(pairs[i], output)))
+    if (values.length !== size || (call.name.endsWith('IFS') && !sameDimensions(pairs[i], output)))
       fail();
     tests.push({ values, matches: compileCriterion(call, scalar(pairs[i + 1])) });
   }
@@ -86,7 +86,7 @@ function sumProduct(call: FunctionCall) {
   const { math } = call;
   const ranges = call.args.map(flat),
     size = ranges[0].length;
-  if (call.args.some((arg) => !sameShape(arg, call.args[0]))) fail();
+  if (call.args.some((arg) => !sameDimensions(arg, call.args[0]))) fail();
   let sum = zeroOf(call);
   for (let i = 0; i < size; i++)
     sum = math.add(

@@ -1,5 +1,5 @@
 import { writeAuthoredCellState } from './authored-cell.js';
-import { restoreCellShape } from './operation-cell-shape.js';
+import { restoreCellSlots } from './operation-cell-slots.js';
 import { delta, equal, WorkbookOperationConflict } from './operation-delta.js';
 import {
   type AuthoredCellState,
@@ -47,7 +47,7 @@ export function applyCells(
   operation: Extract<WorkbookOperation, { kind: 'cells' }>,
 ) {
   const indices = { rows: lineIndex(sheet.rowIds), columns: lineIndex(sheet.columnIds) };
-  const restore = operation.shape && restoreCellShape(sheet, operation.shape, indices.rows);
+  const restore = operation.shape && restoreCellSlots(sheet, operation.shape, indices.rows);
   for (const change of operation.changes) {
     const address = changeAddress(change, indices, sheet.id);
     const merged = mergeCell(
