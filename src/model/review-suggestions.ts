@@ -29,17 +29,10 @@ export interface SuggestionDecision {
 }
 
 function structureOf(sheets: Worksheet[]) {
-  return sheets.map((sheet) => {
-    const structure = { ...sheet };
-    delete structure.style;
-    delete structure.formats;
-    delete structure.cellProvenance;
-    delete structure.inputValues;
-    delete structure.rowIds;
-    delete structure.columnIds;
-    delete (structure as Partial<Worksheet>).data;
-    return structure;
-  });
+  return sheets.map(
+    ({ style, formats, cellProvenance, inputValues, rowIds, columnIds, data, ...structure }) =>
+      structure,
+  );
 }
 
 const sameLines = (before: string[] | undefined, after: string[] | undefined) =>

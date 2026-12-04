@@ -3,12 +3,20 @@ import { requireDefined } from './require-defined.js';
 import { formatSpreadsheetAddress, parseSpreadsheetAddress } from './spreadsheet-addressing.js';
 import type { Worksheet } from './workbook.js';
 
-const metadataFields = [
-  ['style', 'style'],
-  ['formats', 'format'],
-  ['inputValues', 'inputValue'],
-  ['cellProvenance', 'provenance'],
-] as const;
+/** Sets or deletes one address of a metadata map, creating the map only for a value. */
+function withEntry<T>(
+  map: Record<string, T> | undefined,
+  address: string,
+  value: T | undefined,
+): Record<string, T> | undefined {
+  if (value === undefined) {
+    if (map) delete map[address];
+    return map;
+  }
+  const next = map ?? {};
+  next[address] = structuredClone(value);
+  return next;
+}
 
 /** A cell has authored calculation input if it has raw content or a canonical numeric value. */
 export function hasAuthoredInput(sheet: Worksheet, x: number, y: number): boolean {
@@ -36,10 +44,12 @@ export function writeAuthoredCellState(
     while (sheet.data[y].length <= x) sheet.data[y].push(null);
     sheet.data[y][x] = state.value;
   }
-  for (const [field, key] of metadataFields) {
-    const value = state[key];
-    if (value === undefined) delete sheet[field]?.[address];
-    // SAFETY: metadataFields pairs each sheet map with the state field that holds its value type.
-    else ((sheet[field] ??= {}) as Record<string, unknown>)[address] = structuredClone(value);
-  }
+  const style = withEntry(sheet.style, address, state.style);
+  if (style) sheet.style = style;
+  const formats = withEntry(sheet.formats, address, state.format);
+  if (formats) sheet.formats = formats;
+  const inputValues = withEntry(sheet.inputValues, address, state.inputValue);
+  if (inputValues) sheet.inputValues = inputValues;
+  const provenance = withEntry(sheet.cellProvenance, address, state.provenance);
+  if (provenance) sheet.cellProvenance = provenance;
 }

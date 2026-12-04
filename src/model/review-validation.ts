@@ -1,6 +1,6 @@
 import { assertNumericValue } from '../calculation/values.js';
 import { assertCellFormat } from './cell-format.js';
-import { isBoolean, isNumber, isString } from './decoding.js';
+import { isBoolean, isNumber, isObject, isString } from './decoding.js';
 import type { ReviewActor, SpreadsheetComment, SpreadsheetSuggestion } from './review.js';
 import { parseSpreadsheetAddress, parseSpreadsheetRange } from './spreadsheet-addressing.js';
 import type { CellInput, Workbook, Worksheet } from './workbook.js';
@@ -10,6 +10,8 @@ type SnapshotCheck = (snapshot: { schemaVersion: 1; worksheets: Worksheet[] }) =
 
 type Thread = SpreadsheetComment;
 type Post = Thread['entries'][number];
+/** The review records a workbook carries. */
+type ReviewData = Pick<Workbook, 'comments' | 'suggestions'>;
 type Suggestion = SpreadsheetSuggestion;
 type SuggestedCell = Suggestion['changes'][number];
 
@@ -74,14 +76,13 @@ const invalidPost = (post: Post) =>
 
 const invalidReactions = ({ reactions }: Post) =>
   reactions !== undefined &&
-  (!reactions ||
-    typeof reactions !== 'object' ||
+  (!isObject(reactions) ||
     Array.isArray(reactions) ||
     Object.entries(reactions).some(
       ([emoji, users]) => !emoji || emoji.length > 128 || !Array.isArray(users) || !unique(users),
     ));
 
-function checkComments(workbook: Workbook) {
+function checkComments(workbook: ReviewData) {
   if (workbook.comments !== undefined && !Array.isArray(workbook.comments))
     throw new TypeError('Invalid comments.');
   const comments = workbook.comments ?? [];
@@ -169,7 +170,11 @@ interface ReviewLimits {
   maxIntegerDigits: number;
 }
 
-function checkSuggestions(workbook: Workbook, assertSnapshot: SnapshotCheck, limits: ReviewLimits) {
+function checkSuggestions(
+  workbook: ReviewData,
+  assertSnapshot: SnapshotCheck,
+  limits: ReviewLimits,
+) {
   if (workbook.suggestions !== undefined && !Array.isArray(workbook.suggestions))
     throw new TypeError('Invalid suggestions.');
   const suggestions = workbook.suggestions ?? [];
@@ -188,7 +193,7 @@ function checkSuggestions(workbook: Workbook, assertSnapshot: SnapshotCheck, lim
 
 /** Validates comments and suggestions; structural snapshots go through `assertSnapshot`. */
 export function checkReviewData(
-  workbook: Workbook,
+  workbook: ReviewData,
   assertSnapshot: SnapshotCheck,
   limits: ReviewLimits,
 ): void {

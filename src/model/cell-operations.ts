@@ -1,3 +1,4 @@
+import { isObject } from './decoding.js';
 import { type CellPlacement, writeCells } from './editing.js';
 import { collectCellSlots } from './operation-cell-slots.js';
 import { equal } from './operation-delta.js';
@@ -67,9 +68,8 @@ export function collectLineGrowthOperations(
   }
   return operations;
 }
-const METADATA = ['style', 'formats', 'inputValues', 'cellProvenance'] as const;
-function sameEntry(a: unknown, b: unknown): boolean {
-  return a === b || (typeof a === 'object' && typeof b === 'object' && equal(a, b));
+function sameEntry<T>(a: T | undefined, b: T | undefined): boolean {
+  return a === b || (isObject(a) && isObject(b) && equal(a, b));
 }
 /** Adds the addresses of one row's positions whose values differ. */
 function changedInRow(
@@ -83,10 +83,10 @@ function changedInRow(
       addresses.add(formatSpreadsheetAddress(x, y));
 }
 /** Adds the keys whose entries differ between two versions of a metadata map. */
-function changedInMap(
+function changedInMap<T>(
   addresses: Set<string>,
-  before: Record<string, unknown>,
-  after: Record<string, unknown>,
+  before: Readonly<Record<string, T>> = {},
+  after: Readonly<Record<string, T>> = {},
 ) {
   if (before === after) return;
   for (const address of Object.keys(before))
@@ -104,7 +104,10 @@ export function changedAddresses(sheet: Worksheet, next: Worksheet): Set<string>
   if (sheet.data !== next.data)
     for (let y = 0; y < Math.max(sheet.data.length, next.data.length); y++)
       changedInRow(addresses, [sheet.data[y], next.data[y]], y);
-  for (const field of METADATA) changedInMap(addresses, sheet[field] ?? {}, next[field] ?? {});
+  changedInMap(addresses, sheet.style, next.style);
+  changedInMap(addresses, sheet.formats, next.formats);
+  changedInMap(addresses, sheet.inputValues, next.inputValues);
+  changedInMap(addresses, sheet.cellProvenance, next.cellProvenance);
   return addresses;
 }
 /** The cell changes between two versions of a sheet at the given addresses. */

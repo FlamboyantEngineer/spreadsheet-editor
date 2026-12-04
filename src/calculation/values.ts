@@ -67,7 +67,7 @@ export function assertJsonValue(
 ): asserts value is JsonValue {
   const seen = new Set<object>();
   let bytes = 0;
-  function visit(item: unknown, depth: number) {
+  function visit(item: unknown, depth: number): asserts item is JsonValue {
     if (depth > 32) throw new TypeError('Host JSON exceeds maximum depth 32.');
     if (item === null || isBoolean(item)) {
       bytes += 5;
@@ -83,7 +83,7 @@ export function assertJsonValue(
     }
     if (!isObject(item) || seen.has(item))
       throw new TypeError('Host context must be finite acyclic JSON.');
-    const prototype = Object.getPrototypeOf(item);
+    const prototype: unknown = Object.getPrototypeOf(item);
     if (!Array.isArray(item) && prototype !== Object.prototype && prototype !== null)
       throw new TypeError('Host context requires plain JSON objects.');
     seen.add(item);
@@ -99,13 +99,16 @@ export function assertJsonValue(
   if (bytes > maxBytes) throw new RangeError('Host JSON exceeds the byte limit.');
 }
 
-const isPlainRecord = (value: unknown): value is Record<string, unknown> => {
+const isPlainRecord = (value: unknown): value is object => {
   if (!isObject(value) || Array.isArray(value)) return false;
   const prototype: unknown = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 };
 
-function validMagnitude(cell: NumericValue, maxDigits: number): boolean {
+/** A candidate numeric value: any field may be absent or of another type until checked. */
+type NumericCandidate = Partial<NumericValue>;
+
+function validMagnitude(cell: NumericCandidate, maxDigits: number): boolean {
   return (
     cell.kind === 'number' &&
     isString(cell.numerator) &&
@@ -116,20 +119,20 @@ function validMagnitude(cell: NumericValue, maxDigits: number): boolean {
     /^[1-9]\d*$/.test(cell.denominator)
   );
 }
-function validPrecision(cell: NumericValue): boolean {
+function validPrecision(cell: NumericCandidate): boolean {
   if (!isBoolean(cell.approximate)) return false;
   if (cell.precision === undefined) return !cell.approximate;
   return Number.isInteger(cell.precision) && cell.precision >= 16 && cell.precision <= 1000;
 }
-const validDimension = ({ dimension }: NumericValue) =>
+const validDimension = ({ dimension }: NumericCandidate) =>
   dimension === undefined ||
   (Array.isArray(dimension) &&
     dimension.length === 7 &&
-    Array.from(dimension).every((n) => Number.isInteger(n) && Math.abs(n) <= 32));
-const validKind = ({ quantityKind }: NumericValue) =>
+    Array.from(dimension).every((n) => isNumber(n) && Number.isInteger(n) && Math.abs(n) <= 32));
+const validKind = ({ quantityKind }: NumericCandidate) =>
   quantityKind === undefined ||
   (isString(quantityKind) && Boolean(quantityKind) && quantityKind.length <= 128);
-const validTemperature = (cell: NumericValue) =>
+const validTemperature = (cell: NumericCandidate) =>
   cell.temperature === undefined ||
   (['absolute', 'difference'].includes(cell.temperature) && isPureTemperature(cell));
 const validRevision = ([key, revision]: [string, unknown]) =>
@@ -138,19 +141,22 @@ const validRevision = ([key, revision]: [string, unknown]) =>
   isString(revision) &&
   Boolean(revision) &&
   revision.length <= 1024;
-const validProvenance = ({ provenance }: NumericValue) =>
+const validProvenance = ({ provenance }: NumericCandidate) =>
   provenance === undefined ||
   (isPlainRecord(provenance) &&
     Object.keys(provenance).length <= 128 &&
-    Object.entries(provenance).every(validRevision));
+    [...new Map<string, unknown>(Object.entries(provenance))].every(validRevision));
 
 export function assertNumericValue(
   value: unknown,
   maxDigits = 100_000,
 ): asserts value is NumericValue {
   if (!isPlainRecord(value)) throw new TypeError('Invalid numeric value.');
-  // SAFETY: a plain record whose numeric fields the checks below each validate before use.
-  const cell = value as unknown as NumericValue;
+  checkNumericValue(value, maxDigits);
+}
+
+/** The checks behind assertNumericValue, for a value already held as a candidate. */
+function checkNumericValue(cell: NumericCandidate, maxDigits: number): void {
   if (
     !validMagnitude(cell, maxDigits) ||
     !validPrecision(cell) ||
@@ -162,13 +168,13 @@ export function assertNumericValue(
   if (!validProvenance(cell)) throw new TypeError('Invalid numeric provenance.');
 }
 
-export function isPureTemperature(value: NumericValue): boolean {
+export function isPureTemperature(value: Pick<NumericValue, 'dimension'>): boolean {
   return value.dimension?.every((n, index) => n === (index === 4 ? 1 : 0)) === true;
 }
 
 /** Missing temperature tags in version-1 values mean absolute, never a guessed interval. */
 export function normalizeNumericValue(value: NumericValue): NumericValue {
-  assertNumericValue(value);
+  checkNumericValue(value, 100_000);
   const result: Writable<NumericValue> = {
     ...value,
     numerator: value.numerator === '-0' ? '0' : value.numerator,
@@ -182,17 +188,16 @@ export function normalizeNumericValue(value: NumericValue): NumericValue {
 export function mergeNumericProvenance(
   ...values: NumericValue[]
 ): Record<string, string> | undefined {
-  let provenance: Record<string, string> | undefined;
+  let provenance: Map<string, string> | undefined;
   for (const value of values) {
     if (!value.provenance) continue;
     for (const [key, revision] of Object.entries(value.provenance)) {
-      // SAFETY: a prototype-free object, so revision keys never meet inherited members.
-      provenance ??= Object.create(null) as Record<string, string>;
-      if (Object.hasOwn(provenance, key) && provenance[key] !== revision)
-        throw new CalculationError('#VALUE!');
-      provenance[key] = revision;
+      provenance ??= new Map();
+      const known = provenance.get(key);
+      if (known !== undefined && known !== revision) throw new CalculationError('#VALUE!');
+      provenance.set(key, revision);
     }
   }
-  if (provenance && Object.keys(provenance).length > 128) throw new CalculationError('#LIMIT!');
-  return provenance ? { ...provenance } : undefined;
+  if (provenance && provenance.size > 128) throw new CalculationError('#LIMIT!');
+  return provenance ? Object.fromEntries(provenance) : undefined;
 }

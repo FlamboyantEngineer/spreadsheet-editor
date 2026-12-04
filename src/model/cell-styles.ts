@@ -4,7 +4,9 @@ import { copyWorkbook, type Workbook } from './workbook.js';
 import { finishWorksheetEdit } from './workbook-validation.js';
 
 /** A cell's style declarations, by CSS property name. */
-export type CellStyleProperties = Record<string, string>;
+export interface CellStyleProperties {
+  [property: string]: string;
+}
 
 export function parseCellStyle(style: string | undefined): CellStyleProperties {
   const properties: CellStyleProperties = {};

@@ -96,12 +96,16 @@ function invertOther(operation: WorkbookOperation): WorkbookOperation {
       inverseReferenceMove: reverseReviewMove(move),
     };
   }
-  const swapped = operation as WorkbookOperation & { before: unknown; after: unknown };
+  return 'before' in operation ? swapSides(operation) : operation;
+}
+
+/** The same operation with its recorded sides exchanged. */
+function swapSides<T extends { before: unknown; after: unknown }>(operation: T): T {
   return {
-    ...swapped,
-    before: structuredClone(swapped.after),
-    after: structuredClone(swapped.before),
-  } as WorkbookOperation;
+    ...operation,
+    before: structuredClone(operation.after),
+    after: structuredClone(operation.before),
+  };
 }
 
 /** Line commands record their formula and annotation rewrites in the same coordinate frame. */
