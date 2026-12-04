@@ -19,6 +19,10 @@ import { SpreadsheetEditor } from './spreadsheet-editor.js';
 import { useSpreadsheetEditor } from './use-editor.js';
 import { useWorkbookSession } from './use-workbook-session.js';
 
+// Every editor here renders the real grid in jsdom: about 2 s per render alone, several times
+// that on a busy CI runner, so the default 5 s budget is too tight for tests that render twice.
+vi.setConfig({ testTimeout: 30_000 });
+
 // The real grid renders in jsdom, which has no ResizeObserver; layout is covered in Chromium.
 beforeEach(() => {
   vi.stubGlobal(
@@ -487,8 +491,7 @@ it('SE-SESSION-1.4 protects the stored workbook from recovery actions in Reading
   expect(session.workbook()?.worksheets[0].data).toEqual([['recovered']]);
   editor.unmount();
   session.close();
-  // Renders the real grid in jsdom: about 2 s alone, more on a busy runner.
-}, 30_000);
+});
 
 it('SE-PERF-2.1 keeps the grid in place on chrome rerenders and follows a sparse workbook change', async () => {
   const value = createWorkbook([['one']]);
@@ -504,5 +507,4 @@ it('SE-PERF-2.1 keeps the grid in place on chrome rerenders and follows a sparse
   await waitFor(() => expect(container.querySelectorAll('table tbody tr')).toHaveLength(150));
   expect(container.querySelector('table thead td:last-child')?.textContent).toBe('AD');
   expect(cell()?.textContent).toBe('one');
-  // Renders the real grid in jsdom three times: about 2 s alone, more on a busy runner.
-}, 30_000);
+});
