@@ -5,6 +5,7 @@ import type { WorkbookCommandResult } from '../model/operations.js';
 import type { CellFormat } from '../model/review.js';
 import type { StructureChange } from '../model/structure.js';
 import type { CellInput, Workbook, Worksheet } from '../model/workbook.js';
+import { attemptAction, type ChromeAction } from './chrome-action.js';
 import type { SpreadsheetMode } from './contracts.js';
 import {
   type BorderKind,
@@ -53,8 +54,6 @@ import {
 } from './editor-sheet-dialogs.js';
 import {
   applyFormula,
-  attemptAction,
-  type ChromeAction,
   commitChange,
   type CommitOptions,
   type DraftMutateOptions,

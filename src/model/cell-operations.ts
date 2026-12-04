@@ -145,7 +145,7 @@ function sheetOperations(sheet: Worksheet, next: Worksheet, targets?: Iterable<s
     : Array.from({ length: Math.max(sheet.data.length, next.data.length) }, (_, index) => index);
   const slots = collectCellSlots(sheet, next, { rows, addresses: targets ? addresses : undefined });
   return changes.length || slots
-    ? { kind: 'cells' as const, sheetId: sheet.id, changes, ...(slots && { shape: slots }) }
+    ? { kind: 'cells' as const, sheetId: sheet.id, changes, ...(slots && { slots }) }
     : undefined;
 }
 /**

@@ -67,7 +67,7 @@ function layoutOf(workbook: Workbook, operations: readonly WorkbookOperation[]):
       layouts.set(sheet.id, layout);
     }
     if (operation.kind !== 'cells') continue;
-    for (const { row } of operation.shape?.lengths ?? [])
+    for (const { row } of operation.slots?.lengths ?? [])
       layout.rowLengths.set(row, sheet.data[row]?.length ?? 0);
     for (const change of operation.changes) {
       const { y } = requireDefined(parseSpreadsheetAddress(change.address));

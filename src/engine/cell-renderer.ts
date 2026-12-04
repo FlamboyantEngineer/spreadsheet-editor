@@ -120,7 +120,10 @@ function acceptedHints(presentation: GridCellPresentation | undefined) {
     : undefined;
 }
 
-function paintSettingsOf(handle: JSpreadsheetHostHandle, options: CellPaintOptions): PaintSettingsToken {
+function paintSettingsOf(
+  handle: JSpreadsheetHostHandle,
+  options: CellPaintOptions,
+): PaintSettingsToken {
   const { presentation } = options,
     accepted = presentation?.publication;
   return settingsToken(

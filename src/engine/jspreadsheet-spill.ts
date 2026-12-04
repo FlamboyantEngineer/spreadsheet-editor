@@ -1,5 +1,5 @@
-import type { JSpreadsheetInstance, JSpreadsheetWorksheetInstance } from './jspreadsheet-types.js';
 import { mountedWorksheets } from './grid-cell.js';
+import type { JSpreadsheetInstance, JSpreadsheetWorksheetInstance } from './jspreadsheet-types.js';
 import { GRID_SPACER_CLASS } from './row-window.js';
 import {
   resolveSpreadsheetRowSpillWidths,

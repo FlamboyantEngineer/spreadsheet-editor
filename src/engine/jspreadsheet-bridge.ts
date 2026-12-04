@@ -135,6 +135,7 @@ function callerCallback(config: JSpreadsheetConfig, name: string, arity: number)
 /** A context menu request dispatches first; the caller's handler then decides the items. */
 function contextMenuCallback(options: JspreadsheetBridgeOptions) {
   const handler = options.config.contextMenu;
+  // oxlint-disable-next-line quality/no-unknown-returns -- hands the vendor its items or the caller's answer unread
   return (...args: unknown[]): unknown => {
     const [, colIndex, rowIndex, event, items, , x, y] = fixedArguments(args, 8);
     const target = isObject(event) && 'target' in event ? event.target : null;
@@ -155,6 +156,7 @@ function contextMenuCallback(options: JspreadsheetBridgeOptions) {
 /** Worksheet creation passes every vendor argument through to the caller's handler. */
 function createWorksheetCallback(config: JSpreadsheetConfig) {
   const handler = config.oncreateworksheet;
+  // oxlint-disable-next-line quality/no-unknown-returns -- hands the vendor the caller's answer unread
   return (...args: unknown[]): unknown => {
     try {
       if (handler) return handler(...args);

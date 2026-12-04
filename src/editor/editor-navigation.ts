@@ -8,9 +8,10 @@ import { gridWorksheetExtent, worksheetExtent } from '../model/extent.js';
 import { collaboratorSheet } from '../model/presence.js';
 import { previewSuggestions } from '../model/review.js';
 import { copyWorkbook, type Workbook } from '../model/workbook.js';
+import { attemptAction } from './chrome-action.js';
 import type { SpreadsheetMode } from './contracts.js';
 import type { EditorCore } from './editor-core.js';
-import { applyFormula, attemptAction } from './editor-transactions.js';
+import { applyFormula } from './editor-transactions.js';
 
 const sameSelection = (a: CellSelection, b: CellSelection) =>
   a.x1 === b.x1 && a.x2 === b.x2 && a.y1 === b.y1 && a.y2 === b.y2;

@@ -887,7 +887,7 @@ describe('SE-HOST-MODEL-2.1 and SE-PERF-2.1: change context', () => {
       {
         kind: 'cells',
         sheetId: 'sheet-1',
-        shape: {
+        slots: {
           count: undefined,
           lengths: [],
           maps: [{ field: 'cellProvenance', before: false, after: true }],

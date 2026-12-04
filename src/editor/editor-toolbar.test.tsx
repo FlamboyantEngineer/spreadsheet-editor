@@ -11,6 +11,7 @@ import { createWorkbookSession } from '../host/workbook-session.js';
 import type { WorkbookCommandResult } from '../model/operations.js';
 import { requireDefined } from '../model/require-defined.js';
 import { createWorkbook, type Workbook } from '../model/workbook.js';
+import type { ChromeAction } from './chrome-action.js';
 import type { SpreadsheetEditorProps } from './contracts.js';
 import { editorAccess } from './editor-access.js';
 import { editorCommandMetadata } from './editor-commands.js';
@@ -62,7 +63,7 @@ function fixture(
     grid: { current: null },
     savePhase: 'dirty',
     draftDirty: false,
-    attempt: vi.fn((action: () => void) => {
+    attempt: vi.fn((action: ChromeAction) => {
       void action();
     }),
     format: vi.fn(),

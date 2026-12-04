@@ -156,8 +156,16 @@ function FindSection({
         onPrevious={() => e.navigateMatch(-1)}
         replacement={e.replacement}
         onReplacementChange={e.setReplacement}
-        onReplace={(text) => e.attempt(() => e.replace(false, text))}
-        onReplaceAll={(text) => e.attempt(() => e.replace(true, text))}
+        onReplace={(text) =>
+          e.attempt(() => {
+            e.replace(false, text);
+          })
+        }
+        onReplaceAll={(text) =>
+          e.attempt(() => {
+            e.replace(true, text);
+          })
+        }
         isReplaceDisabled={!e.canWrite || !active?.authored}
         isReplaceAllDisabled={!e.canWrite || !e.matches.some((match) => match.authored)}
         onClose={() => {

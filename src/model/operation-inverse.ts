@@ -21,8 +21,8 @@ function invertCells(operation: CellsOperation, structural = false): CellsOperat
       !equal(change.before, change.after) &&
       isString(change.after.value) && { inverseBaselineValue: change.after.value }),
   }));
-  const slots = operation.shape && invertCellSlots(operation.shape);
-  return { ...operation, changes, ...(slots && { shape: slots }) };
+  const slots = operation.slots && invertCellSlots(operation.slots);
+  return { ...operation, changes, ...(slots && { slots }) };
 }
 
 function reverseLine(operation: LinesOperation): LinesOperation {
@@ -113,7 +113,7 @@ function lineRewrite(operation: WorkbookOperation): boolean {
   if (operation.kind === 'annotations') return !!operation.inverseReferenceMove;
   return (
     operation.kind === 'cells' &&
-    !operation.shape &&
+    !operation.slots &&
     operation.changes.length > 0 &&
     operation.changes.every((change) => change.beforeAddress !== undefined)
   );
@@ -121,7 +121,7 @@ function lineRewrite(operation: WorkbookOperation): boolean {
 
 function invertGroup([first, ...rewrites]: WorkbookOperation[]): WorkbookOperation[] {
   if (first.kind === 'cells')
-    return first.changes.length || first.shape ? [invertCells(first)] : [];
+    return first.changes.length || first.slots ? [invertCells(first)] : [];
   if (first.kind !== 'lines') return [invertOther(first)];
   if (first.extentOnly)
     return [{ ...first, action: first.action === 'insert' ? 'delete' : 'insert' }];

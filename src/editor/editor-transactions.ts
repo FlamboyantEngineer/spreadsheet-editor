@@ -303,19 +303,6 @@ export function replaceWorkbookChange(
 }
 
 /** A chrome command. Its result is ignored, except that a returned promise is awaited for failure. */
-export type ChromeAction = () => void;
-
-/** Runs a chrome command, showing a thrown or rejected failure as a notice. */
-export function attemptAction(core: EditorCore, action: ChromeAction) {
-  try {
-    void Promise.resolve(action()).catch((cause: unknown) =>
-      core.setNotice(cause instanceof Error ? cause.message : 'The action failed.'),
-    );
-  } catch (error) {
-    core.setNotice(error instanceof Error ? error.message : 'The action failed.');
-  }
-}
-
 /** Commits the selected cell's dirty formula-bar draft. */
 export function applyFormula(core: EditorCore): boolean {
   const draft = core.draftRef.current;

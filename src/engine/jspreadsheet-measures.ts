@@ -91,6 +91,7 @@ export function applyJSpreadsheetRowMeasure(
  * target. SAFETY: the vendor module object holds that field; the editor's worksheet type is the
  * vendor's with every member optional, so the same objects pass through it.
  */
+// oxlint-disable-next-line quality/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- the vendor types `current` as its own worksheet, which the editor's optional-member view cannot take
 export const keyboardOwnerSlot = jspreadsheet as unknown as {
   current?: JSpreadsheetWorksheetInstance | null;
 };

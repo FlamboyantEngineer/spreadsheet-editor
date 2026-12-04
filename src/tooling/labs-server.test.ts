@@ -107,11 +107,9 @@ describe('SE-LABS-1.1: shared lab port policy with custom API handlers', () => {
     { port: 4173, strictPort: false, code: 'ENOTFOUND', attempts: 1 },
   ])('stops with the original error for %j and releases temporary listeners', async (options) => {
     const instance = new RejectedServer(options.code);
-    await expect(listenLabsServer(instance, { host, ...options })).rejects.toMatchObject(
-      {
-        code: options.code,
-      },
-    );
+    await expect(listenLabsServer(instance, { host, ...options })).rejects.toMatchObject({
+      code: options.code,
+    });
     expect(instance.attempts).toEqual(
       Array.from({ length: options.attempts }, (_, index) => options.port + index),
     );
