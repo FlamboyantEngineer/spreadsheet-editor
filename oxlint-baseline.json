@@ -552,17 +552,11 @@
     "src/host/workbook-session.test.ts": {
       "anti-slop(no-unknown-parameters)": 1
     },
-    "src/model/apply-operations.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(no-unknown-parameters)": 1
-    },
     "src/model/authored-cell.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "quality(no-unsafe-dictionary-type)": 1
     },
     "src/model/cell-format.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/model/cell-operations.ts": {
@@ -572,37 +566,21 @@
       "quality(no-unsafe-dictionary-type)": 2
     },
     "src/model/cell-styles.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
       "quality(no-known-value-widening)": 1
-    },
-    "src/model/clipboard.ts": {
-      "anti-slop(no-runtime-typeof)": 1
     },
     "src/model/extent.ts": {
       "anti-slop(no-runtime-typeof)": 1
     },
     "src/model/formula-parser.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/model/operation-apply.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 6,
-      "typescript(no-unsafe-type-assertion)": 6
-    },
-    "src/model/operation-cells.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/model/operation-delta.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
       "anti-slop(no-unknown-parameters)": 4,
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "quality(no-unknown-returns)": 2,
       "quality(no-unsafe-dictionary-type)": 2,
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/model/operation-inverse.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
       "anti-slop(no-shape-in-symbol-names)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "typescript(no-unsafe-type-assertion)": 2
@@ -610,18 +588,11 @@
     "src/model/operations.ts": {
       "anti-slop(no-shape-in-symbol-names)": 1
     },
-    "src/model/pending-suggestions.ts": {
-      "anti-slop(no-runtime-typeof)": 1
-    },
-    "src/model/review-reference-move.ts": {
-      "anti-slop(no-runtime-typeof)": 1
-    },
     "src/model/review-suggestions.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/model/review-validation.ts": {
-      "anti-slop(no-runtime-typeof)": 21,
-      "anti-slop(no-unknown-parameters)": 2
+      "anti-slop(no-runtime-typeof)": 1
     },
     "src/model/review.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
@@ -629,21 +600,10 @@
       "quality(no-unsafe-dictionary-type)": 1,
       "typescript(no-unsafe-type-assertion)": 2
     },
-    "src/model/sheet-delete-conflicts.ts": {
-      "anti-slop(no-runtime-typeof)": 1
-    },
     "src/model/spreadsheet-addressing.ts": {
       "anti-slop(no-unknown-parameters)": 4
     },
-    "src/model/structure-operations.ts": {
-      "anti-slop(no-runtime-typeof)": 2
-    },
-    "src/model/structure.ts": {
-      "anti-slop(no-runtime-typeof)": 4
-    },
     "src/model/workbook-validation.ts": {
-      "anti-slop(no-runtime-typeof)": 15,
-      "anti-slop(no-unknown-parameters)": 3,
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "quality(no-known-value-widening)": 1,
       "typescript(no-unsafe-type-assertion)": 2

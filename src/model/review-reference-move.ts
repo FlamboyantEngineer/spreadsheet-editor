@@ -1,3 +1,4 @@
+import { isString } from './decoding.js';
 import { moveAddress, moveRange, rewriteStructureReferences } from './formula-references.js';
 import { requireDefined } from './require-defined.js';
 import type { SuggestedCellChange } from './review.js';
@@ -36,7 +37,7 @@ function moveSuggestedCell(
   if (currentSheet)
     for (const field of ['before', 'after'] as const) {
       const value = cell[field];
-      if (typeof value === 'string')
+      if (isString(value))
         cell[field] = rewriteStructureReferences(value, change, {
           currentSheet,
           targetSheet: target.name,

@@ -39,6 +39,7 @@ export function writeAuthoredCellState(
   for (const [field, key] of metadataFields) {
     const value = state[key];
     if (value === undefined) delete sheet[field]?.[address];
+    // SAFETY: metadataFields pairs each sheet map with the state field that holds its value type.
     else ((sheet[field] ??= {}) as Record<string, unknown>)[address] = structuredClone(value);
   }
 }

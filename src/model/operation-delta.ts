@@ -1,4 +1,5 @@
 import { orderedJson } from '../calculation/publication.js';
+import { isString } from './decoding.js';
 import type { Workbook, Worksheet } from './workbook.js';
 
 export class WorkbookOperationConflict extends Error {
@@ -32,7 +33,7 @@ const object = (value: unknown): value is Fields =>
 const optionalObject = (value: unknown): value is Fields | undefined =>
   value === undefined || object(value);
 const entities = (value: unknown[]): value is Entity[] =>
-  value.every((item) => object(item) && typeof item.id === 'string');
+  value.every((item) => object(item) && isString(item.id));
 const rational = (value: unknown) =>
   object(value) && ('numerator' in value || 'denominator' in value);
 const listMerge = (merge: Merge): merge is Merge<unknown[]> =>
@@ -63,7 +64,7 @@ function changeEntity(
     result.delete(previous.id);
   } else if (!equal(previous, next)) {
     if (!current) throw new WorkbookOperationConflict(at);
-    result.set(previous.id, delta(current, { before: previous, after: next }, at) as Entity);
+    result.set(previous.id, delta(current, { before: previous, after: next }, at));
   }
 }
 
@@ -88,7 +89,7 @@ function mergeEntities({ current, before, after, path }: Merge<Entity[]>): Entit
 function mergeLists({ current, before, after, path }: Merge<unknown[]>): unknown {
   if (entities(before) && entities(after) && entities(current))
     return mergeEntities({ current, before, after, path });
-  if ([...before, ...after, ...current].every((item) => typeof item === 'string'))
+  if ([...before, ...after, ...current].every((item) => isString(item)))
     return [
       ...new Set([
         ...current.filter((item) => !before.includes(item) || after.includes(item)),
@@ -100,7 +101,7 @@ function mergeLists({ current, before, after, path }: Merge<unknown[]>): unknown
   // Sparse geometry arrays retain unrelated column properties at their stable current indexes.
   if (before.length === after.length && current.length === before.length)
     return current.map((value, index) =>
-      delta(value, { before: before[index], after: after[index] }, `${path}/${index}`),
+      mergeDelta(value, { before: before[index], after: after[index] }, `${path}/${index}`),
     );
   throw new WorkbookOperationConflict(path);
 }
@@ -109,7 +110,7 @@ function mergeObjects({ current, before, after, path }: Merge<Fields, Fields | u
   const updated = after ?? {};
   const result = structuredClone(current);
   for (const key of new Set([...Object.keys(before ?? {}), ...Object.keys(updated)])) {
-    const value = delta(
+    const value = mergeDelta(
       current[key],
       { before: before?.[key], after: updated[key] },
       `${path}/${key}`,
@@ -120,8 +121,17 @@ function mergeObjects({ current, before, after, path }: Merge<Fields, Fields | u
   return after === undefined && !Object.keys(result).length ? undefined : result;
 }
 
-/** Three-way authored deltas: arrays of entities merge by ID; primitive sets by membership. */
-export function delta(current: unknown, sides: DeltaSides, path: string): unknown {
+/**
+ * Three-way authored deltas: arrays of entities merge by ID; primitive sets by membership.
+ * The current value and both sides share one type, and so does the result.
+ */
+export function delta<T>(current: T, sides: { before: T; after: T }, path: string): T {
+  // SAFETY: every branch returns a clone of `current` or `sides.after`, or merges the three
+  // values list item by list item and field by field, so the result has the type they share.
+  return mergeDelta(current, sides, path) as T;
+}
+
+function mergeDelta(current: unknown, sides: DeltaSides, path: string): unknown {
   if (equal(sides.before, sides.after)) return structuredClone(current);
   if (equal(current, sides.before) || equal(current, sides.after))
     return structuredClone(sides.after);

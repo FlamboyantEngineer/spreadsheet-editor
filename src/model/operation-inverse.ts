@@ -1,3 +1,4 @@
+import { isString } from './decoding.js';
 import { invertCellSlots } from './operation-cell-slots.js';
 import { equal } from './operation-delta.js';
 import type { WorkbookOperation } from './operations.js';
@@ -18,7 +19,7 @@ function invertCells(operation: CellsOperation, structural = false): CellsOperat
     // The forward move already produced this formula when an inverse is itself undone.
     ...(structural &&
       !equal(change.before, change.after) &&
-      typeof change.after.value === 'string' && { inverseBaselineValue: change.after.value }),
+      isString(change.after.value) && { inverseBaselineValue: change.after.value }),
   }));
   const slots = operation.shape && invertCellSlots(operation.shape);
   return { ...operation, changes, ...(slots && { shape: slots }) };
@@ -155,7 +156,7 @@ function forwardRewrite(operation: WorkbookOperation): WorkbookOperation[] {
       change.inverseBaselineValue === undefined
         ? structuredClone(change.after)
         : { ...structuredClone(change.before), value: change.inverseBaselineValue },
-    ...(typeof change.before.value === 'string' && { inverseBaselineValue: change.before.value }),
+    ...(isString(change.before.value) && { inverseBaselineValue: change.before.value }),
   }));
   return [{ ...operation, changes }];
 }

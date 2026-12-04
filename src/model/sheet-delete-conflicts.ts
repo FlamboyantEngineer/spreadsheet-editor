@@ -1,4 +1,5 @@
 import { orderedJson } from '../calculation/publication.js';
+import { isString } from './decoding.js';
 import { formulaReferenceTokens } from './formula-reference-token.js';
 import { WorkbookOperationConflict } from './operation-delta.js';
 import type { WorkbookChangeContext } from './operations.js';
@@ -7,7 +8,7 @@ import { type CellInput, type Workbook, type Worksheet, worksheetNameKey } from 
 type DeletedSheet = Pick<Worksheet, 'id' | 'name'>;
 
 function namesDeletedSheet(value: CellInput, name: string): boolean {
-  if (typeof value !== 'string' || !value.trimStart().startsWith('=')) return false;
+  if (!isString(value) || !value.trimStart().startsWith('=')) return false;
   for (const token of formulaReferenceTokens(value))
     if (token.coordinates && token.sheetName !== null && worksheetNameKey(token.sheetName) === name)
       return true;

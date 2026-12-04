@@ -130,6 +130,7 @@ class FormulaParser {
     const errorMatch = this.take(ERROR_LITERAL_PATTERN);
     if (errorMatch) {
       const code = errorMatch[0].toUpperCase();
+      // SAFETY: ERROR_LITERAL_PATTERN matches only the formula error codes and #NULL!, upper-cased.
       return { kind: 'error', code: code === '#NULL!' ? '#VALUE!' : (code as FormulaErrorCode) };
     }
     const binding = this.take(/^\{\{([^{}]+)\}\}/);

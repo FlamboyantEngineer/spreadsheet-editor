@@ -47,6 +47,13 @@ export interface CellFormatting {
 }
 
 type Patch = CellFormatting['properties'];
+/** A style change computed from the cell's current properties rather than given outright. */
+function isStyleUpdate(
+  change: StyleChange,
+): change is Extract<StyleChange, (current: never) => Patch> {
+  return typeof change === 'function';
+}
+
 export type StyleChange = Patch | ((current: Readonly<Record<string, string>>) => Patch);
 
 /** Apply a uniform patch or derive it from each cell's own style in one workbook edit. */
@@ -69,7 +76,7 @@ export function formatSelectedCells(
   sheet.formats = { ...sheet.formats };
   for (const { address } of cells) {
     const style = parseCellStyle(sheet.style[address]);
-    const patch = typeof properties === 'function' ? properties(style) : properties;
+    const patch = isStyleUpdate(properties) ? properties(style) : properties;
     for (const [property, value] of Object.entries(patch))
       if (value === null) delete style[property];
       else style[property] = value;

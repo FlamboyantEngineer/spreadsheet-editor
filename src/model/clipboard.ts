@@ -1,5 +1,6 @@
 import { writeAuthoredCellState } from './authored-cell.js';
 import { pasteSize } from './clipboard-size.js';
+import { isString } from './decoding.js';
 import {
   type CellPlacement,
   type CellSelection,
@@ -108,7 +109,7 @@ function pasteCell(
 ) {
   const raw = copy.cells[sourceY][sourceX] ?? null;
   const value =
-    typeof raw === 'string' && !copy.cut
+    isString(raw) && !copy.cut
       ? translateFormulaReferences(
           raw,
           x - copy.selection.x1 - sourceX,

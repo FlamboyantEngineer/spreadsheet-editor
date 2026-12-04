@@ -145,11 +145,19 @@ function applyAnnotations({ next }: ApplyState, operation: Operation<'annotation
     reviewLists(next),
     { before: reviewLists(operation.before), after: reviewLists(operation.after) },
     'annotations',
-  ) as Pick<Workbook, 'comments' | 'suggestions'>;
-  for (const key of ['comments', 'suggestions'] as const) {
-    if (operation.after[key] !== undefined || value[key]?.length) next[key] = value[key] as never;
-    else if (operation.before[key] !== undefined) delete next[key];
-  }
+  );
+  storeReviewList(next, operation, { key: 'comments', list: value.comments });
+  storeReviewList(next, operation, { key: 'suggestions', list: value.suggestions });
+}
+
+/** Keeps a merged review list, or drops the field when the operation removed an empty one. */
+function storeReviewList<K extends 'comments' | 'suggestions'>(
+  next: Workbook,
+  operation: Operation<'annotations'>,
+  { key, list }: { key: K; list: NonNullable<Workbook[K]> },
+) {
+  if (operation.after[key] !== undefined || list.length) next[key] = list;
+  else if (operation.before[key] !== undefined) delete next[key];
 }
 
 function applyMerges(state: ApplyState, operation: Operation<'merges'>) {
@@ -164,7 +172,7 @@ function applyMerges(state: ApplyState, operation: Operation<'merges'>) {
     sheet.mergeCells ?? {},
     { before: before ?? {}, after: operation.after ?? {} },
     `merges/${sheet.id}`,
-  ) as NonNullable<Worksheet['mergeCells']>;
+  );
   if (operation.after || Object.keys(merges).length) sheet.mergeCells = merges;
   else delete sheet.mergeCells;
 }
@@ -172,7 +180,7 @@ function applyMerges(state: ApplyState, operation: Operation<'merges'>) {
 function applyGeometry(state: ApplyState, operation: Operation<'geometry'>) {
   const sheet = sheetOf(state.next, operation.sheetId);
   const layout = state.lineLayouts.get(sheet.id);
-  const geometry = {
+  const geometry: WorksheetGeometry = {
     minDimensions: sheet.minDimensions,
     columns: sheet.columns,
     rows: sheet.rows,
@@ -183,11 +191,7 @@ function applyGeometry(state: ApplyState, operation: Operation<'geometry'>) {
     before = layout.geometry;
     delete layout.beforeGeometry;
   }
-  const merged = delta(
-    geometry,
-    { before, after: operation.after },
-    `geometry/${sheet.id}`,
-  ) as WorksheetGeometry;
+  const merged = delta(geometry, { before, after: operation.after }, `geometry/${sheet.id}`);
   for (const field of ['minDimensions', 'columns', 'rows', 'freezeColumns'] as const) {
     if (merged[field] === undefined) delete sheet[field];
     else Object.assign(sheet, { [field]: merged[field] });
@@ -196,7 +200,7 @@ function applyGeometry(state: ApplyState, operation: Operation<'geometry'>) {
 
 function applyRename({ next }: ApplyState, operation: Operation<'sheet-rename'>) {
   const sheet = sheetOf(next, operation.sheetId);
-  sheet.name = delta(sheet.name, operation, `worksheets/${sheet.id}/name`) as string;
+  sheet.name = delta(sheet.name, operation, `worksheets/${sheet.id}/name`);
 }
 
 /** Adds the sheet before the first sheet that follows it in the recorded order and still exists. */
@@ -244,7 +248,7 @@ function applyReplace(state: ApplyState, operation: Operation<'replace'>) {
 }
 
 function applyName(workbook: Workbook, operation: Operation<'workbook-metadata'>) {
-  const { name } = delta({ name: workbook.name }, operation, 'workbook') as Pick<Workbook, 'name'>;
+  const { name } = delta({ name: workbook.name }, operation, 'workbook');
   if (name === undefined) delete workbook.name;
   else workbook.name = name;
 }
