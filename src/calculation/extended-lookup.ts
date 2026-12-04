@@ -17,7 +17,7 @@ import {
   zeroOf,
 } from './function-call.js';
 import { scalar as isScalarNumber } from './quantity-core.js';
-import { type CellValue, isError } from './values.js';
+import { type CellValue, isError, valueRepresentation } from './values.js';
 import { compileWildcard, hasWildcard } from './wildcard.js';
 
 function transpose(call: FunctionCall) {
@@ -89,7 +89,7 @@ function lookupMatcher(call: FunctionCall, target: CellValue, mode: number) {
   return (entry: CellValue) => {
     if (call.name === 'LOOKUP' && isError(entry)) return false;
     const value = checked(entry);
-    if (value === null || typeof value !== typeof target) return false;
+    if (value === null || valueRepresentation(value) !== valueRepresentation(target)) return false;
     if (pattern && isString(value)) return pattern(value) >= 0;
     const order = call.compare(value, target);
     if (mode === 0) return order === 0;

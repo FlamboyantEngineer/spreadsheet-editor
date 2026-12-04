@@ -93,8 +93,8 @@ export function quantityInUnit(
     normalized = normalizeNumericValue(value);
   const checkKind =
     (value.quantityKind && definition.quantityKind) ||
-    Object.keys(nonSIKindPowers(value.quantityKind)).length > 0 ||
-    Object.keys(nonSIKindPowers(definition.quantityKind)).length > 0;
+    nonSIKindPowers(value.quantityKind).size > 0 ||
+    nonSIKindPowers(definition.quantityKind).size > 0;
   if (
     !same(dimensionOf(value), definition.dimension) ||
     (checkKind && !sameQuantityKind(value.quantityKind, definition.quantityKind))
@@ -136,9 +136,10 @@ export function dimensionLabel(value: NumericValue): string {
     )
     .filter(Boolean)
     .join('·');
-  const nonSI = Object.entries(nonSIKindPowers(value.quantityKind))
-    .filter(([, power]) => power)
-    .map(([kind, power]) => `${kind === 'angle' ? 'rad' : 'bit'}${power === 1 ? '' : `^${power}`}`)
+  const nonSI = [...nonSIKindPowers(value.quantityKind)]
+    .flatMap(([kind, power]) =>
+      power ? [`${kind === 'angle' ? 'rad' : 'bit'}${power === 1 ? '' : `^${power}`}`] : [],
+    )
     .join('·');
   return [label, nonSI].filter(Boolean).join('·');
 }

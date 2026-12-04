@@ -31,7 +31,7 @@ const PREFIXES = [...SI_DECIMAL_PREFIXES, ...BINARY_PREFIXES];
 function prefixable(token: string, prefix: Prefix, alias: string): Definition | undefined {
   if (!token.startsWith(alias)) return undefined;
   const base = token.slice(alias.length),
-    candidate = definitions[base];
+    candidate = definitions.get(base);
   if (!candidate || candidate.conversion.offset || candidate.conversion.requiresWordSize)
     return undefined;
   return prefix.base === 2 && !['b', 'B', 'o'].includes(base) ? undefined : candidate;
@@ -86,7 +86,7 @@ function conversionFactor(
 /** One unit symbol, possibly with a prefix. */
 function atom(token: string, options: NumericOptions): ResolvedUnit {
   const math = createArithmetic(options);
-  const direct = definitions[token];
+  const direct = definitions.get(token);
   const found = direct
     ? { definition: direct, prefixFactor: math.parse('1') }
     : prefixed(token, math);
@@ -124,7 +124,7 @@ const compoundTerms = (unit: string) =>
 
 export function resolveUnit(unit: string, options: NumericOptions = {}): ResolvedUnit {
   if (!isString(unit) || !unit || unit.length > 256) throw new CalculationError('#VALUE!');
-  if (definitions[unit]) return atom(unit, options);
+  if (definitions.has(unit)) return atom(unit, options);
   const single = UNIT_TERM.exec(unit);
   if (single && Number(single[2] ?? 1) === 1)
     return atom(single[1].replace('fl_oz', 'fl oz'), options);
@@ -132,7 +132,7 @@ export function resolveUnit(unit: string, options: NumericOptions = {}): Resolve
     tokens = compoundTerms(unit);
   let dimension: Dimension = none,
     factor = math.parse('1');
-  const kindPowers: Record<string, number> = {};
+  const kindPowers = new Map<string, number>();
   for (let i = 0; i < tokens.length; i += 2) {
     const term = unitTerm(tokens[i], tokens[i - 1] === '/' ? -1 : 1, options),
       { quantityKind } = term.unit;
@@ -142,8 +142,8 @@ export function resolveUnit(unit: string, options: NumericOptions = {}): Resolve
     );
     if (dimension.some((n) => Math.abs(n) > 32)) throw new CalculationError('#LIMIT!');
     factor = math.multiply(factor, math.power(term.unit.factor, math.parse(String(term.exponent))));
-    for (const [kind, power] of Object.entries(nonSIKindPowers(quantityKind)))
-      kindPowers[kind] = (kindPowers[kind] ?? 0) + power * term.exponent;
+    for (const [kind, power] of nonSIKindPowers(quantityKind))
+      kindPowers.set(kind, (kindPowers.get(kind) ?? 0) + power * term.exponent);
   }
   return { dimension, factor, offset: math.parse('0'), quantityKind: kindsFromPowers(kindPowers) };
 }

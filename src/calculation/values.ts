@@ -53,6 +53,12 @@ export class CalculationError extends Error {
   }
 }
 
+/** What a value compares as: text, a logical, or a record (blank, number or error), as `typeof` sorts them. */
+export function valueRepresentation(value: CellValue): 'text' | 'logical' | 'record' {
+  if (isString(value)) return 'text';
+  return isBoolean(value) ? 'logical' : 'record';
+}
+
 export function errorValue(code: FormulaErrorCode): ErrorValue {
   return { kind: 'error', code };
 }

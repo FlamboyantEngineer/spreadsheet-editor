@@ -1,4 +1,5 @@
 import { ownEntry } from '../model/own-entry.js';
+import { requireDefined } from '../model/require-defined.js';
 import type { Writable } from '../model/writable.js';
 import { UNIT_DEFINITIONS, type UnitConversionDefinition } from './unit-catalog.js';
 import {
@@ -89,12 +90,8 @@ const catalogEntries = Object.entries(UNIT_DEFINITIONS).flatMap(([category, data
     ),
   ),
 );
-// SAFETY: a prototype-free object, so unit names never meet inherited members.
-export const definitions: Record<string, Definition> = Object.create(null) as Record<
-  string,
-  Definition
->;
-for (const [alias, definition] of catalogEntries) definitions[alias] = definition;
+/** Catalog units by every spelling; a Map, so unit names never meet inherited members. */
+export const definitions = new Map<string, Definition>(catalogEntries);
 for (const [alias, canonical] of [
   ['degC', '°C'],
   ['degF', '°F'],
@@ -102,7 +99,7 @@ for (const [alias, canonical] of [
   ['bit', 'b'],
   ['bits', 'b'],
 ])
-  definitions[alias] = definitions[canonical];
+  definitions.set(alias, requireDefined(definitions.get(canonical)));
 
 export const same = (a: Dimension, b: Dimension) => a.every((v, i) => v === b[i]);
 export const dimensionOf = (v: NumericValue): Dimension => v.dimension ?? none;
@@ -117,8 +114,9 @@ export function raw(v: NumericValue): NumericValue {
   if (v.precision !== undefined) plain.precision = v.precision;
   return plain;
 }
-export function nonSIKindPowers(kind?: string): Record<string, number> {
-  const powers: Record<string, number> = {};
+/** The angle and information powers a quantity kind spells, by kind name. */
+export function nonSIKindPowers(kind?: string): Map<string, number> {
+  const powers = new Map<string, number>();
   if (
     !kind ||
     !/^(?:angle|information)(?:\^-?\d+)?(?:\*(?:angle|information)(?:\^-?\d+)?)*$/.test(kind)
@@ -126,13 +124,13 @@ export function nonSIKindPowers(kind?: string): Record<string, number> {
     return powers;
   for (const token of kind.split('*')) {
     const [name, power] = token.split('^');
-    powers[name] = (powers[name] ?? 0) + Number(power ?? 1);
+    powers.set(name, (powers.get(name) ?? 0) + Number(power ?? 1));
   }
   return powers;
 }
-export function kindsFromPowers(powers: Record<string, number>): string | undefined {
+export function kindsFromPowers(powers: ReadonlyMap<string, number>): string | undefined {
   return (
-    Object.entries(powers)
+    [...powers]
       .filter(([, n]) => n)
       .sort(([a], [b]) => TEXT_COLLATOR.compare(a, b))
       .map(([kind, n]) => (n === 1 ? kind : `${kind}^${n}`))
@@ -152,8 +150,8 @@ export function combineKinds(
   subtract = false,
 ): string | undefined {
   const powers = nonSIKindPowers(a.quantityKind);
-  for (const [kind, power] of Object.entries(nonSIKindPowers(b.quantityKind)))
-    powers[kind] = (powers[kind] ?? 0) + (subtract ? -power : power);
+  for (const [kind, power] of nonSIKindPowers(b.quantityKind))
+    powers.set(kind, (powers.get(kind) ?? 0) + (subtract ? -power : power));
   return kindsFromPowers(powers);
 }
 

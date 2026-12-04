@@ -12,54 +12,6 @@
     "scripts/check-package.mjs": {
       "anti-slop(no-runtime-typeof)": 4
     },
-    "src/calculation/calculation-cell-key.ts": {
-      "anti-slop(no-unknown-parameters)": 1,
-      "typescript(no-unsafe-assignment)": 1
-    },
-    "src/calculation/extended-lookup.ts": {
-      "anti-slop(no-runtime-typeof)": 2
-    },
-    "src/calculation/http.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(no-unknown-parameters)": 2,
-      "quality(no-unknown-returns)": 1,
-      "quality(no-unsafe-dictionary-type)": 2,
-      "typescript(no-unsafe-type-assertion)": 3
-    },
-    "src/calculation/publication.ts": {
-      "anti-slop(no-unknown-parameters)": 3,
-      "typescript(no-unsafe-argument)": 3,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/calculation/quantity-arithmetic.ts": {
-      "typescript(no-unsafe-argument)": 2
-    },
-    "src/calculation/quantity-core.ts": {
-      "quality(no-known-value-widening)": 2,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/calculation/result-validation.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(no-unknown-parameters)": 2,
-      "quality(no-known-value-widening)": 3,
-      "quality(no-unsafe-dictionary-type)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/calculation/values.ts": {
-      "anti-slop(no-unknown-parameters)": 1,
-      "quality(no-chained-type-assertions)": 1,
-      "quality(no-known-value-widening)": 1,
-      "quality(no-unsafe-dictionary-type)": 1,
-      "typescript(no-unsafe-argument)": 1,
-      "typescript(no-unsafe-assignment)": 1,
-      "typescript(no-unsafe-type-assertion)": 2
-    },
-    "src/calculation/wildcard.ts": {
-      "anti-slop(no-runtime-typeof)": 2
-    },
-    "src/calculation/workbook-evaluation.ts": {
-      "typescript(no-unsafe-type-assertion)": 1
-    },
     "src/editor/use-editor.test.ts": {
       "anti-slop(no-shape-in-symbol-names)": 1
     },
@@ -129,27 +81,8 @@
     "src/excel/write.ts": {
       "anti-slop(no-unknown-parameters)": 2
     },
-    "src/model/authored-cell.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "quality(no-unsafe-dictionary-type)": 1
-    },
-    "src/model/cell-format.ts": {
-      "typescript(no-unsafe-type-assertion)": 1
-    },
     "src/model/cell-operations.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-shape-in-symbol-names)": 1,
-      "anti-slop(no-unknown-parameters)": 2,
-      "quality(no-unsafe-dictionary-type)": 2
-    },
-    "src/model/cell-styles.ts": {
-      "quality(no-known-value-widening)": 1
-    },
-    "src/model/extent.ts": {
-      "anti-slop(no-runtime-typeof)": 1
-    },
-    "src/model/formula-parser.ts": {
-      "typescript(no-unsafe-type-assertion)": 1
+      "anti-slop(no-shape-in-symbol-names)": 1
     },
     "src/model/operation-delta.ts": {
       "anti-slop(no-unknown-parameters)": 4,
@@ -158,23 +91,10 @@
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/model/operation-inverse.ts": {
-      "anti-slop(no-shape-in-symbol-names)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "typescript(no-unsafe-type-assertion)": 2
+      "anti-slop(no-shape-in-symbol-names)": 1
     },
     "src/model/operations.ts": {
       "anti-slop(no-shape-in-symbol-names)": 1
-    },
-    "src/model/review-suggestions.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/model/review-validation.ts": {
-      "anti-slop(no-runtime-typeof)": 1
-    },
-    "src/model/workbook-validation.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "quality(no-known-value-widening)": 1,
-      "typescript(no-unsafe-type-assertion)": 2
     }
   }
 }
