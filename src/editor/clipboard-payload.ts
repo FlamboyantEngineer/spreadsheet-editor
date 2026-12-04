@@ -82,7 +82,7 @@ export async function writeBrowserClipboard(data: {
   html: string;
 }): Promise<boolean> {
   const clipboard = browserClipboard();
-  if (canWriteItems(clipboard) && typeof ClipboardItem === 'function') {
+  if (canWriteItems(clipboard) && 'ClipboardItem' in globalThis) {
     try {
       await clipboard.write([
         new ClipboardItem({

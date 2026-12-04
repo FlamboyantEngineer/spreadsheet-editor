@@ -46,7 +46,7 @@ function readOnlyMessage({ viewedVersion, live }: EditorCore) {
   const { props } = live.current;
   if (viewedVersion) return 'A saved version is read-only.';
   if (props.session === undefined) return null;
-  if (props.value && typeof props.acceptChange !== 'function')
+  if (props.value && !props.acceptChange)
     return 'A controlled workbook with a session requires acceptChange.';
   return props.session?.workbook() ? null : 'The workbook is still opening.';
 }
@@ -302,8 +302,11 @@ export function replaceWorkbookChange(
   return true;
 }
 
+/** A chrome command. Its result is ignored, except that a returned promise is awaited for failure. */
+export type ChromeAction = () => void;
+
 /** Runs a chrome command, showing a thrown or rejected failure as a notice. */
-export function attemptAction(core: EditorCore, action: () => unknown) {
+export function attemptAction(core: EditorCore, action: ChromeAction) {
   try {
     void Promise.resolve(action()).catch((cause: unknown) =>
       core.setNotice(cause instanceof Error ? cause.message : 'The action failed.'),

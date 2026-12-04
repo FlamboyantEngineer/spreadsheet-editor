@@ -54,6 +54,7 @@ import {
 import {
   applyFormula,
   attemptAction,
+  type ChromeAction,
   commitChange,
   type CommitOptions,
   type DraftMutateOptions,
@@ -84,7 +85,7 @@ export function useEditorEditActions(core: EditorCore) {
     ) => mutateWithDraftChange(core, transform, { ...options, label }),
     replaceWorkbook: (next: Workbook, label: string, reason: ReplaceReason = 'import') =>
       replaceWorkbookChange(core, next, { label, reason }),
-    attempt: (action: () => unknown) => attemptAction(core, action),
+    attempt: (action: ChromeAction) => attemptAction(core, action),
     applyFormula: () => applyFormula(core),
     cancelFormula: () => core.setDraft(null),
     setDraftValue: (value: string) =>

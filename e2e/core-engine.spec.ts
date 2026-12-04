@@ -171,17 +171,27 @@ test('SE-UI-1.1: selection changes write no frozen styles on an unchanged 26 by 
         },
       });
     }
-    for (const method of ['add', 'remove', 'toggle'] as const) {
+    const count = (list: DOMTokenList, token: string | undefined) => {
+      if (classes.has(list) && token === 'jss_freezed') counter.classes++;
+    };
+    for (const method of ['add', 'remove'] as const) {
       const original = DOMTokenList.prototype[method];
       Object.defineProperty(DOMTokenList.prototype, method, {
         configurable: true,
-        value(this: DOMTokenList, ...tokens: unknown[]) {
-          if (classes.has(this) && tokens[0] === 'jss_freezed') counter.classes++;
-          // oxlint-disable-next-line quality/no-reflect-apply -- forwards the browser's call unchanged
-          return Reflect.apply(original, this, tokens);
+        value(this: DOMTokenList, ...tokens: string[]) {
+          count(this, tokens[0]);
+          original.apply(this, tokens);
         },
       });
     }
+    const toggle = DOMTokenList.prototype['toggle'];
+    Object.defineProperty(DOMTokenList.prototype, 'toggle', {
+      configurable: true,
+      value(this: DOMTokenList, token: string, force?: boolean) {
+        count(this, token);
+        return force === undefined ? toggle.call(this, token) : toggle.call(this, token, force);
+      },
+    });
   });
   const start = Date.now();
   await page.keyboard.press('ArrowRight');

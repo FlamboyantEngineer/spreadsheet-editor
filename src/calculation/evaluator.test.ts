@@ -64,8 +64,10 @@ describe('SE-CALC-1.1: exact arithmetic', () => {
     expect(calculate('=25%')).toEqual(exact('1', '4'));
   });
   it('marks approximations and propagates the mark to dependents', () => {
-    const values = calculateWorkbook(createWorkbook([['=SQRT(2)', '=A1*A1']]), { precision: 64 })
-      .worksheets[0].values[0] as NumericValue[];
+    const values = calculateWorkbook(createWorkbook([['=SQRT(2)', '=A1*A1']]), {
+      precision: 64,
+    }).worksheets[0].values[0].filter(isNumeric);
+    expect(values).toHaveLength(2);
     expect(values.every((value) => value.approximate && value.precision === 64)).toBe(true);
     expect(formatCellValue(values[0], { significantDigits: 16 })).toBe('≈1.414213562373095');
     expect(formatCellValue(calculate('=SIN(1)'))).toMatch(/^≈0\.841470/);

@@ -5,7 +5,7 @@ import { createWorkbook } from '../model/workbook.js';
 import { calculateWorkbook } from './evaluator.js';
 import { assertCalculationResult, createHttpCalculator, handleCalculationRequest } from './http.js';
 
-const request = (body: unknown) =>
+const request = <T extends object>(body: T) =>
   new Request('http://localhost/calculate', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

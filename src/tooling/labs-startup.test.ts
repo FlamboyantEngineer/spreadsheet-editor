@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { isObject } from '../model/decoding.js';
 
 const scripts = fileURLToPath(new URL('../../scripts/', import.meta.url));
 const fixtures: string[] = [];
@@ -20,7 +21,21 @@ afterEach(() => {
 });
 const healthyEsbuild =
   'export async function transform() { return { code: "const ready = 1;" }; } export function build() { throw new Error("Fixture build failure"); }';
-function writeJson(path: string, value: unknown) {
+interface LockEntry {
+  version: string;
+  resolved?: string;
+  dev?: boolean;
+  dependencies?: Record<string, string>;
+}
+interface Lockfile {
+  lockfileVersion: number;
+  packages: Record<string, LockEntry>;
+}
+/** The fixture lockfiles are written by this file; a file without `packages` is not one of them. */
+function isLockfile(value: unknown): value is Lockfile {
+  return isObject(value) && 'packages' in value && isObject(value.packages);
+}
+function writeJson<T extends object>(path: string, value: T) {
   writeFileSync(path, JSON.stringify(value));
 }
 function fakePackage(root: string, location: string, version: string, source = '') {
@@ -34,13 +49,15 @@ function fakePackage(root: string, location: string, version: string, source = '
   });
   writeFileSync(join(directory, 'index.js'), source);
 }
-function lockFor(directory: string) {
-  return JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
+function lockFor(directory: string): Lockfile {
+  const lock: unknown = JSON.parse(readFileSync(join(directory, 'package-lock.json'), 'utf8'));
+  if (!isLockfile(lock)) throw new TypeError('The fixture lockfile has no packages.');
+  return lock;
 }
 function healthyTree(directory: string) {
   const root = join(directory, 'healthy');
   const lock = lockFor(directory);
-  for (const [location, expected] of Object.entries<{ version: string }>(lock.packages)) {
+  for (const [location, expected] of Object.entries(lock.packages)) {
     if (!location) continue;
     fakePackage(
       root,
@@ -120,8 +137,9 @@ function ensure(directory: string, env: NodeJS.ProcessEnv = {}) {
   );
   return run(directory, 'ensure-fixture.mjs', env);
 }
-function calls(directory: string) {
-  return JSON.parse(readFileSync(join(directory, 'install-calls.json'), 'utf8'));
+function calls(directory: string): object[] {
+  const recorded: unknown = JSON.parse(readFileSync(join(directory, 'install-calls.json'), 'utf8'));
+  return Array.isArray(recorded) ? recorded.filter(isObject) : [];
 }
 
 describe('SE-LABS-2.1: self-bootstrapping portable startup', () => {
@@ -176,7 +194,7 @@ describe('SE-LABS-2.1: self-bootstrapping portable startup', () => {
       const directory = checkout(true);
       const lock = lockFor(directory);
       const location = `node_modules/${name}`;
-      lock.packages[''].dependencies[name] = '1.0.0';
+      (lock.packages[''].dependencies ??= {})[name] = '1.0.0';
       lock.packages[location] = { version: '1.0.0' };
       writeJson(join(directory, 'package.json'), lock.packages['']);
       writeJson(join(directory, 'package-lock.json'), lock);
@@ -273,7 +291,7 @@ describe('SE-LABS-2.1: self-bootstrapping portable startup', () => {
       const directory = checkout(true),
         lock = lockFor(directory);
       const name = '@flamboyantengineer/ui-components';
-      lock.packages[''].dependencies[name] = 'fixture:ui';
+      (lock.packages[''].dependencies ??= {})[name] = 'fixture:ui';
       lock.packages[`node_modules/${name}`] = { version: '0.1.0', resolved: 'fixture:ui' };
       writeJson(join(directory, 'package.json'), lock.packages['']);
       writeJson(join(directory, 'package-lock.json'), lock);

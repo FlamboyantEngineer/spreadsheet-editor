@@ -13,22 +13,22 @@ export function withoutPending(
       return [...view].length;
     },
     has: (key) => ready.has(key) && !pending.has(key),
-    *[Symbol.iterator]() {
+    *[Symbol.iterator](): Generator<string, undefined> {
       for (const key of ready) if (!pending.has(key)) yield key;
     },
-    *keys() {
+    *keys(): Generator<string, undefined> {
       yield* view;
     },
-    *values() {
+    *values(): Generator<string, undefined> {
       yield* view;
     },
-    *entries() {
+    *entries(): Generator<[string, string], undefined> {
       for (const key of view) yield [key, key];
     },
     forEach(callback, thisArg) {
       for (const key of view) callback.call(thisArg, key, key, view);
     },
-  } as ReadonlySet<string>;
+  };
   return view;
 }
 export function readyValues<T>(

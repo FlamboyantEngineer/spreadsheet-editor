@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { CellFormat } from '../model/review.js';
 import { assertWorkbook, createWorkbook } from '../model/workbook.js';
 import { formatExactDecimal, formatWorksheetCell } from './cell-format.js';
 import { calculateWorkbook } from './evaluator.js';
@@ -290,11 +291,12 @@ describe('SE-CALC-6.1: exact localized formatting', () => {
     );
     expect(formatWorksheetCell(numeric.parse('60'), { kind: 'date' })).toBe('Feb 29, 1900');
     const workbook = createWorkbook([['1']]);
-    for (const format of [
+    const invalid: CellFormat[] = [
       { kind: 'number', locale: 'not-a-real-locale' },
       { kind: 'currency', currency: 'ZZZ' },
-    ]) {
-      workbook.worksheets[0].formats = { A1: format as never };
+    ];
+    for (const format of invalid) {
+      workbook.worksheets[0].formats = { A1: format };
       expect(() => assertWorkbook(workbook)).toThrow();
     }
   });

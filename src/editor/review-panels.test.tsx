@@ -180,14 +180,14 @@ describe('SE-HOST-1.1: panel commands use accepted host capabilities', () => {
     const workbook = createWorkbook([['original']]);
     workbook.worksheets[0].rowIds = ['row-original'];
     workbook.worksheets[0].columnIds = ['column-original'];
-    const onChange = vi.fn();
+    const onChange = vi.fn<NonNullable<SpreadsheetEditorProps['onChange']>>();
     const { result } = renderHook(() => useSpreadsheetEditor({ defaultValue: workbook, onChange }));
     act(() => {
       result.current.proposeCells([['new']], 1, 1);
     });
     const [next, context] = onChange.mock.calls[0];
-    const rowId = next.worksheets[0].rowIds[1];
-    const columnId = next.worksheets[0].columnIds[1];
+    const rowId = requireDefined(next.worksheets[0].rowIds)[1];
+    const columnId = requireDefined(next.worksheets[0].columnIds)[1];
     expect(context.operations).toMatchObject([
       { kind: 'lines', axis: 'row', action: 'insert', index: 1, count: 1, ids: [rowId] },
       { kind: 'lines', axis: 'column', action: 'insert', index: 1, count: 1, ids: [columnId] },
@@ -233,7 +233,7 @@ describe('SE-HOST-1.1: panel commands use accepted host capabilities', () => {
 
   it('publishes a workbook-title operation whose inverse removes a previously absent title', async () => {
     const user = userEvent.setup();
-    const onChange = vi.fn();
+    const onChange = vi.fn<NonNullable<SpreadsheetEditorProps['onChange']>>();
     render(<Panels defaultValue={createWorkbook()} onChange={onChange} />);
     const title = screen.getByRole('textbox', { name: 'Workbook title' });
     await user.clear(title);
@@ -288,7 +288,7 @@ it.each(['linked', 'legacy'])(
     }
     unmount();
     const second = createMemoryHost({ reader: { id: 'other', name: 'Other reviewer' } }).identity;
-    const onChange = vi.fn();
+    const onChange = vi.fn<NonNullable<SpreadsheetEditorProps['onChange']>>();
     render(
       <ProposalReview
         defaultValue={workbook}
@@ -308,14 +308,16 @@ it.each(['linked', 'legacy'])(
     });
     await user.type(input, 'I prefer a different number.');
     await user.click(screen.getByRole('button', { name: 'Post reply' }));
-    const next = onChange.mock.lastCall?.[0];
-    expect(next.suggestions).toHaveLength(1);
-    expect(next.suggestions[0]).toMatchObject({ id: original.id, status: 'pending' });
-    expect(next.suggestions[0].changes).toEqual(original.changes);
-    expect(next.comments).toHaveLength(1);
-    expect(next.comments[0].id).toBe(next.suggestions[0].commentThreadId);
-    if (kind === 'linked') expect(next.comments[0].id).toBe(original.commentThreadId);
-    expect(next.comments[0].entries.at(-1)).toMatchObject({
+    const [next] = requireDefined(onChange.mock.lastCall);
+    const suggestions = requireDefined(next.suggestions);
+    const comments = requireDefined(next.comments);
+    expect(suggestions).toHaveLength(1);
+    expect(suggestions[0]).toMatchObject({ id: original.id, status: 'pending' });
+    expect(suggestions[0].changes).toEqual(original.changes);
+    expect(comments).toHaveLength(1);
+    expect(comments[0].id).toBe(suggestions[0].commentThreadId);
+    if (kind === 'linked') expect(comments[0].id).toBe(original.commentThreadId);
+    expect(comments[0].entries.at(-1)).toMatchObject({
       author: 'other',
       text: 'I prefer a different number.',
     });
@@ -340,7 +342,7 @@ function SuggestionPane(props: SpreadsheetEditorProps) {
 describe('SE-REVIEW-7.2: deleting a suggestion from its menu', () => {
   it('lets the reviewer delete their own suggestion and its discussion, and Undo restores it', async () => {
     const identity = createMemoryHost({ reader: { id: 'reviewer', name: 'Reviewer' } }).identity;
-    const onChange = vi.fn();
+    const onChange = vi.fn<NonNullable<SpreadsheetEditorProps['onChange']>>();
     render(
       <SuggestionPane
         defaultValue={createWorkbook([['first']])}

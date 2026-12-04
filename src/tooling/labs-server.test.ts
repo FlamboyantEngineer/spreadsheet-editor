@@ -1,20 +1,8 @@
 import { EventEmitter } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { listenLabsServer } from '../../scripts/lib/labs-server.mjs';
 
-interface ListenerOptions {
-  host: string;
-  port: number;
-  strictPort?: boolean;
-}
-const { listenLabsServer } = (await import(
-  new URL('../../scripts/lib/labs-server.mjs', import.meta.url).href
-)) as {
-  listenLabsServer(
-    server: Server,
-    options: ListenerOptions,
-  ): Promise<{ port: number; url: string }>;
-};
 const host = '127.0.0.1';
 const servers: Server[] = [];
 function server() {
@@ -54,8 +42,8 @@ class RejectedServer extends EventEmitter {
     );
     return this;
   }
-  asServer() {
-    return this as unknown as Server;
+  address() {
+    return null;
   }
 }
 
@@ -119,7 +107,7 @@ describe('SE-LABS-1.1: shared lab port policy with custom API handlers', () => {
     { port: 4173, strictPort: false, code: 'ENOTFOUND', attempts: 1 },
   ])('stops with the original error for %j and releases temporary listeners', async (options) => {
     const instance = new RejectedServer(options.code);
-    await expect(listenLabsServer(instance.asServer(), { host, ...options })).rejects.toMatchObject(
+    await expect(listenLabsServer(instance, { host, ...options })).rejects.toMatchObject(
       {
         code: options.code,
       },

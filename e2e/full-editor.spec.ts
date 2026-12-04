@@ -1,4 +1,16 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type Request, test } from '@playwright/test';
+import { isObject } from '../src/model/decoding.js';
+import { assertWorkbook, type Workbook } from '../src/model/workbook.js';
+
+/** The workbook a calculation request carries. */
+function postedWorkbook(request: Request): Workbook {
+  const body: unknown = request.postDataJSON();
+  if (!isObject(body) || !('workbook' in body))
+    throw new Error('The calculation request carries no workbook.');
+  const { workbook } = body;
+  assertWorkbook(workbook);
+  return workbook;
+}
 
 const source = (page: Page) =>
   page.getByRole('region', { name: 'Spreadsheet editor', exact: true });
@@ -255,8 +267,8 @@ test('SE-REVIEW-7.1: server calculations retain comments and accepted exact sugg
   const responsePromise = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/calculate') &&
-      response.request().postDataJSON().workbook.worksheets[0].data[1][1] === '2E-25' &&
-      response.request().postDataJSON().workbook.suggestions.at(-1).status === 'accepted',
+      postedWorkbook(response.request()).worksheets[0].data[1][1] === '2E-25' &&
+      postedWorkbook(response.request()).suggestions?.at(-1)?.status === 'accepted',
   );
   await selectMode(page, 'Authoring');
   await editor
@@ -265,7 +277,8 @@ test('SE-REVIEW-7.1: server calculations retain comments and accepted exact sugg
     .click();
   const response = await responsePromise;
   expect(response.ok()).toBe(true);
-  expect(response.request().postDataJSON().workbook.comments).toEqual(
+  const posted = postedWorkbook(response.request());
+  expect(posted.comments).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ range: 'B3' }),
       expect.objectContaining({
@@ -274,7 +287,7 @@ test('SE-REVIEW-7.1: server calculations retain comments and accepted exact sugg
       }),
     ]),
   );
-  expect(response.request().postDataJSON().workbook.suggestions.at(-1).status).toBe('accepted');
+  expect(posted.suggestions?.at(-1)?.status).toBe('accepted');
   await expect(editor.locator('td[data-x="1"][data-y="3"]').first()).toHaveText('2e-25');
 });
 

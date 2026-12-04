@@ -5,11 +5,12 @@ import { changeWorkbookStructureWithOperations } from '../model/operations.js';
 import { requireDefined } from '../model/require-defined.js';
 import { findOpenComment } from '../model/review.js';
 import { editorCommandMetadata } from './editor-commands.js';
+import type { ChromeAction } from './editor-transactions.js';
 import type { SpreadsheetEditorController } from './use-editor.js';
 
 /** What a menu command runs, and whether it is unavailable. */
 interface MenuCommand {
-  action: () => unknown;
+  action: ChromeAction;
   isDisabled?: boolean | undefined;
 }
 

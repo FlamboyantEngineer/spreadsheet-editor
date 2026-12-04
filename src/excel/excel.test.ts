@@ -159,8 +159,9 @@ it('SE-XLSX-1.1: resolves theme tints and indexed colors to authored hex styles'
   // SAFETY: ExcelJS writes `indexed` and `tint` colors; its typings name only `argb` and `theme`.
   sheet.getCell('A1').font = { color: { theme: 4, tint: 0.5 } as Partial<ExcelJS.Color> };
   sheet.getCell('A2').value = 2;
-  // SAFETY: ExcelJS writes `indexed` and `tint` colors; its typings name only `argb` and `theme`.
-  sheet.getCell('A2').font = { color: { indexed: 10 } as Partial<ExcelJS.Color> };
+  // ExcelJS writes `indexed` and `tint` colors; its typings name only `argb` and `theme`.
+  const indexed: Partial<ExcelJS.Color> & { indexed: number } = { indexed: 10 };
+  sheet.getCell('A2').font = { color: indexed };
   const converted = await convertXlsx(new Uint8Array(await document.xlsx.writeBuffer()));
   expect(requireDefined(converted.workbook.worksheets[0].style).A1).toMatch(/color: #[0-9a-f]{6}/);
   expect(requireDefined(converted.workbook.worksheets[0].style).A2).toContain('color: #ff0000');
@@ -379,9 +380,7 @@ describe('SE-XLSX-4.1: locale, exact decimals and explicit metadata losses', () 
   });
   it('reports a locale that has no representable Excel LCID rather than inventing one', async () => {
     const workbook = createWorkbook([['1']]);
-    workbook.worksheets[0].formats = {
-      A1: { kind: 'number', locale: 'en-001' },
-    } as (typeof workbook.worksheets)[0]['formats'];
+    workbook.worksheets[0].formats = { A1: { kind: 'number', locale: 'en-001' } };
     const output = await exportXlsxWithReport(workbook, calculateWorkbook(workbook));
     expect(output.report.warnings).toContainEqual(
       expect.objectContaining({ code: 'number-format', disposition: 'not-exported' }),
