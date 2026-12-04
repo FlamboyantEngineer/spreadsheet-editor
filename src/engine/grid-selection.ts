@@ -71,8 +71,9 @@ function cellRects(engine: JSpreadsheetWorksheetInstance) {
   return (x: number, y: number): DOMRect | null => {
     const cell = gridCellAt(engine, x, y);
     if (!cell || cell.style.display === 'none') return null;
-    // A hidden cell is measured as null, so presence is read with has().
-    if (measured.has(cell)) return measured.get(cell) as DOMRect | null;
+    // A hidden cell is measured as null; a cell not yet measured reads as undefined.
+    const known = measured.get(cell);
+    if (known !== undefined) return known;
     const rect = cell.getBoundingClientRect(),
       visible = rect.width > 0 && rect.height > 0 ? rect : null;
     measured.set(cell, visible);

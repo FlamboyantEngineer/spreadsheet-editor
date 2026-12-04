@@ -47,6 +47,7 @@ export type JSpreadsheetCellValue = JSpreadsheetCore.CellValue | null;
  * callback while normalizing only the dispatcher values the editor owns.
  */
 export type JSpreadsheetVendorCallback = {
+  // oxlint-disable-next-line quality/no-unknown-returns -- the vendor reads whatever its own callback returns
   bivarianceHack(...args: unknown[]): unknown;
 }['bivarianceHack'];
 
@@ -67,6 +68,7 @@ type JSpreadsheetStyleMap = Record<string, string | string[]>;
  * The strongly typed surface here is limited to the callback names this host
  * intercepts; everything else stays a pass-through engine/plugin option.
  */
+// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- engine and plugin options pass through unread
 export type JSpreadsheetConfig = Record<string, unknown> & {
   contextMenu?: JSpreadsheetVendorCallback;
   data?: ReadonlyArray<ReadonlyArray<JSpreadsheetCellValue>>;
@@ -125,14 +127,12 @@ export type JSpreadsheetWorksheetInstance = Partial<
   el?: HTMLElement;
   getCellFromCoords?: (x: number, y: number) => HTMLTableCellElement | HTMLElement | null;
   getComments?: (cell?: string) => Record<string, string> | string;
-  getConfig?: () => Record<string, unknown>;
   getHeight?: (rowIndex?: number) => number | string | string[] | null;
   getMerge?: (
     cellName?: string,
   ) => Record<string, [number, number]> | [number, number] | null | undefined;
   getSelectedColumns?: (visibleOnly?: boolean) => number[];
   getSelectedRows?: (visibleOnly?: boolean) => number[];
-  getSelection?: () => unknown;
   getValue?: (
     x: number,
     y: number,
@@ -146,7 +146,6 @@ export type JSpreadsheetWorksheetInstance = Partial<
   getWidth?: (columnIndex?: number) => number | string | Array<number | string> | null;
   insertColumn?: (count?: number, columnIndex?: number, insertBefore?: boolean) => boolean | void;
   insertRow?: (count?: number, rowIndex?: number, insertBefore?: boolean) => boolean | void;
-  openWorksheet?: (...args: unknown[]) => unknown;
   parent?: JSpreadsheetSpreadsheetInstance | null;
   refresh?: () => void;
   removeMerge?: (address: string) => void;

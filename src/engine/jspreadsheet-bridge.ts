@@ -38,7 +38,7 @@ export interface JspreadsheetBridgeOptions {
 }
 
 /** An event target that can report where it is drawn, as elements do. */
-function hasBoundingRect(value: unknown): value is { getBoundingClientRect(): DOMRect } {
+function hasBoundingRect<T>(value: T): value is T & { getBoundingClientRect(): DOMRect } {
   return (
     isObject(value) &&
     'getBoundingClientRect' in value &&
@@ -46,7 +46,7 @@ function hasBoundingRect(value: unknown): value is { getBoundingClientRect(): DO
   );
 }
 
-function rectFromElement(target: unknown): JSpreadsheetAnchorRect {
+function rectFromElement<T>(target: T): JSpreadsheetAnchorRect {
   if (!hasBoundingRect(target))
     return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 };
   const rect = target.getBoundingClientRect();
@@ -65,7 +65,7 @@ function isCellValue<T>(value: T): value is T & JSpreadsheetCellValue {
   return value === null || isString(value) || isNumber(value) || isBoolean(value);
 }
 
-function safeCoord(value: unknown): number {
+function safeCoord<T>(value: T): number {
   const num = Number(value);
   return Number.isFinite(num) ? num : 0;
 }
@@ -135,6 +135,7 @@ function callerCallback(config: JSpreadsheetConfig, name: string, arity: number)
 /** A context menu request dispatches first; the caller's handler then decides the items. */
 function contextMenuCallback(options: JspreadsheetBridgeOptions) {
   const handler = options.config.contextMenu;
+  // oxlint-disable-next-line quality/no-unknown-returns -- hands the vendor its items or the caller's answer unread
   return (...args: unknown[]): unknown => {
     const [, colIndex, rowIndex, event, items, , x, y] = fixedArguments(args, 8);
     const target = isObject(event) && 'target' in event ? event.target : null;
@@ -142,7 +143,7 @@ function contextMenuCallback(options: JspreadsheetBridgeOptions) {
       { x: safeCoord(colIndex ?? x), y: safeCoord(rowIndex ?? y) },
       rectFromElement(target),
     );
-    if (typeof handler !== 'function') return items;
+    if (!handler) return items;
     try {
       return handler(...fixedArguments(args, 8));
     } catch (error) {
@@ -155,9 +156,10 @@ function contextMenuCallback(options: JspreadsheetBridgeOptions) {
 /** Worksheet creation passes every vendor argument through to the caller's handler. */
 function createWorksheetCallback(config: JSpreadsheetConfig) {
   const handler = config.oncreateworksheet;
+  // oxlint-disable-next-line quality/no-unknown-returns -- hands the vendor the caller's answer unread
   return (...args: unknown[]): unknown => {
     try {
-      if (typeof handler === 'function') return handler(...args);
+      if (handler) return handler(...args);
     } catch (error) {
       reportVendorCallbackError('oncreateworksheet', error);
     }

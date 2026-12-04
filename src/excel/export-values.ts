@@ -9,7 +9,16 @@ import type { ExcelHostFunction } from './contracts.js';
 import { excelFormulaString } from './string-value.js';
 
 /** The error codes Excel has; other calculation errors are exported as their text. */
-export const EXCEL_ERRORS = ['#DIV/0!', '#VALUE!', '#REF!', '#NAME?', '#NUM!', '#N/A'];
+const WRITTEN_ERRORS = [
+  '#DIV/0!',
+  '#VALUE!',
+  '#REF!',
+  '#NAME?',
+  '#NUM!',
+  '#N/A',
+] as const satisfies readonly ExcelJS.CellErrorValue['error'][];
+/** The error codes Excel files store; the others export as text. */
+export const EXCEL_ERRORS: readonly string[] = WRITTEN_ERRORS;
 
 const exact = createArithmetic({ maxIntegerDigits: 100000 });
 const excelMinMagnitude = 2.22507385850721e-308;
@@ -49,10 +58,10 @@ export function excelValue(
   value: CellValue,
   formulaCache = false,
 ): string | number | boolean | ExcelJS.CellErrorValue | null {
-  if (isError(value))
-    return EXCEL_ERRORS.includes(value.code)
-      ? { error: value.code as ExcelJS.CellErrorValue['error'] }
-      : value.code;
+  if (isError(value)) {
+    const error = WRITTEN_ERRORS.find((code) => code === value.code);
+    return error ? { error } : value.code;
+  }
   if (!isNumeric(value)) return value;
   if (value.dimension) return formatCellValue(value, { significantDigits: 10000 });
   return excelNumber(value, formulaCache);

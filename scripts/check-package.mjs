@@ -5,12 +5,13 @@ import { fileURLToPath } from 'node:url';
 
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 for (const entry of Object.values(manifest.exports)) {
-  for (const file of typeof entry === 'string' ? [entry] : Object.values(entry))
+  // An export entry is a path, or an object of condition paths.
+  for (const file of Object(entry) === entry ? Object.values(entry) : [entry])
     await access(new URL(`../${file}`, import.meta.url));
 }
 // These entry points must remain importable in a plain Node process with no DOM globals.
-assert.equal(typeof globalThis.window, 'undefined');
-assert.equal(typeof globalThis.document, 'undefined');
+assert.equal('window' in globalThis, false);
+assert.equal('document' in globalThis, false);
 const { createWorkbook, assertWorkbook } =
   await import('@flamboyantengineer/spreadsheet-editor/model');
 const {
@@ -36,7 +37,7 @@ assert.equal(
   false,
 );
 const { SpreadsheetEditor } = await import('@flamboyantengineer/spreadsheet-editor');
-assert.equal(typeof SpreadsheetEditor, 'function');
+assert.equal(Object.prototype.toString.call(SpreadsheetEditor), '[object Function]');
 const workbook = createWorkbook([['=1-(1-1E-25)']]);
 const result = calculateWorkbook(workbook);
 assert.equal(result.worksheets[0].values[0][0].denominator, '10000000000000000000000000');

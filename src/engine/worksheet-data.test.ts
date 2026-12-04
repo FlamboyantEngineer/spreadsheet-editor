@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { gridWorksheetExtent } from '../model/extent.js';
 import { requireDefined } from '../model/require-defined.js';
 import { createWorkbook } from '../model/workbook.js';
-import type { JSpreadsheetWorksheetInstance } from './jspreadsheet-types.js';
+import type { JSpreadsheetCellValue, JSpreadsheetWorksheetInstance } from './jspreadsheet-types.js';
 import { captureWorksheetCellChanges, syncWorksheetData } from './worksheet-data.js';
+
+type WorksheetOptions = NonNullable<JSpreadsheetWorksheetInstance['options']>;
 
 describe('SE-UI-1.1: logical vendor worksheet dimensions', () => {
   it('rejects an oversized vendor batch or far-away write before extending authored data', () => {
@@ -86,7 +88,7 @@ describe('SE-UI-1.1: logical vendor worksheet dimensions', () => {
     sheet.minDimensions = [27, 101];
     sheet.mergeCells = { A1: [2, 1] };
     const original = structuredClone(sheet);
-    const options = {
+    const options: WorksheetOptions = {
       columns: Array.from({ length: 26 }, () => ({})),
       minDimensions: [26, 100],
       allowInsertColumn: false,
@@ -97,17 +99,18 @@ describe('SE-UI-1.1: logical vendor worksheet dimensions', () => {
       expect(options.allowInsertColumn).toBe(true);
       expect(options.mergeCells).toEqual({}); // no interactive merge-destruction dialog
     });
-    const setData = vi.fn((data: unknown[][]) => {
+    const setData = vi.fn((data?: readonly (readonly JSpreadsheetCellValue[])[]) => {
       expect(options.minDimensions).toEqual([27, 101]);
       expect(options.columns).toHaveLength(27);
-      data[0][0] = 'vendor-mutated-copy';
+      // The vendor mutates the rows it receives, whatever its typings promise.
+      Object.assign(requireDefined(data)[0], { 0: 'vendor-mutated-copy' });
     });
-    const engine = {
+    const engine: JSpreadsheetWorksheetInstance = {
       options,
       cols: Array(26),
       insertColumn,
       setData,
-    } as unknown as JSpreadsheetWorksheetInstance;
+    };
     syncWorksheetData(engine, sheet);
     expect(insertColumn).toHaveBeenCalledExactlyOnceWith(1);
     expect(setData).toHaveBeenCalledTimes(1);
@@ -120,15 +123,18 @@ describe('SE-UI-1.1: logical vendor worksheet dimensions', () => {
   it('shrinks trailing blank columns and rows on delete, undo and controlled replacement', () => {
     const sheet = createWorkbook([[]]).worksheets[0];
     sheet.minDimensions = [25, 99];
-    const options = { columns: Array.from({ length: 27 }, () => ({})), minDimensions: [27, 101] };
+    const options: WorksheetOptions = {
+      columns: Array.from({ length: 27 }, () => ({})),
+      minDimensions: [27, 101],
+    };
     const deleteColumn = vi.fn();
     const setData = vi.fn();
-    const engine = {
+    const engine: JSpreadsheetWorksheetInstance = {
       options,
       cols: Array(27),
       deleteColumn,
       setData,
-    } as unknown as JSpreadsheetWorksheetInstance;
+    };
     syncWorksheetData(engine, sheet);
     expect(deleteColumn).toHaveBeenCalledExactlyOnceWith(25, 2);
     expect(options.minDimensions).toEqual([25, 99]);

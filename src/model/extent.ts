@@ -2,6 +2,9 @@ import { DEFAULT_WORKBOOK_LIMITS } from './limits.js';
 import { parseSpreadsheetAddress, parseSpreadsheetRange } from './spreadsheet-addressing.js';
 import type { Workbook, Worksheet } from './workbook.js';
 
+/** The review records that reach into a worksheet's extent. */
+type ReviewData = Pick<Workbook, 'comments' | 'suggestions'>;
+
 export interface WorksheetExtent {
   columns: number;
   rows: number;
@@ -10,7 +13,11 @@ export type WorkbookEntityKind = 'row' | 'column' | 'sheet' | 'transaction';
 export type WorkbookIdFactory = (kind: WorkbookEntityKind) => string;
 /** Generate an opaque v4 UUID, including in browsers serving an editor over ordinary HTTP. */
 export const createWorkbookEntityId: WorkbookIdFactory = () => {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  try {
+    return crypto.randomUUID();
+  } catch {
+    // Pages served over ordinary HTTP have no randomUUID; build the same v4 form by hand.
+  }
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
@@ -53,7 +60,7 @@ function dataExtent(sheet: Worksheet): WorksheetExtent {
 }
 
 /** Grows an extent to reach the sheet's live comment ranges and current suggestions. */
-function includeReview(extent: WorksheetExtent, sheet: Worksheet, workbook: Workbook) {
+function includeReview(extent: WorksheetExtent, sheet: Worksheet, workbook: ReviewData) {
   for (const thread of workbook.comments ?? []) {
     if (thread.sheetId !== sheet.id || thread.orphaned) continue;
     const range = parseSpreadsheetRange(thread.range ?? '');
@@ -68,7 +75,7 @@ function includeReview(extent: WorksheetExtent, sheet: Worksheet, workbook: Work
 }
 
 /** Logical geometry includes sparse metadata, not just populated data. */
-export function worksheetExtent(sheet: Worksheet, workbook?: Workbook): WorksheetExtent {
+export function worksheetExtent(sheet: Worksheet, workbook?: ReviewData): WorksheetExtent {
   const extent = dataExtent(sheet);
   for (const map of [sheet.style, sheet.formats, sheet.inputValues, sheet.cellProvenance])
     for (const address of Object.keys(map ?? {})) include(extent, address);

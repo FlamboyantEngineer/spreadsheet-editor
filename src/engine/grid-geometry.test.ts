@@ -172,15 +172,17 @@ describe('SE-CHROME-5.1: grid-only zoom keeps authored geometry and pixel stroke
       ]);
     }
     const readRow = vi.fn();
-    Object.defineProperty(engine, 'records', {
-      value: new Proxy(records, {
-        get(target, key, receiver) {
-          if (typeof key === 'string' && /^\d+$/.test(key)) readRow();
-          // oxlint-disable-next-line quality/no-reflect-get -- a transparent Proxy trap forwards the read.
-          return Reflect.get(target, key, receiver);
+    // Each row read goes through an accessor, so the test counts the rows the window visits.
+    const counted = [...records];
+    records.forEach((record, index) =>
+      Object.defineProperty(counted, index, {
+        get() {
+          readRow();
+          return record;
         },
       }),
-    });
+    );
+    Object.defineProperty(engine, 'records', { value: counted });
     requireDefined(engine.options).freezeColumns = 2;
     const stop = windowGridRows(engine, (entering) => syncFrozenColumnOffsets(engine, entering));
     syncFrozenColumns(engine);

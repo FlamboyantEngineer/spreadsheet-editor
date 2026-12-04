@@ -52,7 +52,7 @@ function focusGrid(context: ControllerContext) {
 /** Closes an open cell editor, saving its draft or not. */
 function closeDraft(context: ControllerContext, save: boolean) {
   const sheet = context.worksheet();
-  const cell = (sheet as { edition?: [HTMLTableCellElement] } | null)?.edition?.[0];
+  const cell = sheet?.edition?.[0];
   if (context.inCell.current && cell) sheet?.closeEditor?.(cell, save);
 }
 

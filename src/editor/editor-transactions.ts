@@ -46,7 +46,7 @@ function readOnlyMessage({ viewedVersion, live }: EditorCore) {
   const { props } = live.current;
   if (viewedVersion) return 'A saved version is read-only.';
   if (props.session === undefined) return null;
-  if (props.value && typeof props.acceptChange !== 'function')
+  if (props.value && !props.acceptChange)
     return 'A controlled workbook with a session requires acceptChange.';
   return props.session?.workbook() ? null : 'The workbook is still opening.';
 }
@@ -302,17 +302,7 @@ export function replaceWorkbookChange(
   return true;
 }
 
-/** Runs a chrome command, showing a thrown or rejected failure as a notice. */
-export function attemptAction(core: EditorCore, action: () => unknown) {
-  try {
-    void Promise.resolve(action()).catch((cause: unknown) =>
-      core.setNotice(cause instanceof Error ? cause.message : 'The action failed.'),
-    );
-  } catch (error) {
-    core.setNotice(error instanceof Error ? error.message : 'The action failed.');
-  }
-}
-
+/** A chrome command. Its result is ignored, except that a returned promise is awaited for failure. */
 /** Commits the selected cell's dirty formula-bar draft. */
 export function applyFormula(core: EditorCore): boolean {
   const draft = core.draftRef.current;

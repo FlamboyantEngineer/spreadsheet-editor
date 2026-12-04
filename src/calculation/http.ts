@@ -25,11 +25,12 @@ const defaultBodyLimit = (maxCells: number | undefined, bytesPerCell: number) =>
 
 class BodyTooLargeError extends RangeError {}
 
+/** The body's JSON object, or null when it holds another JSON value. */
 async function readJson(
   body: ReadableStream<Uint8Array> | null,
   maxBytes: number,
   signal?: AbortSignal,
-): Promise<unknown> {
+): Promise<object | null> {
   if (!body) {
     signal?.throwIfAborted();
     throw new TypeError('Missing JSON body.');
@@ -58,8 +59,8 @@ async function readJson(
       }
       text += decoder.decode(value, { stream: true });
     }
-    // SAFETY: widens JSON.parse's `any`, so callers must decode the body before using it.
-    return JSON.parse(text + decoder.decode()) as unknown;
+    const parsed: unknown = JSON.parse(text + decoder.decode());
+    return isObject(parsed) ? parsed : null;
   } catch (error) {
     signal?.throwIfAborted();
     throw error;
@@ -140,13 +141,7 @@ export function createHttpCalculator(
           defaultBodyLimit(calculationOptions?.maxCells, RESPONSE_BYTES_PER_CELL),
         signal,
       );
-      if (
-        !body ||
-        typeof body !== 'object' ||
-        !('requestId' in body) ||
-        body.requestId !== requestId ||
-        !('result' in body)
-      )
+      if (!body || !('requestId' in body) || body.requestId !== requestId || !('result' in body))
         throw new TypeError('Calculation response has an invalid request id.');
       assertCalculationResult(body.result, workbook);
       signal?.throwIfAborted();
@@ -172,7 +167,11 @@ const LIMIT_DEFAULTS: Required<Pick<CalculationOptions, NumericLimit>> = {
   precision: 80,
 };
 
-function boundedLimit(key: NumericLimit, value: unknown, ceilings: CalculationOptions): number {
+const NUMERIC_LIMITS = Object.keys(LIMIT_DEFAULTS).filter(
+  (key): key is NumericLimit => key in LIMIT_DEFAULTS,
+);
+
+function boundedLimit<T>(key: NumericLimit, value: T, ceilings: CalculationOptions): number {
   if (value !== undefined && (!isNumber(value) || !Number.isSafeInteger(value) || value < 1))
     throw new TypeError('Calculation options must be positive integers.');
   // Approximation precision is a requested value, bounded by the server's maximum.
@@ -181,7 +180,7 @@ function boundedLimit(key: NumericLimit, value: unknown, ceilings: CalculationOp
 }
 
 function calendarContext(
-  options: Record<string, unknown> | undefined,
+  options: CalculationOptions | undefined,
   ceilings: CalculationOptions,
 ): Pick<CalculationOptions, 'timeZone' | 'wordSizeBits'> {
   const timeZone = ceilings.timeZone ?? options?.timeZone ?? 'UTC';
@@ -205,15 +204,15 @@ function calendarContext(
   return calendar;
 }
 
-function boundedOptions(requested: unknown, ceilings: CalculationOptions = {}): CalculationOptions {
-  if (requested !== undefined && (!isObject(requested) || Array.isArray(requested)))
+/** Requested options as received: boundedLimit and calendarContext check each field. */
+function boundedOptions(
+  options: CalculationOptions | undefined,
+  ceilings: CalculationOptions = {},
+): CalculationOptions {
+  if (options !== undefined && (!isObject(options) || Array.isArray(options)))
     throw new TypeError('Invalid calculation options.');
-  // SAFETY: absent or a non-array object; boundedLimit and calendarContext check each field.
-  const options = requested as Record<string, unknown> | undefined;
-  const result: Record<string, number> = {};
-  // SAFETY: LIMIT_DEFAULTS has exactly one key per numeric limit.
-  for (const key of Object.keys(LIMIT_DEFAULTS) as NumericLimit[])
-    result[key] = boundedLimit(key, options?.[key], ceilings);
+  const result: CalculationOptions = {};
+  for (const key of NUMERIC_LIMITS) result[key] = boundedLimit(key, options?.[key], ceilings);
   return { ...result, ...calendarContext(options, ceilings) };
 }
 
@@ -224,13 +223,15 @@ async function readCalculationRequest(request: Request, configuration: Calculati
     configuration.maxRequestBytes ??
       defaultBodyLimit(configuration.limits?.maxCells, REQUEST_BYTES_PER_CELL),
   );
-  if (!isObject(value)) throw new TypeError('Invalid calculation request.');
-  // SAFETY: an object whose version, id and options are checked below; the workbook is
-  // validated before calculation.
-  const body = value as CalculationRequest;
+  if (!value) throw new TypeError('Invalid calculation request.');
+  // A candidate: its version, id and options are checked below, and its workbook before
+  // calculation.
+  const body: Partial<CalculationRequest> = value;
   if (body.schemaVersion !== 1 || !isString(body.requestId) || body.requestId.length > 128)
     throw new TypeError('Invalid calculation request version or id.');
   const options = boundedOptions(body.options, configuration.limits);
+  // calculateWorkbook validates the workbook against the bounded limits.
+  if (body.workbook === undefined) throw new TypeError('Invalid calculation request workbook.');
   return { requestId: body.requestId, workbook: body.workbook, options };
 }
 

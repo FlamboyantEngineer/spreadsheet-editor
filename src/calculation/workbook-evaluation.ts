@@ -200,8 +200,8 @@ export class WorkbookEvaluation implements CellContext {
     this.stack.push(cell);
     try {
       this.evaluateStack();
-      // SAFETY: evaluateStack calculates and caches every cell on the stack, this one included.
-      return this.cache.get(key) as CellValue;
+      // evaluateStack calculates and caches every cell on the stack, this one included.
+      return this.cache.get(key) ?? null;
     } finally {
       while (this.stack.current) this.releaseCell(this.stack.current.key);
     }

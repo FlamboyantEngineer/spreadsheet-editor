@@ -47,7 +47,7 @@ export type WorksheetGeometry = Pick<
 >;
 export type WorkbookOperation =
   | { kind: 'workbook-metadata'; before: Pick<Workbook, 'name'>; after: Pick<Workbook, 'name'> }
-  | { kind: 'cells'; sheetId: string; changes: WorkbookCellChange[]; shape?: CellOperationSlots }
+  | { kind: 'cells'; sheetId: string; changes: WorkbookCellChange[]; slots?: CellOperationSlots }
   | {
       kind: 'lines';
       sheetId: string;

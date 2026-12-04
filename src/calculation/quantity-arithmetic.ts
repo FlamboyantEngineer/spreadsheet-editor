@@ -26,7 +26,7 @@ const dimensionless = (v: NumericValue) => {
   if (!scalar(v)) throw new CalculationError('#VALUE!');
 };
 const isScalarZero = (v: NumericValue) => v.numerator === '0' && scalar(v);
-const hasNonSIKind = (v: NumericValue) => Object.keys(nonSIKindPowers(v.quantityKind)).length > 0;
+const hasNonSIKind = (v: NumericValue) => nonSIKindPowers(v.quantityKind).size > 0;
 
 /** The shared dimension of two operands; a scalar zero takes the other operand's dimension. */
 function compatible(a: NumericValue, b: NumericValue): Dimension {
@@ -138,13 +138,12 @@ const powerOf =
     const result = math.power(raw(a), raw(b)),
       unit = b.numerator === b.denominator;
     const kinds = () =>
-      Object.entries(nonSIKindPowers(a.quantityKind)).map(([kind, power]) => [
-        kind,
-        scaledPower(power, b),
-      ]);
+      new Map(
+        [...nonSIKindPowers(a.quantityKind)].map(([kind, power]) => [kind, scaledPower(power, b)]),
+      );
     return attach(result, {
       dimension,
-      quantityKind: unit ? a.quantityKind : kindsFromPowers(Object.fromEntries(kinds())),
+      quantityKind: unit ? a.quantityKind : kindsFromPowers(kinds()),
       temperature: unit ? temp(a) : undefined,
       provenance: mergeNumericProvenance(a, b),
     });
@@ -155,13 +154,15 @@ const squareRoot =
   (a: NumericValue): NumericValue => {
     if (dimensionOf(a).some((n) => n % 2)) throw new CalculationError('#VALUE!');
     const result = math.sqrt(raw(a));
-    const kinds = Object.entries(nonSIKindPowers(a.quantityKind)).map(([kind, power]) => {
-      if (power % 2) throw new CalculationError('#VALUE!');
-      return [kind, power / 2];
-    });
+    const kinds = new Map(
+      [...nonSIKindPowers(a.quantityKind)].map(([kind, power]): [string, number] => {
+        if (power % 2) throw new CalculationError('#VALUE!');
+        return [kind, power / 2];
+      }),
+    );
     return attach(result, {
       dimension: mapDimension(dimensionOf(a), (n) => n / 2),
-      quantityKind: kindsFromPowers(Object.fromEntries(kinds)),
+      quantityKind: kindsFromPowers(kinds),
       provenance: mergeNumericProvenance(a),
     });
   };

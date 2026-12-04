@@ -47,7 +47,7 @@ export function applyCells(
   operation: Extract<WorkbookOperation, { kind: 'cells' }>,
 ) {
   const indices = { rows: lineIndex(sheet.rowIds), columns: lineIndex(sheet.columnIds) };
-  const restore = operation.shape && restoreCellSlots(sheet, operation.shape, indices.rows);
+  const restore = operation.slots && restoreCellSlots(sheet, operation.slots, indices.rows);
   for (const change of operation.changes) {
     const address = changeAddress(change, indices, sheet.id);
     const merged = mergeCell(

@@ -152,7 +152,7 @@ const metadataMaps = (sheet: Worksheet) => [
   sheet.mergeCells,
 ];
 
-function checkExtent(sheet: Worksheet, workbook: Workbook, bounds: Bounds) {
+function checkExtent(sheet: Worksheet, workbook: Partial<Workbook>, bounds: Bounds) {
   const addresses = metadataMaps(sheet).flatMap((map) => Object.keys(map ?? {}));
   for (const address of addresses) {
     const position = CELL_ADDRESS.test(address) ? parseSpreadsheetAddress(address) : null;
@@ -189,7 +189,8 @@ function metadataCells(sheet: Worksheet): number {
   return cells;
 }
 
-const isCellInput = (cell: unknown): cell is CellInput =>
+/** Text, a logical, a finite number or blank: what a cell may hold as authored input. */
+export const isCellInput = (cell: unknown): cell is CellInput =>
   cell === null || isString(cell) || isBoolean(cell) || (isNumber(cell) && Number.isFinite(cell));
 
 function checkData(sheet: Worksheet, seen: Seen, bounds: Bounds) {
@@ -208,7 +209,7 @@ function checkData(sheet: Worksheet, seen: Seen, bounds: Bounds) {
 
 function checkWorksheet(
   sheet: Worksheet,
-  { workbook, bounds, seen }: { workbook: Workbook; bounds: Bounds; seen: Seen },
+  { workbook, bounds, seen }: { workbook: Partial<Workbook>; bounds: Bounds; seen: Seen },
 ) {
   checkIdentity(sheet, seen);
   checkLines(sheet, bounds);
@@ -231,14 +232,19 @@ export function assertWorkbook(
   value: unknown,
   limits: WorkbookLimits = {},
 ): asserts value is Workbook {
+  if (!isObject(value)) throw new TypeError('Expected a workbook.');
+  // A candidate, not a workbook: checkWorkbook reads each field as possibly absent.
+  checkWorkbook(value, limits);
+}
+
+/** The checks behind assertWorkbook, for a value already held as a candidate workbook. */
+function checkWorkbook(workbook: Partial<Workbook>, limits: WorkbookLimits): void {
   // A lower calculation budget makes oversized inputs #LIMIT! cells, not an invalid workbook.
   const bounds = {
     ...DEFAULT_WORKBOOK_LIMITS,
     ...limits,
     maxIntegerDigits: Math.max(DEFAULT_INTEGER_DIGITS, limits.maxIntegerDigits ?? 0),
   };
-  if (!value || typeof value !== 'object') throw new TypeError('Expected a workbook.');
-  const workbook = value as Partial<Workbook>;
   if (
     workbook.schemaVersion !== 1 ||
     !Array.isArray(workbook.worksheets) ||
@@ -246,12 +252,11 @@ export function assertWorkbook(
     workbook.worksheets.length > bounds.maxWorksheets
   )
     throw new TypeError('Invalid workbook version or worksheet count.');
-  checkReviewData(workbook as Workbook, (snapshot) => assertWorkbook(snapshot, bounds), bounds);
+  checkReviewData(workbook, (snapshot) => assertWorkbook(snapshot, bounds), bounds);
   if (workbook.name !== undefined && (!isString(workbook.name) || workbook.name.length > 512))
     throw new TypeError('Invalid workbook name.');
   const seen: Seen = { ids: new Set(), names: new Set(), cells: 0, rows: 0 };
-  for (const sheet of workbook.worksheets)
-    checkWorksheet(sheet, { workbook: workbook as Workbook, bounds, seen });
+  for (const sheet of workbook.worksheets) checkWorksheet(sheet, { workbook, bounds, seen });
 }
 
 export function assertReviewData(workbook: Workbook): void {
@@ -268,6 +273,6 @@ export function finishWorksheetEdit(
   idFactory?: WorkbookIdFactory,
 ): Workbook {
   extendWorksheetIdentities(sheet, idFactory, workbook);
-  assertWorkbook(workbook);
+  checkWorkbook(workbook, {});
   return workbook;
 }

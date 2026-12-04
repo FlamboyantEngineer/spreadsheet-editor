@@ -81,7 +81,7 @@ describe('SE-9: undo keeps operations, not workbook copies', () => {
       () =>
         void e().select({ x1, y1, x2, y2 });
     // Each step is a list of actions, each acted on its own render.
-    const steps: [string, ...(() => unknown)[]][] = [
+    const steps: [string, ...(() => void)[]][] = [
       [
         'edit beyond the extent',
         select(3, 4),

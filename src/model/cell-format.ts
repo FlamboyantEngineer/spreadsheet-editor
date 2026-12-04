@@ -1,32 +1,48 @@
 import { validateNumberFormat } from '../calculation/cell-format.js';
-import { isObject, isString } from './decoding.js';
+import { isNumber, isObject, isString } from './decoding.js';
 import type { CellFormat } from './review.js';
+
+const FORMAT_KINDS: readonly CellFormat['kind'][] = [
+  'general',
+  'number',
+  'percent',
+  'currency',
+  'scientific',
+  'fraction',
+  'date',
+  'time',
+  'datetime',
+  'unit',
+];
+const TEXT_FIELDS = ['unit', 'inputUnit', 'expectedDimension', 'quantityKind'] as const;
+
+function isFormatKind(kind: unknown): kind is CellFormat['kind'] {
+  return FORMAT_KINDS.some((known) => known === kind);
+}
+function isOptionalString(entry: unknown): entry is string | undefined {
+  return entry === undefined || isString(entry);
+}
 
 /** Shared by authored cells and serialized suggestion baselines. */
 export function assertCellFormat(value: unknown): asserts value is CellFormat {
   if (!isObject(value) || Array.isArray(value)) throw new TypeError('Invalid cell format.');
-  // SAFETY: a plain object whose fields the checks below read and validate one by one.
-  const format = value as CellFormat;
+  const fields = new Map<string, unknown>(Object.entries(value));
+  const kind = fields.get('kind');
+  const decimals = fields.get('decimals');
   if (
-    ![
-      'general',
-      'number',
-      'percent',
-      'currency',
-      'scientific',
-      'fraction',
-      'date',
-      'time',
-      'datetime',
-      'unit',
-    ].includes(format.kind) ||
-    (format.kind === 'unit' && !format.unit) ||
-    [format.unit, format.inputUnit, format.expectedDimension, format.quantityKind].some(
-      (entry) => entry !== undefined && (!isString(entry) || entry.length > 128),
-    ) ||
-    (format.decimals !== undefined &&
-      (!Number.isInteger(format.decimals) || format.decimals < 0 || format.decimals > 100))
+    !isFormatKind(kind) ||
+    (kind === 'unit' && !fields.get('unit')) ||
+    TEXT_FIELDS.some((name) => {
+      const entry = fields.get(name);
+      return !isOptionalString(entry) || (entry?.length ?? 0) > 128;
+    }) ||
+    (decimals !== undefined &&
+      (!isNumber(decimals) || !Number.isInteger(decimals) || decimals < 0 || decimals > 100))
   )
     throw new TypeError('Invalid cell format.');
-  validateNumberFormat(format.locale, format.currency);
+  const locale = fields.get('locale'),
+    currency = fields.get('currency');
+  if (!isOptionalString(locale)) throw new TypeError('Unsupported cell format locale.');
+  if (!isOptionalString(currency)) throw new TypeError('Unsupported cell format currency code.');
+  validateNumberFormat(locale, currency);
 }

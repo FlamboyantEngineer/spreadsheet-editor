@@ -20,7 +20,6 @@
 // itself, so it does NOT import `jspreadsheet-ce` directly.
 import { Spreadsheet } from '@jspreadsheet-ce/react';
 import {
-  type ComponentType,
   createElement,
   type ReactElement,
   type Ref,
@@ -265,7 +264,7 @@ export function JSpreadsheetHost(
   // instance. We deliberately render it WITHOUT an extra wrapping element so the
   // engine root stays a direct child of the React mount container — the
   // worksheet/collaboration DOM lookups rely on `:scope > [data-jspreadsheet-host]`.
-  return createElement(Spreadsheet as unknown as ComponentType<Record<string, unknown>>, {
+  return createElement(Spreadsheet, {
     ...bridgedConfig,
     ref: engineSlot,
   });

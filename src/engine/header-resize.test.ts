@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react';
-import type { PointerEvent } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { requireDefined } from '../model/require-defined.js';
 import { createWorkbook } from '../model/workbook.js';
-import { useHeaderResize } from './header-resize.js';
+import { type ResizePointer, useHeaderResize } from './header-resize.js';
 import type { JSpreadsheetWorksheetInstance } from './jspreadsheet-types.js';
 
 function setup(zoom: number, axis: 'column' | 'row' = 'column') {
@@ -22,14 +21,7 @@ function setup(zoom: number, axis: 'column' | 'row' = 'column') {
     axis === 'column'
       ? requireDefined(table.tHead).rows[0].cells[0]
       : table.tBodies[0].rows[0].cells[0];
-  vi.spyOn(header, 'getBoundingClientRect').mockReturnValue({
-    left: 0,
-    top: 0,
-    right: 200,
-    bottom: 40,
-    width: 200,
-    height: 40,
-  } as DOMRect);
+  vi.spyOn(header, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 40));
   root.setPointerCapture = vi.fn();
   root.releasePointerCapture = vi.fn();
   root.hasPointerCapture = vi.fn(() => true);
@@ -55,16 +47,15 @@ function setup(zoom: number, axis: 'column' | 'row' = 'column') {
     onGeometryChange,
   };
   const hook = renderHook((props) => useHeaderResize(props), { initialProps: options });
-  const event = (distance = 0, pointerId = 7) =>
-    ({
-      target: header,
-      button: 0,
-      pointerId,
-      clientX: 199 + (axis === 'column' ? distance : 0),
-      clientY: 39 + (axis === 'row' ? distance : 0),
-      preventDefault: vi.fn(),
-      stopPropagation: vi.fn(),
-    }) as unknown as PointerEvent<HTMLDivElement>;
+  const event = (distance = 0, pointerId = 7): ResizePointer => ({
+    target: header,
+    button: 0,
+    pointerId,
+    clientX: 199 + (axis === 'column' ? distance : 0),
+    clientY: 39 + (axis === 'row' ? distance : 0),
+    preventDefault: vi.fn(),
+    stopPropagation: vi.fn(),
+  });
   return { ...hook, options, event, col, row, onChange, onGeometryChange, sheet };
 }
 afterEach(() => {

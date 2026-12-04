@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { UiProvider } from '@flamboyantengineer/ui-components/core';
 import type { MenuEntry, MenuItemEntry } from '@flamboyantengineer/ui-components/menu';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, renderHook, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,26 +11,32 @@ import { createWorkbookSession } from '../host/workbook-session.js';
 import type { WorkbookCommandResult } from '../model/operations.js';
 import { requireDefined } from '../model/require-defined.js';
 import { createWorkbook, type Workbook } from '../model/workbook.js';
+import type { ChromeAction } from './chrome-action.js';
 import type { SpreadsheetEditorProps } from './contracts.js';
 import { editorAccess } from './editor-access.js';
 import { editorCommandMetadata } from './editor-commands.js';
 import { editorMenus } from './editor-menus.js';
 import { EditorToolbar } from './editor-toolbar.js';
-import type { SpreadsheetEditorController } from './use-editor.js';
+import { type SpreadsheetEditorController, useSpreadsheetEditor } from './use-editor.js';
 
 function fixture(
-  props: Partial<SpreadsheetEditorProps> = {},
+  props: SpreadsheetEditorProps = {},
   overrides: Partial<SpreadsheetEditorController> = {},
 ) {
   const workbook = createWorkbook([['1', '2']]);
   let mutationBase = workbook;
+  const drafted: Workbook[] = [];
   const mutateWithDraft = vi.fn(
     (transform: (base: Workbook) => Workbook | WorkbookCommandResult) => {
       const result = transform(mutationBase);
-      return 'workbook' in result ? result.workbook : result;
+      drafted.push('workbook' in result ? result.workbook : result);
+      return true;
     },
   );
-  const editor = {
+  // A real controller supplies every field; the toolbar's inputs are pinned and spied below.
+  const real = renderHook(() => useSpreadsheetEditor(props)).result.current;
+  const editor: SpreadsheetEditorController = {
+    ...real,
     props,
     workbook,
     sheet: workbook.worksheets[0],
@@ -43,13 +49,23 @@ function fixture(
     style: {},
     cellFormat: { kind: 'general' },
     selection: { x1: 0, x2: 1, y1: 0, y2: 0 },
-    history: { past: [], future: [] },
-    calculation: { pending: false },
+    history: { past: [], future: [], head: null },
+    calculation: {
+      result: null,
+      error: null,
+      pending: false,
+      inputKey: '',
+      revision: 0,
+      readyCells: new Set(),
+      status: 'ready',
+    },
     peers: [],
     grid: { current: null },
     savePhase: 'dirty',
     draftDirty: false,
-    attempt: vi.fn((action: () => unknown) => action()),
+    attempt: vi.fn((action: ChromeAction) => {
+      void action();
+    }),
     format: vi.fn(),
     toggleFormat: vi.fn(),
     undo: vi.fn(),
@@ -77,10 +93,11 @@ function fixture(
     mutate: vi.fn(),
     mutateWithDraft,
     ...overrides,
-  } as unknown as SpreadsheetEditorController;
+  };
   return {
     editor,
     mutateWithDraft,
+    drafted,
     setMutationBase: (base: Workbook) => {
       mutationBase = base;
     },
@@ -195,18 +212,18 @@ describe('SE-CHROME-1.1 / SE-CHROME-8.1: shared command presentation', () => {
   });
 
   it('applies structural toolbar actions and freezing to the draft-composed workbook base', () => {
-    const { editor, mutateWithDraft, setMutationBase } = fixture();
+    const { editor, drafted, setMutationBase } = fixture();
     const composed = createWorkbook([['1E-25', '=1-A1']]);
     setMutationBase(composed);
     const menus = editorMenus(editor);
     menus.appendRow();
-    expect(mutateWithDraft.mock.results[0].value.worksheets[0].data).toEqual([['1E-25', '=1-A1']]);
-    expect(mutateWithDraft.mock.results[0].value.worksheets[0].minDimensions).toEqual([26, 101]);
+    expect(drafted[0].worksheets[0].data).toEqual([['1E-25', '=1-A1']]);
+    expect(drafted[0].worksheets[0].minDimensions).toEqual([26, 101]);
     menus.appendColumn();
-    expect(mutateWithDraft.mock.results[1].value.worksheets[0].data).toEqual([['1E-25', '=1-A1']]);
-    expect(mutateWithDraft.mock.results[1].value.worksheets[0].minDimensions).toEqual([27, 100]);
+    expect(drafted[1].worksheets[0].data).toEqual([['1E-25', '=1-A1']]);
+    expect(drafted[1].worksheets[0].minDimensions).toEqual([27, 100]);
     requireDefined(action(menus.view, 'freeze').onAction)();
-    const frozen = mutateWithDraft.mock.results[2].value;
+    const frozen = drafted[2];
     expect(frozen.worksheets[0].data[0][0]).toBe('1E-25');
     expect(frozen.worksheets[0].freezeColumns).toBe(1);
     expect(composed.worksheets[0].freezeColumns).toBeUndefined();
@@ -408,13 +425,12 @@ describe('SE-CHROME-7.1: public text formatting controls', () => {
               style,
               format: (patch) => {
                 editor.format(patch);
-                setStyle(
-                  (current) =>
-                    Object.fromEntries(
-                      Object.entries({ ...current, ...patch }).filter(
-                        ([, value]) => value !== null,
-                      ),
-                    ) as Record<string, string>,
+                setStyle((current) =>
+                  Object.fromEntries(
+                    Object.entries({ ...current, ...patch }).filter(
+                      (entry): entry is [string, string] => entry[1] !== null,
+                    ),
+                  ),
                 );
               },
             }}

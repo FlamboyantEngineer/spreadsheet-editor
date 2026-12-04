@@ -110,15 +110,13 @@ describe('SE-REVIEW-1.1: persisted threaded comments', () => {
     const malformed = structuredClone(original);
     requireDefined(malformed.comments)[0].entries[0].createdAt = 'invalid';
     expect(() => copyWorkbook(malformed)).toThrow('comment entry');
-    const earlierThreadFormat = structuredClone(original) as unknown as {
-      comments: Record<string, unknown>[];
+    const { entries, state, ...thread } = requireDefined(original.comments)[0];
+    expect(state).toBe('open');
+    const earlierThreadFormat = {
+      ...original,
+      comments: [{ ...thread, posts: entries, resolved: false }],
     };
-    const thread = earlierThreadFormat.comments[0];
-    thread.posts = thread.entries;
-    thread.resolved = false;
-    delete thread.entries;
-    delete thread.state;
-    expect(() => copyWorkbook(earlierThreadFormat as never)).toThrow('comment thread');
+    expect(() => assertWorkbook(earlierThreadFormat)).toThrow('comment thread');
   });
   it('SE-REVIEW-1.1: records who resolved a thread and clears it on reopening', () => {
     const open = addComment(

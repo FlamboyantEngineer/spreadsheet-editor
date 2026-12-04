@@ -53,7 +53,7 @@ function engineGrid(data: CellInput[][], height = 100) {
     options: { data: padded, columns: [], rows: {}, style: {}, freezeColumns: 0 },
     getCellFromCoords: (x: number, y: number) => records[y]?.[x]?.element ?? null,
   };
-  const handle = { getInstance: () => [engine] } as unknown as JSpreadsheetHostHandle;
+  const handle: JSpreadsheetHostHandle = { getInstance: () => [engine] };
   return { engine, handle, records };
 }
 afterEach(() => {
@@ -207,7 +207,7 @@ describe('SE-PERF-1.1: grid work scales with what changed', () => {
     const { engine, records } = engineGrid([['1', '2']]);
     const row = records[0][1].element;
     const sheet = createWorkbook([['1', '5']]).worksheets[0];
-    const data = engine.options?.data as CellInput[][];
+    const data = requireDefined(engine.options?.data);
     expect(patchWorksheetData(engine, sheet)).toBe(true);
     expect(data[0]).toEqual(['1', '5', ...Array(24).fill('')]);
     expect(records[0][1].element).toBe(row);
@@ -218,7 +218,7 @@ describe('SE-PERF-1.1: grid work scales with what changed', () => {
     );
     const many = Array.from({ length: 100 }, () => Array<CellInput>(26).fill('x'));
     expect(patchWorksheetData(engine, createWorkbook(many).worksheets[0])).toBe(false);
-    expect(data[1][0]).toBe('');
+    expect(Object.values(data[1])[0]).toBe('');
   });
 
   it('measures only cells with an inline border or a clipboard edge, and their neighbors', () => {

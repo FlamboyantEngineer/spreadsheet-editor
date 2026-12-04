@@ -5,6 +5,7 @@ import type { WorkbookCommandResult } from '../model/operations.js';
 import type { CellFormat } from '../model/review.js';
 import type { StructureChange } from '../model/structure.js';
 import type { CellInput, Workbook, Worksheet } from '../model/workbook.js';
+import { attemptAction, type ChromeAction } from './chrome-action.js';
 import type { SpreadsheetMode } from './contracts.js';
 import {
   type BorderKind,
@@ -53,7 +54,6 @@ import {
 } from './editor-sheet-dialogs.js';
 import {
   applyFormula,
-  attemptAction,
   commitChange,
   type CommitOptions,
   type DraftMutateOptions,
@@ -84,7 +84,7 @@ export function useEditorEditActions(core: EditorCore) {
     ) => mutateWithDraftChange(core, transform, { ...options, label }),
     replaceWorkbook: (next: Workbook, label: string, reason: ReplaceReason = 'import') =>
       replaceWorkbookChange(core, next, { label, reason }),
-    attempt: (action: () => unknown) => attemptAction(core, action),
+    attempt: (action: ChromeAction) => attemptAction(core, action),
     applyFormula: () => applyFormula(core),
     cancelFormula: () => core.setDraft(null),
     setDraftValue: (value: string) =>

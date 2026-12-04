@@ -7,7 +7,7 @@ function grid() {
   const cells = [document.createElement('td'), document.createElement('td')];
   cells.forEach((cell) => document.body.append(cell));
   const worksheet = { getCellFromCoords: (x: number) => cells[x] };
-  const handle = { getInstance: () => [worksheet] } as unknown as JSpreadsheetHostHandle;
+  const handle: JSpreadsheetHostHandle = { getInstance: () => [worksheet] };
   return { cells, handle };
 }
 const value = { kind: 'number' as const, numerator: '1', denominator: '1', approximate: false };

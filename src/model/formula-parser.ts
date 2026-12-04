@@ -1,4 +1,4 @@
-import type { FormulaErrorCode } from '../calculation/values.js';
+import { FORMULA_ERROR_CODES, type FormulaErrorCode } from '../calculation/values.js';
 import { formulaNumberAt } from './formula-number.js';
 import { type CellCoords, formulaReferenceAt, quotedTextEnd } from './formula-reference-token.js';
 
@@ -129,9 +129,10 @@ class FormulaParser {
     // An error value written into a formula, such as the `#REF!` a pasted copy leaves for a reference off the grid.
     const errorMatch = this.take(ERROR_LITERAL_PATTERN);
     if (errorMatch) {
-      const code = errorMatch[0].toUpperCase();
-      // SAFETY: ERROR_LITERAL_PATTERN matches only the formula error codes and #NULL!, upper-cased.
-      return { kind: 'error', code: code === '#NULL!' ? '#VALUE!' : (code as FormulaErrorCode) };
+      const written = errorMatch[0].toUpperCase();
+      // ERROR_LITERAL_PATTERN matches the formula error codes and #NULL!, which reads as #VALUE!.
+      const code = FORMULA_ERROR_CODES.find((known) => known === written) ?? '#VALUE!';
+      return { kind: 'error', code };
     }
     const binding = this.take(/^\{\{([^{}]+)\}\}/);
     return binding ? { kind: 'name', name: binding[1], span: { start, end: this.index } } : null;

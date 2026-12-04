@@ -462,7 +462,7 @@ describe('SE-HOST-3.1: external snapshot ingress', () => {
   it('rejects non-JSON, over-depth and over-byte host context plus invalid error metadata', () => {
     const workbook = workbookFixture(),
       snapshot = publication(workbook);
-    const cycle: Record<string, unknown> = {};
+    const cycle = { self: {} };
     cycle.self = cycle;
     let deep: JsonValue = null;
     for (let i = 0; i < 33; i++) deep = { nested: deep };
@@ -514,11 +514,20 @@ describe('SE-HOST-3.1: external snapshot ingress', () => {
       },
     ]) {
       const snapshot = publication(workbook);
-      requireDefined(snapshot.result).worksheets[0].values[0][0] = {
-        ...exact(),
-        ...metadata,
-      } as NumericValue;
-      expect(() => assertExternalCalculationSnapshot(snapshot, workbook)).toThrow();
+      const result = requireDefined(snapshot.result);
+      const [first, ...others] = result.worksheets;
+      const [row, ...rows] = first.values;
+      const tampered = {
+        ...snapshot,
+        result: {
+          ...result,
+          worksheets: [
+            { ...first, values: [[{ ...exact(), ...metadata }, ...row.slice(1)], ...rows] },
+            ...others,
+          ],
+        },
+      };
+      expect(() => assertExternalCalculationSnapshot(tampered, workbook)).toThrow();
     }
   });
 });

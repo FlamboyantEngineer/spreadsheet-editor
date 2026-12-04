@@ -163,7 +163,7 @@ function contributorInputs(
     visible ? editing?.x1 : undefined,
     visible ? editing?.y1 : undefined,
     // The cell being edited is skipped; the engine rewrites it when its editor closes.
-    visible ? (worksheet as { edition?: unknown[] }).edition?.[0] : undefined,
+    visible ? worksheet.edition?.[0] : undefined,
     records.length,
     records[0]?.length,
     records[0]?.[0]?.element,

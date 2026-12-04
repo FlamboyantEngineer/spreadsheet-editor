@@ -15,11 +15,11 @@ import type { CellFormat } from '../model/review.js';
 import { parseSpreadsheetRange } from '../model/spreadsheet-addressing.js';
 import type { StructureChange } from '../model/structure.js';
 import type { CellInput, Worksheet } from '../model/workbook.js';
+import { attemptAction } from './chrome-action.js';
 import { blockTargets } from './edit-targets.js';
 import type { EditorCore } from './editor-core.js';
 import { proposalConflict, showSuggestionConflict } from './editor-suggestion-conflict.js';
 import {
-  attemptAction,
   mutateChange,
   mutateWithDraftChange,
   publishChange,

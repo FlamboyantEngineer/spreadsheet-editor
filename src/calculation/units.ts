@@ -1,4 +1,5 @@
 import { ownEntry } from '../model/own-entry.js';
+import type { Writable } from '../model/writable.js';
 import {
   attach,
   dimensionOf,
@@ -92,18 +93,19 @@ export function quantityInUnit(
     normalized = normalizeNumericValue(value);
   const checkKind =
     (value.quantityKind && definition.quantityKind) ||
-    Object.keys(nonSIKindPowers(value.quantityKind)).length > 0 ||
-    Object.keys(nonSIKindPowers(definition.quantityKind)).length > 0;
+    nonSIKindPowers(value.quantityKind).size > 0 ||
+    nonSIKindPowers(definition.quantityKind).size > 0;
   if (
     !same(dimensionOf(value), definition.dimension) ||
     (checkKind && !sameQuantityKind(value.quantityKind, definition.quantityKind))
   )
     throw new CalculationError('#VALUE!');
   const offset = normalized.temperature === 'difference' ? math.parse('0') : definition.offset;
-  return {
+  const result: Writable<NumericValue> = {
     ...math.divide(math.subtract(raw(value), offset), definition.factor),
-    ...(value.provenance ? { provenance: { ...value.provenance } } : {}),
   };
+  if (value.provenance) result.provenance = { ...value.provenance };
+  return result;
 }
 export function validateUnitDimension(
   unit: string,
@@ -134,9 +136,10 @@ export function dimensionLabel(value: NumericValue): string {
     )
     .filter(Boolean)
     .join('·');
-  const nonSI = Object.entries(nonSIKindPowers(value.quantityKind))
-    .filter(([, power]) => power)
-    .map(([kind, power]) => `${kind === 'angle' ? 'rad' : 'bit'}${power === 1 ? '' : `^${power}`}`)
+  const nonSI = [...nonSIKindPowers(value.quantityKind)]
+    .flatMap(([kind, power]) =>
+      power ? [`${kind === 'angle' ? 'rad' : 'bit'}${power === 1 ? '' : `^${power}`}`] : [],
+    )
     .join('·');
   return [label, nonSI].filter(Boolean).join('·');
 }

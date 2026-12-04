@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { isObject, isString } from '../model/decoding.js';
 import { createWorkbook } from '../model/workbook.js';
 import { calculateWorkbook, SUPPORTED_FUNCTIONS } from './evaluator.js';
 import { formatCellValue } from './format.js';
@@ -8,9 +9,13 @@ const evaluate = (formula: string) =>
   calculateWorkbook(createWorkbook([[formula]])).worksheets[0].values[0][0];
 describe('SE-CALC-5.1: enabled function catalog', () => {
   it('covers every supported worksheet name and alias at the reviewed commit', () => {
-    const { worksheetFunctions } = JSON.parse(
+    const catalog: unknown = JSON.parse(
       readFileSync(new URL('../../specs/FUNCTION-CATALOG.json', import.meta.url), 'utf8'),
-    ) as { worksheetFunctions: string[] };
+    );
+    const listed =
+      isObject(catalog) && 'worksheetFunctions' in catalog ? catalog.worksheetFunctions : null;
+    const worksheetFunctions = Array.isArray(listed) ? listed.filter(isString) : [];
+    expect(worksheetFunctions.length).toBeGreaterThan(100);
     expect(worksheetFunctions.filter((name) => !SUPPORTED_FUNCTIONS.includes(name))).toEqual([]);
     expect(SUPPORTED_FUNCTIONS.includes('ACCRINT')).toBe(false);
     expect(evaluate('=ACCRINT(1,2,3)')).toMatchObject({ code: '#NAME?' });

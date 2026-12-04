@@ -19,9 +19,14 @@ function mergedGrid() {
   covered.dataset.x = '1';
   covered.dataset.y = '0';
   covered.style.display = 'none';
-  const records = [[{ element: anchor }, { element: anchor }]];
-  const engine = { records, rows: [{ element: row }] };
-  const handle = { getInstance: () => [engine] } as unknown as JSpreadsheetHostHandle;
+  const records = [
+    [
+      { element: anchor, x: 0, y: 0 },
+      { element: anchor, x: 1, y: 0 },
+    ],
+  ];
+  const engine = { records, rows: [{ element: row, y: 0 }] };
+  const handle: JSpreadsheetHostHandle = { getInstance: () => [engine] };
   return { handle, anchor, covered, records };
 }
 

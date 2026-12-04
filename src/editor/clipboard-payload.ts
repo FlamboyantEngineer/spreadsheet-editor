@@ -48,9 +48,19 @@ function browserClipboard() {
   return clipboard;
 }
 
+/** Rich clipboard reads; some browsers and insecure pages offer only `readText`. */
+function canReadItems(clipboard: Partial<Clipboard>): clipboard is Pick<Clipboard, 'read'> {
+  return typeof clipboard.read === 'function';
+}
+
+/** Rich clipboard writes; some browsers and insecure pages offer only `writeText`. */
+function canWriteItems(clipboard: Partial<Clipboard>): clipboard is Pick<Clipboard, 'write'> {
+  return typeof clipboard.write === 'function';
+}
+
 export async function readBrowserClipboard(): Promise<SpreadsheetClipboardData | null> {
   const clipboard = browserClipboard();
-  if (typeof clipboard.read === 'function') {
+  if (canReadItems(clipboard)) {
     try {
       const item = (await clipboard.read()).find((item) => item.types.includes('text/plain'));
       if (!item) return null;
@@ -72,7 +82,7 @@ export async function writeBrowserClipboard(data: {
   html: string;
 }): Promise<boolean> {
   const clipboard = browserClipboard();
-  if (typeof clipboard.write === 'function' && typeof ClipboardItem === 'function') {
+  if (canWriteItems(clipboard) && 'ClipboardItem' in globalThis) {
     try {
       await clipboard.write([
         new ClipboardItem({

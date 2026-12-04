@@ -21,7 +21,7 @@ export interface ExternalCalculationSnapshot {
   error?: string;
 }
 /** Sorted object fields make equivalent JSON inputs share an identity across transports. */
-export function orderedJson(value: unknown): string {
+export function orderedJson<T>(value: T): string {
   if (value === undefined) return 'null';
   if (!isObject(value)) return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(orderedJson).join(',')}]`;
@@ -70,29 +70,37 @@ export function workbookCalculationKey(workbook: Workbook): string {
   )}`;
 }
 const states = new Set(['pending', 'ready', 'unavailable']);
-function assertTransportTree(value: unknown, ancestors = new Set<object>(), depth = 0): void {
+const plainPrototype = <T extends object>(value: T) => {
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+};
+/** Throws unless the value is finite, acyclic JSON of plain objects, absent fields allowed. */
+function assertTransportTree<T>(value: T, ancestors = new Set<object>(), depth = 0): void {
   if (depth > 64) throw new TypeError('Calculation publication is nested too deeply.');
   if (value === undefined || value === null || isString(value) || isBoolean(value)) return;
   if (isNumber(value) && Number.isFinite(value)) return;
   if (!isObject(value) || ancestors.has(value))
     throw new TypeError('Calculation publication must contain finite acyclic JSON.');
-  if (!Array.isArray(value) && ![Object.prototype, null].includes(Object.getPrototypeOf(value)))
+  if (!Array.isArray(value) && !plainPrototype(value))
     throw new TypeError('Calculation publication must contain plain JSON objects.');
   ancestors.add(value);
-  for (const child of Object.values(value)) assertTransportTree(child, ancestors, depth + 1);
+  for (const child of new Map<string, unknown>(Object.entries(value)).values())
+    assertTransportTree(child, ancestors, depth + 1);
   ancestors.delete(value);
 }
-const isPlainObject = (value: unknown): value is object =>
-  Boolean(value) &&
-  typeof value === 'object' &&
-  [Object.prototype, null].includes(Object.getPrototypeOf(value));
+const isPlainObject = (value: unknown): value is object => isObject(value) && plainPrototype(value);
 
-function assertSnapshotFields(snapshot: ExternalCalculationSnapshot, workbook: Workbook): void {
+/** A candidate snapshot: any field may be absent or of another type until checked. */
+type SnapshotCandidate = Partial<ExternalCalculationSnapshot>;
+
+function assertSnapshotFields(snapshot: SnapshotCandidate, workbook: Workbook): void {
   if (snapshot.inputKey !== workbookCalculationKey(workbook))
     throw new TypeError('External calculation input key does not match the workbook.');
   if (
+    !isNumber(snapshot.revision) ||
     !Number.isSafeInteger(snapshot.revision) ||
     snapshot.revision < 0 ||
+    snapshot.status === undefined ||
     !states.has(snapshot.status)
   )
     throw new TypeError('Invalid calculation revision or status.');
@@ -101,21 +109,24 @@ function assertSnapshotFields(snapshot: ExternalCalculationSnapshot, workbook: W
   if (snapshot.hostContext !== undefined) assertJsonValue(snapshot.hostContext);
 }
 
-function assertCellStates(cellStates: unknown, workbook: Workbook): void {
+function assertCellStates(
+  cellStates: unknown,
+  workbook: Workbook,
+): asserts cellStates is Record<string, CalculationCellState> {
   if (!isPlainObject(cellStates) || Array.isArray(cellStates))
     throw new TypeError('Invalid calculation cell states.');
   if (Object.keys(cellStates).length > 250_000)
     throw new RangeError('Too many calculation cell states.');
   const sheetIds = new Set(workbook.worksheets.map((sheet) => sheet.id));
-  for (const [key, state] of Object.entries(cellStates)) {
+  for (const [key, state] of new Map<string, unknown>(Object.entries(cellStates))) {
     const cell = parseCalculationCellKey(key);
-    if (!cell || !sheetIds.has(cell[0]) || !states.has(state))
+    if (!cell || !sheetIds.has(cell[0]) || !isString(state) || !states.has(state))
       throw new TypeError('Invalid calculation cell state.');
   }
 }
 
 /** Ready cells with authored input publish a value; pending or unavailable cells publish none. */
-function assertPublishedCells(snapshot: ExternalCalculationSnapshot, workbook: Workbook): void {
+function assertPublishedCells(snapshot: SnapshotCandidate, workbook: Workbook): void {
   for (const sheet of workbook.worksheets) {
     const values = snapshot.result?.worksheets.find((entry) => entry.id === sheet.id)?.values;
     sheet.data.forEach((row, y) =>
@@ -136,14 +147,15 @@ export function assertExternalCalculationSnapshot(
   value: unknown,
   workbook: Workbook,
 ): asserts value is ExternalCalculationSnapshot {
-  if (!isObject(value)) throw new TypeError('Invalid external calculation snapshot.');
+  if (!isObject(value) || Array.isArray(value))
+    throw new TypeError('Invalid external calculation snapshot.');
   if (!isPlainObject(value))
     throw new TypeError('External calculation snapshots must be plain objects.');
   assertTransportTree(value);
   if (new TextEncoder().encode(JSON.stringify(value)).length > 16 * 1024 * 1024)
     throw new RangeError('External calculation snapshot exceeds the transport byte limit.');
-  // SAFETY: a plain, acyclic JSON object; the checks below validate each field before use.
-  const snapshot = value as ExternalCalculationSnapshot;
+  // A candidate: the checks below validate each field before use.
+  const snapshot: SnapshotCandidate = value;
   assertSnapshotFields(snapshot, workbook);
   if (snapshot.cellStates !== undefined) assertCellStates(snapshot.cellStates, workbook);
   if (snapshot.status === 'ready' && !snapshot.result)

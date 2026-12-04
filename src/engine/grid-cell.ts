@@ -1,19 +1,31 @@
 import type {
   JSpreadsheetHostHandle,
+  JSpreadsheetInstance,
+  JSpreadsheetSpreadsheetInstance,
   JSpreadsheetWorksheetInstance,
 } from './jspreadsheet-types.js';
+
+/** Whether the wrapper handed over its root spreadsheet, the only instance that lists worksheets. */
+function isSpreadsheetRoot(
+  instance: JSpreadsheetSpreadsheetInstance | JSpreadsheetWorksheetInstance,
+): instance is JSpreadsheetSpreadsheetInstance {
+  return 'worksheets' in instance;
+}
+
+/** The worksheets of whatever instance the vendor wrapper exposes. */
+export function mountedWorksheets(
+  instance: JSpreadsheetInstance | null | undefined,
+): JSpreadsheetWorksheetInstance[] {
+  if (!instance) return [];
+  if (Array.isArray(instance)) return instance;
+  return isSpreadsheetRoot(instance) ? (instance.worksheets ?? []) : [instance];
+}
 
 /** Each grid mounts a single worksheet. */
 export function gridWorksheet(
   handle: JSpreadsheetHostHandle | null,
 ): JSpreadsheetWorksheetInstance | null {
-  const instance = handle?.getInstance();
-  if (!instance) return null;
-  return Array.isArray(instance)
-    ? (instance[0] ?? null)
-    : 'worksheets' in instance
-      ? (instance.worksheets?.[0] ?? null)
-      : (instance as JSpreadsheetWorksheetInstance);
+  return mountedWorksheets(handle?.getInstance())[0] ?? null;
 }
 
 /** CE's coordinate getter throws when a record is not in the mounted worksheet. */

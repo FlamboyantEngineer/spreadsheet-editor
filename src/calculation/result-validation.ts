@@ -14,8 +14,8 @@ import {
   FORMULA_ERROR_CODES,
 } from './values.js';
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+/** A non-array object; the checks that follow read its fields as candidates. */
+const isRecord = <T>(value: T): value is T & object => isObject(value) && !Array.isArray(value);
 
 function validateCell(value: CellValue): void {
   if (value === null || isString(value) || isBoolean(value)) return;
@@ -24,15 +24,19 @@ function validateCell(value: CellValue): void {
   assertNumericValue(value);
 }
 
-function assertWorksheets(result: CalculationResult, workbook: Workbook): void {
+/** A candidate result: any field may be absent or of another type until checked. */
+type ResultCandidate = Partial<CalculationResult>;
+
+function assertWorksheets(result: ResultCandidate, workbook: Workbook): void {
+  const outputs = result.worksheets;
   if (
     result.schemaVersion !== 1 ||
-    !Array.isArray(result.worksheets) ||
-    result.worksheets.length !== workbook.worksheets.length
+    !Array.isArray(outputs) ||
+    outputs.length !== workbook.worksheets.length
   )
     throw new TypeError('Invalid result worksheets.');
   workbook.worksheets.forEach((sheet, index) => {
-    const output = result.worksheets[index];
+    const output = outputs[index];
     if (
       output?.id !== sheet.id ||
       !Array.isArray(output.values) ||
@@ -49,8 +53,7 @@ function assertWorksheets(result: CalculationResult, workbook: Workbook): void {
 
 function assertOperand(operand: CalculationContext['operands'][string]): void {
   if (
-    !operand ||
-    typeof operand !== 'object' ||
+    !isObject(operand) ||
     !isString(operand.formula) ||
     operand.formula.length > CAPTURE_LIMITS.formulaLength ||
     !isString(operand.name) ||
@@ -74,7 +77,7 @@ function assertContext(context: CalculationContext): void {
 
 /** Checks a `[sheetId, x, y]` dependency key against the workbook's sheets and the grid. */
 function cellKeyCheck(sheets: ReadonlySet<string>) {
-  return (key: unknown) => {
+  return (key: string) => {
     const tuple = parseCalculationCellKey(key);
     if (!tuple || !sheets.has(tuple[0])) throw new TypeError('Invalid dependency cell key.');
   };
@@ -82,7 +85,7 @@ function cellKeyCheck(sheets: ReadonlySet<string>) {
 
 function assertExtents(
   extents: CalculationDependencies['extents'],
-  { sheets, cellKey }: { sheets: ReadonlySet<string>; cellKey: (key: unknown) => void },
+  { sheets, cellKey }: { sheets: ReadonlySet<string>; cellKey: (key: string) => void },
 ): void {
   if (!isRecord(extents)) throw new TypeError('Invalid extent dependencies.');
   for (const [key, list] of Object.entries(extents)) {
@@ -125,7 +128,7 @@ function assertDependencies(dependencies: CalculationDependencies, workbook: Wor
     throw new RangeError('Too many calculation dependencies.');
   for (const [key, reads] of Object.entries(dependencies.cells)) {
     cellKey(key);
-    if (!Array.isArray(reads) || reads.length > 10000)
+    if (!Array.isArray(reads) || reads.length > 10000 || !reads.every(isString))
       throw new TypeError('Invalid dependency reads.');
     for (const read of reads) cellKey(read);
   }
@@ -139,8 +142,8 @@ export function assertCalculationResult(
   workbook: Workbook,
 ): asserts value is CalculationResult {
   if (!isObject(value)) throw new TypeError('Invalid calculation response.');
-  // SAFETY: an object whose worksheets, context and dependencies the checks below validate.
-  const result = value as CalculationResult;
+  // A candidate: the checks below validate its worksheets, context and dependencies.
+  const result: ResultCandidate = value;
   assertWorksheets(result, workbook);
   if (result.context !== undefined) assertContext(result.context);
   if (result.dependencies !== undefined) assertDependencies(result.dependencies, workbook);

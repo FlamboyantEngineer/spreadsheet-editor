@@ -87,6 +87,16 @@ export function applyJSpreadsheetRowMeasure(
 }
 
 /**
+ * The vendor's `current` worksheet, whose document key and paste listeners act whatever the event
+ * target. SAFETY: the vendor module object holds that field; the editor's worksheet type is the
+ * vendor's with every member optional, so the same objects pass through it.
+ */
+// oxlint-disable-next-line quality/no-chained-type-assertions, typescript/no-unsafe-type-assertion -- the vendor types `current` as its own worksheet, which the editor's optional-member view cannot take
+export const keyboardOwnerSlot = jspreadsheet as unknown as {
+  current?: JSpreadsheetWorksheetInstance | null;
+};
+
+/**
  * Detaches the worksheet jspreadsheet tracks as `jspreadsheet.current`. The
  * vendor's document keydown and paste listeners act on that worksheet whatever
  * the event target, so keys typed in an app dialog would edit, clear, or delete
@@ -97,7 +107,7 @@ export function applyJSpreadsheetRowMeasure(
 export function releaseJSpreadsheetKeyboardOwner(
   expectedOwner?: JSpreadsheetWorksheetInstance | null,
 ): (() => void) | null {
-  const vendor = jspreadsheet as unknown as { current?: { element?: unknown } | null };
+  const vendor = keyboardOwnerSlot;
   const owner = vendor.current;
   if (!owner) return null;
   // Late teardown of one mounted grid must not release a newer sheet or editor.
@@ -117,6 +127,5 @@ export function releaseJSpreadsheetKeyboardOwner(
 export function focusJSpreadsheetWorksheet(worksheet: JSpreadsheetWorksheetInstance): void {
   const element = worksheet.element ?? worksheet.root ?? worksheet.table;
   if (element instanceof Element && !element.isConnected) return;
-  const vendor = jspreadsheet as unknown as { current?: JSpreadsheetWorksheetInstance | null };
-  vendor.current = worksheet;
+  keyboardOwnerSlot.current = worksheet;
 }

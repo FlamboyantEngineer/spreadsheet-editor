@@ -60,6 +60,12 @@ function headerOf(element: HTMLElement): Header | null {
   return null;
 }
 
+/** The parts of a header pointer event that a resize reads. */
+export type ResizePointer = Pick<
+  PointerEvent<HTMLDivElement>,
+  'target' | 'button' | 'pointerId' | 'clientX' | 'clientY' | 'preventDefault' | 'stopPropagation'
+>;
+
 export function deliveredHeader(event: Pick<PointerEvent, 'target'>, root: HTMLElement | null) {
   let element = event.target instanceof HTMLElement ? event.target : null;
   if (!root || !element || !root.contains(element)) return null;
@@ -117,7 +123,7 @@ function originalsOf(
 }
 
 /** A drag that starts within six pixels of a header's trailing edge, else null. */
-function beginDrag(event: PointerEvent<HTMLDivElement>, options: Options): Drag | null {
+function beginDrag(event: ResizePointer, options: Options): Drag | null {
   const header = deliveredHeader(event, options.root.current),
     worksheet = options.getWorksheet();
   if (!header || !worksheet || event.button !== 0 || !options.canResize) return null;
@@ -139,13 +145,13 @@ function beginDrag(event: PointerEvent<HTMLDivElement>, options: Options): Drag 
 
 const clampedSize = (size: number) => Math.max(1, Math.min(2000, size));
 
-function dragDelta(current: Drag, event: PointerEvent<HTMLDivElement>) {
+function dragDelta(current: Drag, event: ResizePointer) {
   const coordinate = current.axis === 'column' ? event.clientX : event.clientY;
   return (coordinate - current.start) / current.scale;
 }
 
 /** Shows the dragged sizes through the engine's measures only. */
-function previewDrag(current: Drag, event: PointerEvent<HTMLDivElement>) {
+function previewDrag(current: Drag, event: ResizePointer) {
   const delta = dragDelta(current, event);
   for (const original of current.originals) {
     const size = String(clampedSize(original.size + delta) * current.scale);
@@ -224,7 +230,7 @@ export function useHeaderResize(options: Options) {
     latest.current.onGeometryChange(current.axis);
   }
   useDragCancellation(options, { active, drag }, cancel);
-  function start(event: PointerEvent<HTMLDivElement>): boolean {
+  function start(event: ResizePointer): boolean {
     if (drag.current) {
       event.preventDefault();
       event.stopPropagation();
@@ -239,7 +245,7 @@ export function useHeaderResize(options: Options) {
     setActive(true);
     return true;
   }
-  function move(event: PointerEvent<HTMLDivElement>): boolean {
+  function move(event: ResizePointer): boolean {
     const current = drag.current;
     if (!current) return false;
     event.preventDefault();
@@ -253,7 +259,7 @@ export function useHeaderResize(options: Options) {
     latest.current.onGeometryChange(current.axis);
     return true;
   }
-  function finish(event: PointerEvent<HTMLDivElement>): boolean {
+  function finish(event: ResizePointer): boolean {
     const current = drag.current;
     if (!current) return false;
     event.preventDefault();

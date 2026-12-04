@@ -38,10 +38,8 @@ export interface SpreadsheetRange {
  * @param columnName - The column name.
  * @returns The 0-based column index, or `null`.
  */
-export function parseSpreadsheetColumnName(columnName: unknown): number | null {
-  const normalized = String(columnName || '')
-    .trim()
-    .toUpperCase();
+export function parseSpreadsheetColumnName(columnName: string): number | null {
+  const normalized = columnName.trim().toUpperCase();
   if (!/^[A-Z]+$/.test(normalized)) return null;
   let index = 0;
   for (const char of normalized) {
@@ -52,13 +50,13 @@ export function parseSpreadsheetColumnName(columnName: unknown): number | null {
 }
 
 /**
- * Formats a 0-based column index into a spreadsheet column name. Negative and
- * non-numeric input falls back to `A`.
+ * Formats a 0-based column index into a spreadsheet column name. A negative or
+ * non-integer index falls back to `A`.
  * @param index - The 0-based column index.
  * @returns The column name (`A`, `AB`, ...).
  */
-export function formatSpreadsheetColumnName(index: unknown): string {
-  let value = Number(index) + 1;
+export function formatSpreadsheetColumnName(index: number): string {
+  let value = index + 1;
   if (!Number.isSafeInteger(value)) return 'A';
   let label = '';
   while (value > 0) {
@@ -85,13 +83,8 @@ export function formatSpreadsheetAddress(x: number, y: number): string {
  * @param value - The address.
  * @returns The coordinates, or `null`.
  */
-export function parseSpreadsheetAddress(value: unknown): SpreadsheetAddress | null {
-  const match = /^([A-Z]+)([1-9]\d*)$/.exec(
-    String(value || '')
-      .trim()
-      .replaceAll('$', '')
-      .toUpperCase(),
-  );
+export function parseSpreadsheetAddress(value: string): SpreadsheetAddress | null {
+  const match = /^([A-Z]+)([1-9]\d*)$/.exec(value.trim().replaceAll('$', '').toUpperCase());
   if (!match) return null;
   const x = parseSpreadsheetColumnName(match[1]);
   const y = Number.parseInt(match[2], 10) - 1;
@@ -104,11 +97,8 @@ export function parseSpreadsheetAddress(value: unknown): SpreadsheetAddress | nu
  * @param value - The raw range value.
  * @returns The normalized range, or `null` when invalid.
  */
-export function parseSpreadsheetRange(value: unknown): SpreadsheetRange | null {
-  const normalized = String(value || '')
-    .trim()
-    .replaceAll('$', '')
-    .toUpperCase();
+export function parseSpreadsheetRange(value: string): SpreadsheetRange | null {
+  const normalized = value.trim().replaceAll('$', '').toUpperCase();
   if (!normalized || !/^[A-Z]+[1-9]\d*(?::[A-Z]+[1-9]\d*)?$/.test(normalized)) return null;
   const [startValue, endValue = startValue] = normalized.split(':');
   const start = parseSpreadsheetAddress(startValue);

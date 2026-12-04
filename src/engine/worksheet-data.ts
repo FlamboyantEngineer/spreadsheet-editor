@@ -100,12 +100,17 @@ export function captureWorksheetCellChanges(
 /** At most this many cells are updated in place; a larger change rebuilds the rows. */
 const PATCH_LIMIT = 2_000;
 
-type CellPatch = { x: number; y: number; value: CellInput };
+/** What the engine holds in a cell: authored input, with an empty string for no value. */
+type GridValue = NonNullable<CellInput>;
+/** An engine row: the editor mounts array rows, though the vendor also accepts keyed rows. */
+type EngineRow = GridValue[] | Record<string, GridValue>;
+const isArrayRow = (row: EngineRow): row is GridValue[] => Array.isArray(row);
+type CellPatch = { x: number; y: number; value: GridValue };
 
 /** Adds one row's changed values, or returns false when the row has another width. */
 function rowChanges(
   engine: JSpreadsheetWorksheetInstance,
-  { data, next, columns }: { data: CellInput[][]; next: Worksheet; columns: number },
+  { data, next, columns }: { data: GridValue[][]; next: Worksheet; columns: number },
   { y, changes }: { y: number; changes: CellPatch[] },
 ): boolean {
   const current = data[y],
@@ -130,10 +135,10 @@ export function patchWorksheetData(
   next: Worksheet,
   logicalExtent?: WorksheetExtent,
 ): boolean {
-  const data = engine.options?.data as CellInput[][] | undefined;
+  const data: EngineRow[] = engine.options?.data ?? [];
   const [columns, rows] = gridWorksheetExtent(next, logicalExtent);
   const records = engine.records;
-  if (!data || data.length !== rows || records?.length !== rows) return false;
+  if (!data.every(isArrayRow) || data.length !== rows || records?.length !== rows) return false;
   const changes: CellPatch[] = [];
   for (let y = 0; y < rows; y++)
     if (!rowChanges(engine, { data, next, columns }, { y, changes })) return false;

@@ -10,7 +10,7 @@ export class WorkbookOperationConflict extends Error {
 }
 
 /** Equality by ordered JSON, so key order never makes two authored values differ. */
-export const equal = (a: unknown, b: unknown) => a === b || orderedJson(a) === orderedJson(b);
+export const equal = <A, B>(a: A, b: B) => Object.is(a, b) || orderedJson(a) === orderedJson(b);
 
 /** The state an operation saw before it ran, and the state it left. */
 interface DeltaSides {
@@ -18,7 +18,11 @@ interface DeltaSides {
   after: unknown;
 }
 
+// The merge is structural: it walks authored JSON whatever model type holds it, so its values
+// stay `unknown` and its objects open records until `delta` hands back the caller's type.
+// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- a structural merge reads any authored object
 type Entity = Record<string, unknown> & { id: string };
+// oxlint-disable-next-line quality/no-unsafe-dictionary-type -- a structural merge reads any authored object
 type Fields = Record<string, unknown>;
 /** One three-way merge: the current value and the operation's sides, at a conflict path. */
 interface Merge<Current = unknown, Side = Current> {
@@ -28,14 +32,13 @@ interface Merge<Current = unknown, Side = Current> {
   path: string;
 }
 
-const object = (value: unknown): value is Fields =>
+const object = <T>(value: T): value is T & Fields =>
   !!value && typeof value === 'object' && !Array.isArray(value);
 const optionalObject = (value: unknown): value is Fields | undefined =>
   value === undefined || object(value);
-const entities = (value: unknown[]): value is Entity[] =>
+const entities = <T>(value: T[]): value is (T & Entity)[] =>
   value.every((item) => object(item) && isString(item.id));
-const rational = (value: unknown) =>
-  object(value) && ('numerator' in value || 'denominator' in value);
+const rational = <T>(value: T) => object(value) && ('numerator' in value || 'denominator' in value);
 const listMerge = (merge: Merge): merge is Merge<unknown[]> =>
   [merge.current, merge.before, merge.after].every((value) => Array.isArray(value));
 const objectMerge = (merge: Merge): merge is Merge<Fields, Fields | undefined> =>
@@ -86,6 +89,7 @@ function mergeEntities({ current, before, after, path }: Merge<Entity[]>): Entit
   return [...result.values()];
 }
 
+// oxlint-disable-next-line quality/no-unknown-returns -- a merged list item is whatever authored JSON it held
 function mergeLists({ current, before, after, path }: Merge<unknown[]>): unknown {
   if (entities(before) && entities(after) && entities(current))
     return mergeEntities({ current, before, after, path });
@@ -128,9 +132,11 @@ function mergeObjects({ current, before, after, path }: Merge<Fields, Fields | u
 export function delta<T>(current: T, sides: { before: T; after: T }, path: string): T {
   // SAFETY: every branch returns a clone of `current` or `sides.after`, or merges the three
   // values list item by list item and field by field, so the result has the type they share.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the structural merge's one way back to the caller's type
   return mergeDelta(current, sides, path) as T;
 }
 
+// oxlint-disable-next-line anti-slop/no-unknown-parameters, quality/no-unknown-returns -- the structural merge's recursion over authored JSON
 function mergeDelta(current: unknown, sides: DeltaSides, path: string): unknown {
   if (equal(sides.before, sides.after)) return structuredClone(current);
   if (equal(current, sides.before) || equal(current, sides.after))

@@ -47,6 +47,14 @@ Test checks: `vitest/expect-expect` (helpers named `expect*` and `roundtrip` cou
 
 Oxlint found 1,299 problems in existing code when it was adopted, mostly missing `SAFETY:` comments, `typeof` outside type predicates, unsafe assertions and `shape` in names. Rather than a mass autofix, `oxlint-baseline.json` records them per file and rule, and `scripts/oxlint.mjs` fails on any finding beyond those counts, so new code meets every rule from the start. When a change fixes baselined findings, `npm run lint:oxlint -- --prune` lowers the counts; the check fails until it does, so the baseline only shrinks. Never add entries by hand or rerun `--write-baseline` to absorb new findings.
 
+The cleanup of 2026-12-04 emptied the baseline without a mass autofix: boundaries parse their input into model types, validators read candidates as `Partial` views field by field, test fakes take the editor's own interfaces, and lookup tables are `Map`s. A few findings are the rule's intended exceptions rather than slop, and carry a disable comment that names the rule and says why:
+
+- **The structural three-way merge** in `src/model/operation-delta.ts` walks authored JSON whatever model type holds it, so its recursion takes and returns `unknown`, and `delta` asserts back to the caller's type once.
+- **Pass-through vendor surfaces**: the grid's callback type and its plugin options, which the editor hands on unread, and the vendor's `current` worksheet, whose vendor type the editor's optional-member view cannot take.
+- **The boundary parser** `validateFormulaCapabilities`, whose input is the host or process data it parses.
+
+A new disable comment needs the same kind of reason; review rejects one that silences a fixable finding.
+
 A count per file and rule cannot tell a moved finding from a new one: fixing one finding and adding another of the same rule in the same file passes. Review covers that case.
 
 ### Probes

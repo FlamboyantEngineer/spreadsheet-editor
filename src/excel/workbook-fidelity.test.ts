@@ -185,13 +185,10 @@ it('SE-XLSX-1.1: reports gradient fills, diagonal borders and shrink-to-fit by c
   cell.alignment = { shrinkToFit: true };
   const { report, workbook } = await convertXlsx(new Uint8Array(await book.xlsx.writeBuffer()));
   expect(workbook.worksheets[0].data[0]).toEqual(['keep me']);
-  expect(report.warnings).toEqual(
-    expect.arrayContaining(
-      ['diagonal-border', 'gradient-fill', 'shrink-to-fit'].map((code) =>
-        expect.objectContaining({ code, locations: ['Styles!A1'], count: 1 }),
-      ),
-    ),
-  );
+  for (const code of ['diagonal-border', 'gradient-fill', 'shrink-to-fit'])
+    expect(report.warnings).toContainEqual(
+      expect.objectContaining({ code, locations: ['Styles!A1'], count: 1 }),
+    );
 });
 
 it('SE-XLSX-4.1: identifies grouped, scaled and optional-digit display masks whose values are retained', async () => {

@@ -1,3 +1,4 @@
+import { mountedWorksheets } from './grid-cell.js';
 import type { JSpreadsheetInstance, JSpreadsheetWorksheetInstance } from './jspreadsheet-types.js';
 import { GRID_SPACER_CLASS } from './row-window.js';
 import {
@@ -11,15 +12,6 @@ import {
  * only: the vendor style map, and so the saved workbook, never sees it.
  */
 const JSPREADSHEET_CELL_SPILL_ATTRIBUTE = 'data-spreadsheet-spill';
-
-function listJSpreadsheetWorksheets(
-  instance: JSpreadsheetInstance | null,
-): JSpreadsheetWorksheetInstance[] {
-  if (!instance) return [];
-  if (Array.isArray(instance)) return instance;
-  if ('worksheets' in instance && Array.isArray(instance.worksheets)) return instance.worksheets;
-  return [instance as JSpreadsheetWorksheetInstance];
-}
 
 function readJSpreadsheetSpillColumnWidth(colElement: HTMLElement | undefined): number {
   if (!colElement || colElement.style.display === 'none') return 0;
@@ -201,7 +193,7 @@ export function observeJSpreadsheetCellSpill(
   const rowOwners = new WeakMap<Node, RowOwner>();
   let worksheetCount = 0;
   const refreshAll = (): void => {
-    const worksheets = listJSpreadsheetWorksheets(instance);
+    const worksheets = mountedWorksheets(instance);
     worksheetCount = worksheets.length;
     worksheets.forEach((worksheet) => {
       worksheet.rows?.forEach((row, rowIndex) => {
@@ -211,7 +203,7 @@ export function observeJSpreadsheetCellSpill(
     });
   };
   const observer = new MutationObserverClass((mutations) => {
-    if (listJSpreadsheetWorksheets(instance).length !== worksheetCount) return refreshAll();
+    if (mountedWorksheets(instance).length !== worksheetCount) return refreshAll();
     const changedRows: ChangedRows = new Map();
     for (const mutation of mutations)
       if (spillChange(mutation, rowOwners, changedRows) === 'all') return refreshAll();

@@ -1,3 +1,4 @@
+import type { Writable } from '../model/writable.js';
 import type { EditorPerson } from './adapters.js';
 import type { LocalPresence, PresenceAdapter, SpreadsheetPeer } from './presence-adapters.js';
 import { notifyRegistered } from './subscriptions.js';
@@ -41,14 +42,10 @@ export function createMemoryPresenceRoom(): MemoryPresenceRoom {
           published.set(workbookId, people);
           if (presence) {
             const { at, editLock, status } = presence;
-            const peer = structuredClone({
-              id,
-              name,
-              at,
-              status,
-              ...(editLock === undefined ? {} : { editLock }),
-              ...(avatarUrl === undefined ? {} : { avatar: avatarUrl }),
-            });
+            const fields: Writable<SpreadsheetPeer> = { id, name, at, status };
+            if (editLock !== undefined) fields.editLock = editLock;
+            if (avatarUrl !== undefined) fields.avatar = avatarUrl;
+            const peer = structuredClone(fields);
             people.set(id, peer);
             mine.add(peer);
           } else {

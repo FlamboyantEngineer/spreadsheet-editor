@@ -8,6 +8,7 @@ import {
   FORMULA_ERROR_CODES,
   isError,
   isNumeric,
+  valueRepresentation,
 } from './values.js';
 
 interface Token {
@@ -120,5 +121,7 @@ export function compileCriterion(
         : compare(call.compare(value, target));
   }
   if (isNumeric(target)) return (value) => isNumeric(value) && compare(call.compare(value, target));
-  return (value) => typeof value === typeof target && compare(call.compare(value, target));
+  return (value) =>
+    valueRepresentation(value) === valueRepresentation(target) &&
+    compare(call.compare(value, target));
 }

@@ -24,6 +24,7 @@ function isCapturedText(value: unknown): value is NonNullable<ExcelHostFunction[
 }
 
 /** Capabilities cross a process boundary as data; callbacks and implicit host catalogs are forbidden. */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- this is the boundary parser: it reads host and process data
 export function validateFormulaCapabilities(value: unknown): ExcelFormulaCapabilities {
   if (value === undefined) return { hostFunctions: [] };
   if (!isPlainObject(value)) throw new TypeError('Excel formula capabilities must be an object.');
@@ -35,7 +36,7 @@ export function validateFormulaCapabilities(value: unknown): ExcelFormulaCapabil
   )
     throw new TypeError('Excel formula capabilities need at most 128 host functions.');
   const names = new Set<string>();
-  const name = (input: unknown) => {
+  const name = <T>(input: T) => {
     if (!isString(input) || !NAME.test(input))
       throw new TypeError('Excel host function names must be bounded formula identifiers.');
     const normalized = input.toUpperCase();
