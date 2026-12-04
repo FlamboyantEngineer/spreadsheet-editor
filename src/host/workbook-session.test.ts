@@ -960,7 +960,7 @@ describe('SE-SESSION-1.2: causal save coverage', () => {
     await session.ready;
     change(session, 'pending');
     await vi.advanceTimersByTimeAsync(10);
-    const joined = session.flush().catch((error: unknown) => error);
+    const joined = session.flush().catch((cause: unknown) => cause);
     session.close();
     expect(vi.getTimerCount()).toBe(0);
     expect(await joined).toMatchObject({ message: 'The workbook session has closed.' });

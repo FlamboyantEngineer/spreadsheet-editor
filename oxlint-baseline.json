@@ -41,7 +41,7 @@
       "quality(no-conditional-empty-object-spread)": 1
     },
     "src/calculation/http.test.ts": {
-      "anti-slop(no-unknown-parameters)": 2
+      "anti-slop(no-unknown-parameters)": 1
     },
     "src/calculation/http.ts": {
       "anti-slop(no-runtime-typeof)": 1,
@@ -97,20 +97,13 @@
       "anti-slop(no-runtime-typeof)": 2
     },
     "src/calculation/workbook-evaluation.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 2
+      "typescript(no-unsafe-type-assertion)": 1
     },
     "src/editor/clipboard-payload.ts": {
       "anti-slop(no-runtime-typeof)": 3
     },
     "src/editor/editor-menu-items.ts": {
       "quality(no-unknown-returns)": 1
-    },
-    "src/editor/editor-menus.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
-    },
-    "src/editor/editor-performance.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/editor/editor-toolbar.test.tsx": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
@@ -123,7 +116,6 @@
       "quality(no-unknown-returns)": 1
     },
     "src/editor/history.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "quality(no-unknown-returns)": 1
     },
     "src/editor/pending-values.ts": {
@@ -133,21 +125,11 @@
     "src/editor/review-panels.test.tsx": {
       "typescript(no-unsafe-call)": 1
     },
-    "src/editor/use-calculation.ts": {
-      "anti-slop(no-unknown-parameters)": 1
-    },
     "src/editor/use-editor-actions.ts": {
       "quality(no-unknown-returns)": 1
     },
     "src/editor/use-editor.test.ts": {
-      "anti-slop(no-shape-in-symbol-names)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4
-    },
-    "src/editor/use-session-state.ts": {
-      "anti-slop(no-unknown-parameters)": 1
-    },
-    "src/editor/use-workbook-versions.ts": {
-      "anti-slop(no-unknown-parameters)": 1
+      "anti-slop(no-shape-in-symbol-names)": 1
     },
     "src/engine/cell-markers.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
@@ -172,21 +154,17 @@
       "quality(no-known-value-widening)": 1
     },
     "src/engine/grid-budget.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 6,
-      "quality(no-chained-type-assertions)": 2,
-      "typescript(no-unsafe-type-assertion)": 4
-    },
-    "src/engine/grid-cell.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
+      "anti-slop(require-safety-comment-for-type-assertion)": 3,
+      "quality(no-chained-type-assertions)": 1,
       "typescript(no-unsafe-type-assertion)": 2
     },
-    "src/engine/grid-config.ts": {
-      "anti-slop(no-unknown-parameters)": 1,
+    "src/engine/grid-cell.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
-    "src/engine/grid-context.ts": {
-      "anti-slop(no-unknown-parameters)": 1
+    "src/engine/grid-config.ts": {
+      "anti-slop(require-safety-comment-for-type-assertion)": 1,
+      "typescript(no-unsafe-type-assertion)": 1
     },
     "src/engine/grid-controller.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
@@ -197,26 +175,20 @@
     },
     "src/engine/grid-geometry.test.ts": {
       "anti-slop(no-runtime-typeof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "quality(no-chained-type-assertions)": 1,
-      "typescript(no-unsafe-return)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/engine/grid-geometry.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1
+      "typescript(no-unsafe-return)": 1
     },
     "src/engine/grid-selection.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/engine/header-resize.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 5,
-      "quality(no-chained-type-assertions)": 2,
-      "typescript(no-unsafe-type-assertion)": 3
+      "anti-slop(require-safety-comment-for-type-assertion)": 3,
+      "quality(no-chained-type-assertions)": 1,
+      "typescript(no-unsafe-type-assertion)": 2
     },
     "src/engine/jspreadsheet-bridge.ts": {
       "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-unknown-parameters)": 3,
+      "anti-slop(no-unknown-parameters)": 2,
       "quality(no-unknown-returns)": 2
     },
     "src/engine/jspreadsheet-host.tsx": {
@@ -247,24 +219,6 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
-    "src/engine/row-window.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 7,
-      "quality(no-chained-type-assertions)": 1,
-      "typescript(no-unsafe-type-assertion)": 5
-    },
-    "src/engine/row-window.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/engine/shared-grid-borders.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "quality(no-chained-type-assertions)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/engine/shared-grid-borders.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
     "src/engine/worksheet-data.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 4,
       "quality(no-chained-type-assertions)": 2,
@@ -274,10 +228,6 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
-    "src/excel/borders.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "typescript(no-unsafe-type-assertion)": 2
-    },
     "src/excel/capabilities.ts": {
       "anti-slop(no-unknown-parameters)": 2
     },
@@ -286,11 +236,10 @@
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/excel/conversion-fidelity.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/excel/excel.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
+      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/excel/export-values.ts": {
@@ -298,7 +247,7 @@
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/excel/process.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
+      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/excel/protocol.ts": {
@@ -310,7 +259,6 @@
       "typescript(no-unsafe-return)": 1
     },
     "src/excel/worker.ts": {
-      "anti-slop(no-unknown-parameters)": 1,
       "typescript(no-unsafe-argument)": 2,
       "typescript(no-unsafe-assignment)": 1
     },
@@ -319,12 +267,6 @@
     },
     "src/host/memory-presence.ts": {
       "quality(no-conditional-empty-object-spread)": 2
-    },
-    "src/host/session-requests.ts": {
-      "anti-slop(no-unknown-parameters)": 1
-    },
-    "src/host/workbook-session.test.ts": {
-      "anti-slop(no-unknown-parameters)": 1
     },
     "src/model/authored-cell.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,

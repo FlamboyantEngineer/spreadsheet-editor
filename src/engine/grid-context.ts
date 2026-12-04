@@ -59,7 +59,7 @@ export interface WorkbookGridProps {
   onClipboardCopy(transfer: DataTransfer, cut: boolean): void;
   onClipboardPaste(transfer: DataTransfer): void;
   onBlockedAction?(message: string): void;
-  onError?(error: unknown): void;
+  onError?(cause: unknown): void;
   showFormulas?: boolean;
   comments?: SpreadsheetComment[];
   suggestions?: SpreadsheetSuggestion[];

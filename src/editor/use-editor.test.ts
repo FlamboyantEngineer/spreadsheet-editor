@@ -1006,7 +1006,7 @@ it('SE-REVIEW-1.1 keeps a protected draft and its selection when a comment canno
     ReturnType<typeof useSpreadsheetEditor>,
     SpreadsheetEditorProps
   >((props) => useSpreadsheetEditor(props), {
-    initialProps: { defaultValue: workbook, workbookId: 'book' } as SpreadsheetEditorProps,
+    initialProps: { defaultValue: workbook, workbookId: 'book' },
   });
   act(() => {
     result.current.select({ x1: 1, x2: 1, y1: 0, y2: 0 });
@@ -1034,7 +1034,7 @@ it('SE-ADAPTERS-4.3 keeps a suggestion pending while a peer edits its target', (
     ReturnType<typeof useSpreadsheetEditor>,
     SpreadsheetEditorProps
   >((props) => useSpreadsheetEditor(props), {
-    initialProps: { ...base, capabilities: reviewer } as SpreadsheetEditorProps,
+    initialProps: { ...base, capabilities: reviewer },
   });
   act(() => void result.current.proposeCells([['after']], 0, 0));
   const id = requireDefined(result.current.workbook.suggestions)[0].id;
@@ -1129,7 +1129,7 @@ it('SE-REVIEW-2.1 preserves the original proposal, draft and untouched bulk cell
   const { result, rerender } = renderHook<
     ReturnType<typeof useSpreadsheetEditor>,
     SpreadsheetEditorProps
-  >((props) => useSpreadsheetEditor(props), { initialProps: base as SpreadsheetEditorProps });
+  >((props) => useSpreadsheetEditor(props), { initialProps: base });
   act(() => void result.current.proposeCells([['12']], 0, 0));
   const original = requireDefined(result.current.workbook.suggestions)[0];
   const accepted = result.current.workbook;
@@ -1163,7 +1163,7 @@ it('SE-REVIEW-2.1 opens the pending suggestion when a comment-only reader choose
   const { result, rerender } = renderHook<
     ReturnType<typeof useSpreadsheetEditor>,
     SpreadsheetEditorProps
-  >((props) => useSpreadsheetEditor(props), { initialProps: base as SpreadsheetEditorProps });
+  >((props) => useSpreadsheetEditor(props), { initialProps: base });
   act(() => void result.current.proposeCells([['proposal']], 0, 0));
   const id = requireDefined(result.current.workbook.suggestions)[0].id;
   rerender({

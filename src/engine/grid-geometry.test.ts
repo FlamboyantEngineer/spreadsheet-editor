@@ -44,12 +44,12 @@ function grid() {
   vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(rect(10, 20, 400, 400));
   const cols = Array.from(table.querySelectorAll('col'))
     .slice(1)
-    .map((colElement) => ({ colElement }));
-  const rows = Array.from(table.tBodies[0].rows).map((element) => ({ element }));
+    .map((colElement, x) => ({ colElement, x }));
+  const rows = Array.from(table.tBodies[0].rows).map((element, y) => ({ element, y }));
   const records = rows.map((row) =>
     Array.from(row.element.cells)
       .slice(1)
-      .map((element) => ({ element })),
+      .map((element, x) => ({ element, x, y: row.y })),
   );
   const headers = Array.from(requireDefined(table.tHead).rows[0].cells).slice(1);
   vi.spyOn(requireDefined(table.tHead).rows[0].cells[0], 'getBoundingClientRect').mockReturnValue(
@@ -65,7 +65,7 @@ function grid() {
         .mockReturnValue(rect(60 + x * 100, 44 + y * 24, 100, 24)),
     ),
   );
-  const engine = {
+  const engine: JSpreadsheetWorksheetInstance = {
     table,
     tbody: table.tBodies[0],
     content: viewport,
@@ -75,7 +75,7 @@ function grid() {
     headers,
     options: { columns: [], rows: {}, style: {}, freezeColumns: 0 },
     getCellFromCoords: (x: number, y: number) => records[y]?.[x]?.element ?? null,
-  } as unknown as JSpreadsheetWorksheetInstance;
+  };
   const sheet = createWorkbook([
     ['1', '2', '3'],
     ['4', '5', '6'],
@@ -165,8 +165,11 @@ describe('SE-CHROME-5.1: grid-only zoom keeps authored geometry and pixel stroke
     for (let y = rows.length; y < 400; y++) {
       const element = body.insertRow();
       element.insertCell().textContent = String(y + 1);
-      rows.push({ element });
-      records.push([{ element: element.insertCell() }, { element: element.insertCell() }]);
+      rows.push({ element, y });
+      records.push([
+        { element: element.insertCell(), x: 0, y },
+        { element: element.insertCell(), x: 1, y },
+      ]);
     }
     const readRow = vi.fn();
     Object.defineProperty(engine, 'records', {

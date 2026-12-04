@@ -282,8 +282,8 @@ it('SE-CALC-3.1: aborts before headers and releases a response that arrives late
   let rejected: unknown;
   const request = provider
     .calculate(createWorkbook(), {}, control.signal)
-    .catch((error: unknown) => {
-      rejected = error;
+    .catch((cause: unknown) => {
+      rejected = cause;
     });
   control.abort(reason);
   await new Promise<void>((resolve) => {

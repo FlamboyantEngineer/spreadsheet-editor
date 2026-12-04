@@ -27,14 +27,14 @@ function engineRows(count: number, mergeCells: Record<string, [number, number]> 
       element.insertCell().textContent = String(y + 1);
       return { element, y };
     });
-  const engine = {
+  const engine: JSpreadsheetWorksheetInstance = {
     content,
     table,
     tbody,
     rows: build(),
-    cols: [{}, {}],
+    cols: [0, 1].map((x) => ({ colElement: document.createElement('col'), x })),
     options: { mergeCells, defaultRowHeight: 24 },
-  } as unknown as JSpreadsheetWorksheetInstance;
+  };
   return {
     engine,
     rebuild() {
@@ -46,11 +46,15 @@ function engineRows(count: number, mergeCells: Record<string, [number, number]> 
 
 /** The spacer cell of `row`, when `row` is a spacer row. */
 const spacer = (row: HTMLElement | undefined) =>
-  row?.classList.contains(GRID_SPACER_CLASS) ? (row.firstElementChild as HTMLElement) : null;
+  row?.classList.contains(GRID_SPACER_CLASS) && row.firstElementChild instanceof HTMLElement
+    ? row.firstElementChild
+    : null;
 
 /** The attached rows by index, and the spacer heights above and below them. */
 function layout(engine: JSpreadsheetWorksheetInstance) {
-  const children = [...requireDefined(engine.tbody).children] as HTMLElement[];
+  const children = [...requireDefined(engine.tbody).children].filter(
+    (child) => child instanceof HTMLElement,
+  );
   const top = spacer(children[0]),
     bottom = spacer(children.at(-1));
   const rows = children.filter((row) => !row.classList.contains(GRID_SPACER_CLASS));
@@ -125,16 +129,16 @@ describe('SE-PERF-1.1: the grid attaches only the rows near the viewport', () =>
     windowGridRows(engine, () => {});
     revealGridRows(engine, 250);
     withLazyRebuild(engine, () => {
-      expect((engine.options as { lazyLoading?: boolean }).lazyLoading).toBe(true);
+      expect(engine.options).toHaveProperty('lazyLoading', true);
       rebuild();
     });
-    expect((engine.options as { lazyLoading?: boolean }).lazyLoading).toBe(false);
+    expect(engine.options).toHaveProperty('lazyLoading', false);
     expect(layout(engine)).toEqual({ first: 0, last: 19, count: 20, above: 0, below: 280 * 24 });
   });
 
   it('gives hidden rows no height', () => {
     const { engine } = engineRows(300);
-    (requireDefined(engine.rows)[299].element as HTMLElement).style.display = 'none';
+    requireDefined(engine.rows)[299].element.style.display = 'none';
     windowGridRows(engine, () => {});
     expect(layout(engine).below).toBe(279 * 24);
   });

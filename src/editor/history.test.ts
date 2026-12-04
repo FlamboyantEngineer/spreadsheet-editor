@@ -19,10 +19,10 @@ describe('SE-9: undo keeps operations, not workbook copies', () => {
   it('SE-REVIEW-2.1 keeps canonical history out of Reviewing and respects the actor who made each step', () => {
     const workbook = createWorkbook([['before']]);
     const props: SpreadsheetEditorProps = { defaultValue: workbook, identity };
-    const { result, rerender } = renderHook(
-      (current: SpreadsheetEditorProps) => useSpreadsheetEditor(current),
-      { initialProps: props },
-    );
+    const { result, rerender } = renderHook<
+      ReturnType<typeof useSpreadsheetEditor>,
+      SpreadsheetEditorProps
+    >((current) => useSpreadsheetEditor(current), { initialProps: props });
     act(() => {
       result.current.proposeCells([['authored']], 0, 0);
     });
@@ -161,10 +161,10 @@ it('SE-REVIEW-2.1 preserves a remote reply and competing proposal across local U
     identity,
     onChange: vi.fn<NonNullable<SpreadsheetEditorProps['onChange']>>(),
   };
-  const { result, rerender } = renderHook(
-    (current: SpreadsheetEditorProps) => useSpreadsheetEditor(current),
-    { initialProps: props as SpreadsheetEditorProps },
-  );
+  const { result, rerender } = renderHook<
+    ReturnType<typeof useSpreadsheetEditor>,
+    SpreadsheetEditorProps
+  >((current) => useSpreadsheetEditor(current), { initialProps: props });
   act(() => void result.current.proposeCells([['12']], 0, 0));
   const proposed = requireDefined(props.onChange.mock.lastCall)[0];
   rerender({ ...props, value: proposed });
@@ -241,10 +241,10 @@ it('SE-REVIEW-2.1 rechecks the canonical discussion and reader before delegating
     acceptChange: vi.fn((next: Workbook) => ({ ...next, name: 'Rebased' })),
     undo: { canUndo: true, canRedo: false, undo: vi.fn(), redo: vi.fn() },
   };
-  const { result, rerender } = renderHook(
-    (current: SpreadsheetEditorProps) => useSpreadsheetEditor(current),
-    { initialProps: props as SpreadsheetEditorProps },
-  );
+  const { result, rerender } = renderHook<
+    ReturnType<typeof useSpreadsheetEditor>,
+    SpreadsheetEditorProps
+  >((current) => useSpreadsheetEditor(current), { initialProps: props });
   act(() => void result.current.proposeCells([['new']], 0, 0));
   const accepted = requireDefined(props.acceptChange.mock.results.at(-1)).value;
   rerender({ ...props, value: accepted });
@@ -313,10 +313,10 @@ it('SE-REVIEW-2.1 keeps withdrawal locked after the other reviewer undoes their 
     identity,
     onChange: vi.fn<NonNullable<SpreadsheetEditorProps['onChange']>>(),
   };
-  const { result, rerender } = renderHook(
-    (current: SpreadsheetEditorProps) => useSpreadsheetEditor(current),
-    { initialProps: props as SpreadsheetEditorProps },
-  );
+  const { result, rerender } = renderHook<
+    ReturnType<typeof useSpreadsheetEditor>,
+    SpreadsheetEditorProps
+  >((current) => useSpreadsheetEditor(current), { initialProps: props });
   act(() => void result.current.proposeCells([['suggested']], 0, 0));
   const id = requireDefined(result.current.workbook.suggestions)[0].id;
   expect(result.current.canUndo).toBe(true);

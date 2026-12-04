@@ -122,7 +122,8 @@ function sizeSpacers(engine: JSpreadsheetWorksheetInstance, state: RowWindowStat
       row.remove();
       continue;
     }
-    const cell = row.firstElementChild as HTMLTableCellElement;
+    const cell = row.firstElementChild;
+    if (!(cell instanceof HTMLTableCellElement)) continue;
     if (cell.colSpan !== columns) cell.colSpan = columns;
     if (cell.style.height !== `${height}px`) cell.style.height = `${height}px`;
     if (row.parentNode !== tbody || (before && row.nextSibling !== before))

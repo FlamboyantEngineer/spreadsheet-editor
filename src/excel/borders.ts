@@ -14,12 +14,16 @@ const STROKES = {
 
 export const SIDES = ['top', 'right', 'bottom', 'left'] as const;
 
+function isStroke(name: string): name is keyof typeof STROKES {
+  return Object.hasOwn(STROKES, name);
+}
+
 const styles = new Map<string, ExcelJS.BorderStyle>(
-  Object.entries(STROKES).map(([name, css]) => [css, name as ExcelJS.BorderStyle]),
+  Object.entries(STROKES).flatMap(([name, css]) => (isStroke(name) ? [[css, name] as const] : [])),
 );
 
 export function borderStroke(style: ExcelJS.BorderStyle): string | undefined {
-  return Object.hasOwn(STROKES, style) ? STROKES[style as keyof typeof STROKES] : undefined;
+  return isStroke(style) ? STROKES[style] : undefined;
 }
 
 function excelBorder(value: string, foreground?: string): Partial<ExcelJS.Border> {

@@ -22,11 +22,11 @@ function fixture(merged?: 'left' | 'right') {
     cells[1][x].style.display = 'none';
   }
   document.body.append(table);
-  const engine = {
+  const engine: JSpreadsheetWorksheetInstance = {
     table,
     getCellFromCoords: (x: number, y: number) =>
       merged && x === (merged === 'left' ? 0 : 1) ? cells[0][x] : cells[y]?.[x],
-  } as unknown as JSpreadsheetWorksheetInstance;
+  };
   return { engine, cells };
 }
 afterEach(() => {

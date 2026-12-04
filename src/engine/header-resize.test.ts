@@ -39,10 +39,10 @@ function setup(zoom: number, axis: 'column' | 'row' = 'column') {
   const row = table.tBodies[0].rows[0];
   row.style.height = `${(30.5 * zoom) / 100}px`;
   row.setAttribute('height', String((30.5 * zoom) / 100));
-  const engine = {
-    cols: [{ colElement: col }],
-    rows: [{ element: row }],
-  } as unknown as JSpreadsheetWorksheetInstance;
+  const engine: JSpreadsheetWorksheetInstance = {
+    cols: [{ colElement: col, x: 0 }],
+    rows: [{ element: row, y: 0 }],
+  };
   const onChange = vi.fn(),
     onGeometryChange = vi.fn();
   const options = {

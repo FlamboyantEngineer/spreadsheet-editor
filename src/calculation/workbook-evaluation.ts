@@ -249,8 +249,8 @@ export class WorkbookEvaluation implements CellContext {
 
   evaluate(node: FormulaNode, frame: Frame): Value {
     const memo = memoFor(this.cellMemos, keyFor(frame));
-    // SAFETY: has() just found the node, and a memo stores only evaluated values.
-    if (memo.has(node)) return memo.get(node) as Value;
+    const cached = memo.get(node);
+    if (cached !== undefined) return cached;
     const value = evaluateNode(this, node, frame);
     memo.set(node, value);
     return value;

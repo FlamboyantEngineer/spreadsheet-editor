@@ -40,7 +40,7 @@ const transparent = (color: string) =>
   !color || color === 'transparent' || /^rgba\([^)]*,\s*0\s*\)$/.test(color);
 
 function visibleSides(style: CSSStyleDeclaration): Record<Side, boolean> {
-  const visible = {} as Record<Side, boolean>;
+  const visible: Record<Side, boolean> = { Top: false, Right: false, Bottom: false, Left: false };
   for (const side of SIDES)
     visible[side] =
       style[`border${side}Style`] !== 'none' &&

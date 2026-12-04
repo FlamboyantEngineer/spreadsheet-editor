@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { requireDefined } from '../model/require-defined.js';
 import { type CellInput, createWorkbook } from '../model/workbook.js';
 import { renderContributors, renderReviewMarkers } from './cell-markers.js';
 import { renderCalculatedCells } from './cell-renderer.js';
@@ -21,13 +22,13 @@ function engineGrid(data: CellInput[][], height = 100) {
   const head = table.createTHead().insertRow();
   head.insertCell().textContent = '';
   const body = table.createTBody();
-  const records: { element: HTMLTableCellElement }[][] = [];
-  const rows: { element: HTMLTableRowElement }[] = [];
-  const padded: CellInput[][] = [];
+  const records: { element: HTMLTableCellElement; x: number; y: number }[][] = [];
+  const rows: { element: HTMLTableRowElement; y: number }[] = [];
+  const padded: (string | number | boolean)[][] = [];
   for (let y = 0; y < height; y++) {
     const row = body.insertRow();
     row.insertCell().className = 'jss_row';
-    rows.push({ element: row });
+    rows.push({ element: row, y });
     records.push([]);
     padded.push([]);
     for (let x = 0; x < 26; x++) {
@@ -36,12 +37,12 @@ function engineGrid(data: CellInput[][], height = 100) {
       cell.dataset.y = String(y);
       padded[y][x] = data[y]?.[x] ?? '';
       cell.textContent = String(padded[y][x]);
-      records[y].push({ element: cell });
+      records[y].push({ element: cell, x, y });
     }
   }
   for (let x = 0; x < 26; x++) head.insertCell().dataset.x = String(x);
   document.body.append(table);
-  const engine = {
+  const engine: JSpreadsheetWorksheetInstance = {
     table,
     tbody: body,
     content: table,
@@ -51,7 +52,7 @@ function engineGrid(data: CellInput[][], height = 100) {
     headers: [],
     options: { data: padded, columns: [], rows: {}, style: {}, freezeColumns: 0 },
     getCellFromCoords: (x: number, y: number) => records[y]?.[x]?.element ?? null,
-  } as unknown as JSpreadsheetWorksheetInstance;
+  };
   const handle = { getInstance: () => [engine] } as unknown as JSpreadsheetHostHandle;
   return { engine, handle, records };
 }
@@ -147,7 +148,7 @@ describe('SE-PERF-1.1: grid work scales with what changed', () => {
     };
     expect(renderReviewMarkers(handle, 'sheet', marks)).toBe(true);
     expect(renderReviewMarkers(handle, 'sheet', marks)).toBe(false);
-    const viewport = engine.content as HTMLElement;
+    const viewport = requireDefined(engine.content);
     viewport.scrollTop = 199 * 24;
     viewport.dispatchEvent(new Event('scroll'));
     expect(records[199][0].element.isConnected).toBe(true);
