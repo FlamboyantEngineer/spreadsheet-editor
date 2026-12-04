@@ -1,3 +1,4 @@
+import { isString } from './decoding.js';
 import { mapReferences } from './formula-references.js';
 import { equal, WorkbookOperationConflict } from './operation-delta.js';
 import type { WorkbookChangeContext, WorkbookOperation } from './operations.js';
@@ -84,7 +85,7 @@ export function checkConcurrentSuggestions(
 }
 
 const omit = (value: SuggestedCellChange['before']) =>
-  typeof value === 'string' ? mapReferences(value, () => '#REF!') : value;
+  isString(value) ? mapReferences(value, () => '#REF!') : value;
 
 /** Only the coordinates and qualifiers of recorded references can change during a structural edit. */
 function withoutReferences(cell: SuggestedCellChange) {

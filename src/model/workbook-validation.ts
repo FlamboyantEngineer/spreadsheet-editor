@@ -1,12 +1,13 @@
 import { DEFAULT_INTEGER_DIGITS } from '../calculation/integer-digits.js';
 import { assertNumericValue } from '../calculation/values.js';
 import { assertCellFormat } from './cell-format.js';
+import { isBoolean, isNumber, isObject, isString } from './decoding.js';
 import { extendWorksheetIdentities, type WorkbookIdFactory, worksheetExtent } from './extent.js';
 import { DEFAULT_WORKBOOK_LIMITS } from './limits.js';
 import { requireDefined } from './require-defined.js';
 import { checkReviewData } from './review-validation.js';
 import { parseSpreadsheetAddress } from './spreadsheet-addressing.js';
-import type { Workbook, WorkbookLimits, Worksheet } from './workbook.js';
+import type { CellInput, Workbook, WorkbookLimits, Worksheet } from './workbook.js';
 import { worksheetNameKey } from './worksheet-name.js';
 
 type Bounds = Required<WorkbookLimits>;
@@ -20,18 +21,18 @@ interface Seen {
 }
 
 const CELL_ADDRESS = /^[A-Z]+[1-9]\d*$/;
-const isMap = (value: unknown) =>
-  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-/** Whether an optional field is present but not a plain map. */
-const badMap = (value: unknown) => value !== undefined && !isMap(value);
+const isMap = (value: unknown): value is object => isObject(value) && !Array.isArray(value);
+/** Whether an optional field is absent or a plain map. */
+const isOptionalMap = (value: unknown): value is object | undefined =>
+  value === undefined || isMap(value);
 
 function checkIdentity(sheet: Worksheet, seen: Seen) {
   if (
     !sheet ||
-    typeof sheet.id !== 'string' ||
+    !isString(sheet.id) ||
     !sheet.id ||
     sheet.id.length > 256 ||
-    typeof sheet.name !== 'string' ||
+    !isString(sheet.name) ||
     !sheet.name.trim() ||
     sheet.name.length > 256 ||
     seen.ids.has(sheet.id) ||
@@ -56,7 +57,7 @@ function checkLines(sheet: Worksheet, bounds: Bounds) {
     if (
       list !== undefined &&
       (!Array.isArray(list) ||
-        list.some((id) => typeof id !== 'string' || !id || id.length > 256) ||
+        list.some((id) => !isString(id) || !id || id.length > 256) ||
         new Set(list).size !== list.length)
     )
       throw new TypeError('Invalid worksheet line identities.');
@@ -66,11 +67,11 @@ function checkLines(sheet: Worksheet, bounds: Bounds) {
 const badColumn = (column: NonNullable<Worksheet['columns']>[number]) =>
   !column ||
   (column.width !== undefined &&
-    (typeof column.width !== 'number' || !Number.isFinite(column.width) || column.width < 1)) ||
-  (column.title !== undefined && typeof column.title !== 'string');
+    (!isNumber(column.width) || !Number.isFinite(column.width) || column.width < 1)) ||
+  (column.title !== undefined && !isString(column.title));
 
 function checkMerges(sheet: Worksheet, bounds: Bounds) {
-  if (badMap(sheet.mergeCells)) throw new TypeError('Invalid merged cells.');
+  if (!isOptionalMap(sheet.mergeCells)) throw new TypeError('Invalid merged cells.');
   for (const [address, span] of Object.entries(sheet.mergeCells ?? {}))
     if (
       !CELL_ADDRESS.test(address) ||
@@ -90,7 +91,7 @@ function checkGeometry(sheet: Worksheet, bounds: Bounds) {
   )
     throw new TypeError('Invalid worksheet columns.');
   checkMerges(sheet, bounds);
-  if (badMap(sheet.rows)) throw new TypeError('Invalid worksheet rows.');
+  if (!isOptionalMap(sheet.rows)) throw new TypeError('Invalid worksheet rows.');
   for (const [index, row] of Object.entries(sheet.rows ?? {}))
     if (!/^\d+$/.test(index) || !row || !Number.isFinite(row.height) || row.height < 1)
       throw new TypeError('Invalid row height.');
@@ -98,14 +99,14 @@ function checkGeometry(sheet: Worksheet, bounds: Bounds) {
 
 function checkPresentation(sheet: Worksheet) {
   if (
-    badMap(sheet.style) ||
-    Object.values(sheet.style ?? {}).some((value) => typeof value !== 'string')
+    !isOptionalMap(sheet.style) ||
+    Object.values(sheet.style ?? {}).some((value) => !isString(value))
   )
     throw new TypeError('Invalid cell styles.');
   const frozen = sheet.freezeColumns;
   if (frozen !== undefined && (!Number.isSafeInteger(frozen) || frozen < 0 || frozen > 16_384))
     throw new TypeError('Invalid frozen column count.');
-  if (badMap(sheet.formats)) throw new TypeError('Invalid cell formats.');
+  if (!isOptionalMap(sheet.formats)) throw new TypeError('Invalid cell formats.');
   for (const [address, format] of Object.entries(sheet.formats ?? {})) {
     if (!CELL_ADDRESS.test(address)) throw new TypeError('Invalid cell format address.');
     assertCellFormat(format);
@@ -119,30 +120,25 @@ const badProvenance = ([address, entry]: [
   !CELL_ADDRESS.test(address) ||
   !entry ||
   !entry.actor ||
-  typeof entry.actor.id !== 'string' ||
+  !isString(entry.actor.id) ||
   !entry.actor.id ||
   entry.actor.id.length > 256 ||
-  typeof entry.actor.name !== 'string' ||
+  !isString(entry.actor.name) ||
   entry.actor.name.length > 512 ||
   !['human', 'ai', 'system'].includes(entry.source) ||
-  (entry.at !== undefined &&
-    (typeof entry.at !== 'string' || !Number.isFinite(Date.parse(entry.at))));
+  (entry.at !== undefined && (!isString(entry.at) || !Number.isFinite(Date.parse(entry.at))));
 
 function checkInputs(sheet: Worksheet, bounds: Bounds) {
   if (
-    badMap(sheet.cellProvenance) ||
+    !isOptionalMap(sheet.cellProvenance) ||
     Object.entries(sheet.cellProvenance ?? {}).some(badProvenance)
   )
     throw new TypeError('Invalid cell provenance.');
-  if (badMap(sheet.inputValues)) throw new TypeError('Invalid canonical input values.');
+  if (!isOptionalMap(sheet.inputValues)) throw new TypeError('Invalid canonical input values.');
   for (const [address, canonical] of Object.entries(sheet.inputValues ?? {})) {
     const position = CELL_ADDRESS.test(address) ? parseSpreadsheetAddress(address) : null;
     const input = position && sheet.data[position.y]?.[position.x];
-    if (
-      !position ||
-      input === undefined ||
-      (typeof input === 'string' && input.trimStart().startsWith('='))
-    )
+    if (!position || input === undefined || (isString(input) && input.trimStart().startsWith('=')))
       throw new TypeError('Canonical input requires a corresponding nonformula data entry.');
     assertNumericValue(canonical, bounds.maxIntegerDigits);
   }
@@ -193,11 +189,8 @@ function metadataCells(sheet: Worksheet): number {
   return cells;
 }
 
-const badCell = (cell: unknown) =>
-  cell !== null &&
-  typeof cell !== 'string' &&
-  typeof cell !== 'boolean' &&
-  !(typeof cell === 'number' && Number.isFinite(cell));
+const isCellInput = (cell: unknown): cell is CellInput =>
+  cell === null || isString(cell) || isBoolean(cell) || (isNumber(cell) && Number.isFinite(cell));
 
 function checkData(sheet: Worksheet, seen: Seen, bounds: Bounds) {
   for (const row of sheet.data) {
@@ -206,8 +199,8 @@ function checkData(sheet: Worksheet, seen: Seen, bounds: Bounds) {
     seen.cells += row.length;
     if (seen.cells > bounds.maxCells) throw new RangeError('Workbook exceeds the cell limit.');
     for (const cell of row) {
-      if (badCell(cell)) throw new TypeError('Invalid cell value.');
-      if (typeof cell === 'string' && cell.length > bounds.maxCellLength)
+      if (!isCellInput(cell)) throw new TypeError('Invalid cell value.');
+      if (isString(cell) && cell.length > bounds.maxCellLength)
         throw new RangeError('Cell exceeds the text limit.');
     }
   }
@@ -254,10 +247,7 @@ export function assertWorkbook(
   )
     throw new TypeError('Invalid workbook version or worksheet count.');
   checkReviewData(workbook as Workbook, (snapshot) => assertWorkbook(snapshot, bounds), bounds);
-  if (
-    workbook.name !== undefined &&
-    (typeof workbook.name !== 'string' || workbook.name.length > 512)
-  )
+  if (workbook.name !== undefined && (!isString(workbook.name) || workbook.name.length > 512))
     throw new TypeError('Invalid workbook name.');
   const seen: Seen = { ids: new Set(), names: new Set(), cells: 0, rows: 0 };
   for (const sheet of workbook.worksheets)

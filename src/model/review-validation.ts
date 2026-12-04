@@ -1,8 +1,9 @@
 import { assertNumericValue } from '../calculation/values.js';
 import { assertCellFormat } from './cell-format.js';
+import { isBoolean, isNumber, isString } from './decoding.js';
 import type { ReviewActor, SpreadsheetComment, SpreadsheetSuggestion } from './review.js';
 import { parseSpreadsheetAddress, parseSpreadsheetRange } from './spreadsheet-addressing.js';
-import type { Workbook, Worksheet } from './workbook.js';
+import type { CellInput, Workbook, Worksheet } from './workbook.js';
 
 /** Validates a structural suggestion's before or after worksheets as a workbook of their own. */
 type SnapshotCheck = (snapshot: { schemaVersion: 1; worksheets: Worksheet[] }) => void;
@@ -12,25 +13,25 @@ type Post = Thread['entries'][number];
 type Suggestion = SpreadsheetSuggestion;
 type SuggestedCell = Suggestion['changes'][number];
 
-const validId = (value: unknown) => typeof value === 'string' && value.length > 0;
+const validId = (value: unknown): value is string => isString(value) && value.length > 0;
 const validActor = (value: ReviewActor) =>
-  value && typeof value.id === 'string' && value.id.length > 0 && typeof value.name === 'string';
-const validInput = (value: unknown, maxCellLength: number) =>
+  value && isString(value.id) && value.id.length > 0 && isString(value.name);
+const validInput = (value: unknown, maxCellLength: number): value is CellInput =>
   value === null ||
-  typeof value === 'boolean' ||
-  (typeof value === 'string' && value.length <= maxCellLength) ||
-  (typeof value === 'number' && Number.isFinite(value));
-const validTime = (value: string) =>
-  typeof value === 'string' && Number.isFinite(Date.parse(value));
+  isBoolean(value) ||
+  (isString(value) && value.length <= maxCellLength) ||
+  (isNumber(value) && Number.isFinite(value));
+const validTime = (value: unknown): value is string =>
+  isString(value) && Number.isFinite(Date.parse(value));
 const unique = (ids: string[]) =>
-  ids.every((id) => typeof id === 'string' && id.length > 0) && new Set(ids).size === ids.length;
+  ids.every((id) => isString(id) && id.length > 0) && new Set(ids).size === ids.length;
 
 /** A thread anchors to a range on a sheet, or to the whole workbook with neither. */
 function invalidPlace(thread: Thread): boolean {
   if (thread.scope !== undefined && !['range', 'workbook'].includes(thread.scope)) return true;
   return thread.scope === 'workbook'
     ? thread.sheetId !== undefined || thread.range !== undefined
-    : typeof thread.sheetId !== 'string' || !parseSpreadsheetRange(thread.range ?? '');
+    : !isString(thread.sheetId) || !parseSpreadsheetRange(thread.range ?? '');
 }
 
 function invalidResolution(thread: Thread): boolean {
@@ -51,7 +52,7 @@ function invalidResolution(thread: Thread): boolean {
 function invalidThread(thread: Thread): boolean {
   return (
     !thread ||
-    typeof thread.id !== 'string' ||
+    !isString(thread.id) ||
     invalidPlace(thread) ||
     !['open', 'resolved'].includes(thread.state) ||
     !Array.isArray(thread.entries) ||
@@ -64,9 +65,9 @@ function invalidThread(thread: Thread): boolean {
 
 const invalidPost = (post: Post) =>
   !post ||
-  typeof post.id !== 'string' ||
+  !isString(post.id) ||
   !validId(post.author) ||
-  typeof post.text !== 'string' ||
+  !isString(post.text) ||
   post.text.length > 50_000 ||
   !validTime(post.createdAt) ||
   (post.editedAt !== undefined && !validTime(post.editedAt));
@@ -102,27 +103,27 @@ function invalidSuggestionMetadata(suggestion: Suggestion): boolean {
     (suggestion.decidedBy !== undefined && !validActor(suggestion.decidedBy)) ||
     (suggestion.updatedAt !== undefined && !validTime(suggestion.updatedAt)) ||
     (suggestion.commentThreadId !== undefined &&
-      (typeof suggestion.commentThreadId !== 'string' || !suggestion.commentThreadId))
+      (!isString(suggestion.commentThreadId) || !suggestion.commentThreadId))
   );
 }
 
 const invalidSuggestion = (suggestion: Suggestion) =>
   !suggestion ||
-  typeof suggestion.id !== 'string' ||
+  !isString(suggestion.id) ||
   invalidSuggestionMetadata(suggestion) ||
   !['pending', 'accepted', 'rejected'].includes(suggestion.status) ||
-  typeof suggestion.summary !== 'string' ||
+  !isString(suggestion.summary) ||
   !Array.isArray(suggestion.changes) ||
   suggestion.changes.length > 50_000;
 
 const invalidCell = (change: SuggestedCell, maxCellLength: number) =>
   !change ||
-  typeof change.sheetId !== 'string' ||
+  !isString(change.sheetId) ||
   !parseSpreadsheetAddress(change.address) ||
   !validInput(change.before, maxCellLength) ||
   !validInput(change.after, maxCellLength) ||
-  (change.beforeStyle !== undefined && typeof change.beforeStyle !== 'string') ||
-  (change.afterStyle !== undefined && typeof change.afterStyle !== 'string');
+  (change.beforeStyle !== undefined && !isString(change.beforeStyle)) ||
+  (change.afterStyle !== undefined && !isString(change.afterStyle));
 
 /** Canonical inputs must be valid numbers that override no formula. */
 function checkInputValues(change: SuggestedCell, maxIntegerDigits: number) {
@@ -130,7 +131,7 @@ function checkInputValues(change: SuggestedCell, maxIntegerDigits: number) {
     if (change[field] === undefined) continue;
     assertNumericValue(change[field], maxIntegerDigits);
     const input = field === 'beforeInputValue' ? change.before : change.after;
-    if (typeof input === 'string' && input.trimStart().startsWith('='))
+    if (isString(input) && input.trimStart().startsWith('='))
       throw new TypeError('A suggested canonical input cannot override a formula.');
   }
 }
@@ -150,7 +151,7 @@ function checkStructure(
   if (!operation) return;
   const { change } = operation;
   if (
-    typeof operation.sheetId !== 'string' ||
+    !isString(operation.sheetId) ||
     !change ||
     !['row', 'column'].includes(change.axis) ||
     !['insert', 'delete'].includes(change.kind) ||

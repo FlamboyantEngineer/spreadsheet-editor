@@ -39,7 +39,7 @@ function mergeCell(current: AuthoredCellState, change: WorkbookCellChange, path:
   const { before, after } = change;
   if (!sameInput(before, after) && !sameInput(current, before) && !sameInput(current, after))
     throw new WorkbookOperationConflict(path);
-  return delta(current, change, path) as AuthoredCellState;
+  return delta(current, change, path);
 }
 
 export function applyCells(

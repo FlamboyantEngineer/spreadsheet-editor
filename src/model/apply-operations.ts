@@ -1,3 +1,4 @@
+import { isString } from './decoding.js';
 import { createWorkbookEntityId, type WorkbookIdFactory, worksheetExtent } from './extent.js';
 import { checkDeletedLines } from './line-conflicts.js';
 import { applyWorkbookOperations } from './operation-apply.js';
@@ -13,8 +14,8 @@ export { applyWorkbookOperations } from './operation-apply.js';
 export { WorkbookOperationConflict } from './operation-delta.js';
 
 type Transaction = WorkbookChangeContext;
-const formulaInput = (value: unknown) =>
-  typeof value === 'string' && value.trimStart().startsWith('=');
+const formulaInput = (value: unknown): value is string =>
+  isString(value) && value.trimStart().startsWith('=');
 
 /** An operation whose cells or suggestions hold sheet references. */
 const referential = (operation: WorkbookOperation) =>

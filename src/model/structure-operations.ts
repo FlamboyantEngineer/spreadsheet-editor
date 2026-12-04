@@ -1,4 +1,5 @@
 import { authoredAddresses, authoredCellState } from './cell-operations.js';
+import { isString } from './decoding.js';
 import {
   createWorkbookEntityId,
   materializeWorksheetExtent,
@@ -151,13 +152,13 @@ function survivingChanges(
   const changes: WorkbookCellChange[] = [];
   previousSheet.data.forEach((row, y) =>
     row.forEach((value, x) => {
-      if (typeof value !== 'string' || !value.trimStart().startsWith('=')) return;
+      if (!isString(value) || !value.trimStart().startsWith('=')) return;
       const address = formatSpreadsheetAddress(x, y);
       const destination = previousSheet.id === target.id ? moveAddress(address, change) : address;
       if (destination === null) return;
       const { x: nextX, y: nextY } = requireDefined(parseSpreadsheetAddress(destination));
       const rewritten = currentSheet.data[nextY]?.[nextX];
-      if (typeof rewritten !== 'string' || rewritten === value) return;
+      if (!isString(rewritten) || rewritten === value) return;
       const inverseBaselineValue = rewriteStructureReferences(rewritten, inverse, {
         currentSheet: currentSheet.name,
         targetSheet: target.name,

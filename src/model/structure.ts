@@ -1,3 +1,4 @@
+import { isString } from './decoding.js';
 import { createWorkbookEntityId, type WorksheetExtent, worksheetExtent } from './extent.js';
 import {
   interval,
@@ -72,7 +73,7 @@ function invalidIds(ids: readonly string[], change: StructureChange, existing?: 
   if (change.kind !== 'insert' || ids.length !== change.count) return true;
   const inserted = new Set(ids);
   return (
-    ids.some((id) => typeof id !== 'string' || !id || id.length > 256) ||
+    ids.some((id) => !isString(id) || !id || id.length > 256) ||
     inserted.size !== ids.length ||
     (existing?.some((id) => inserted.has(id)) ?? false)
   );
@@ -159,7 +160,7 @@ function followChange(next: Workbook, sheet: Worksheet, change: StructureChange)
   next.worksheets.forEach((current) =>
     current.data.forEach((row) =>
       row.forEach((value, index) => {
-        if (typeof value === 'string') row[index] = rewrite(value, current.name);
+        if (isString(value)) row[index] = rewrite(value, current.name);
       }),
     ),
   );
@@ -226,12 +227,12 @@ function rewriteFormulas(workbook: Workbook, rewrite: (formula: string) => strin
   for (const sheet of workbook.worksheets)
     for (const row of sheet.data)
       row.forEach((value, index) => {
-        if (typeof value === 'string') row[index] = rewrite(value);
+        if (isString(value)) row[index] = rewrite(value);
       });
   const changes = (workbook.suggestions ?? []).flatMap((item) => item.changes);
   for (const cell of changes)
     for (const field of ['before', 'after'] as const)
-      if (typeof cell[field] === 'string') cell[field] = rewrite(cell[field]);
+      if (isString(cell[field])) cell[field] = rewrite(cell[field]);
 }
 
 export function deleteWorksheet(workbook: Workbook, sheetId: string): Workbook {
