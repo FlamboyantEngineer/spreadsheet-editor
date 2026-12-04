@@ -6,9 +6,12 @@
 
 The pilot mutates `src/model/formula-references.ts`: rewriting references when a formula is copied or rows and columns are inserted or deleted. Only that file is mutated; tests, fixtures and dependencies never are. Stryker works in `.stryker-tmp/` and writes `reports/mutation/index.html` and `mutation.json`; both are ignored by Git and the linters.
 
-The first run (2026-12-04, dev `43abfb2`, Node 22, two workers) scored **81.73**: 255 mutants killed, 53 survived, 4 not covered by any test, in 4 minutes 15 seconds. The floor is `thresholds.break` in `stryker.config.mjs`, now 78: a lower score exits non-zero. `high` and `low` only color the report.
+The first run (2026-12-04, dev `43abfb2`) scored 81.73: 255 mutants killed, 53 survived, 4 not covered. The survivors pointed at untested behaviour: ranges written bottom-up, deletions that cut into a range, references pushed onto or past the last row or column, whole-line references, qualified references deleted to `#REF!`, text that is not a formula, and multi-letter or multi-digit cells. Tests for each (`src/model/formula-references.test.ts`, "reference rewriting at the edges of the grid") raised the score to **95.19**: 297 killed, 14 survived, 1 not covered, in about 2.5 minutes. The floor is `thresholds.break` in `stryker.config.mjs`, 78: a lower score exits non-zero. `high` and `low` only color the report.
 
-A surviving mutant names a behaviour no test pins down. For example, changing `after > lastIndex(kind)` to `after >= lastIndex(kind)` in `translateFormulaReferences` survives: no test copies a relative reference so that it lands exactly on the last row (row 1,048,576) or column (`XFD`), where the reference must stay valid instead of becoming `#REF!`. A test that copies `=A1` down 1,048,575 rows and expects `=A1048576` would kill it.
+The 15 left (14 survived, 1 not covered) cannot change behaviour, so no test can kill them:
+
+- Equivalent mutants. `start >= end` (line 21), `a > change.index` (32) and `b >= last` (33) give the same interval at the boundary they move. `reference !== rewritten` replaced by `true` (124) is implied by the case-insensitive comparison beside it. `'row'` replaced by `''` (170, 172) takes the same row path.
+- Unreachable input. The tokenizer only hands over complete, in-grid cell, column and row references, so the `^` and `$` anchors of the cell and column patterns (66, 94, 169), `firstCell || lastCell` (93), the null column check (159) and the `$` of a moving anchored axis (164, not covered: anchored axes never move) see no input that tells them apart.
 
 To widen the scope, add files to `mutate` once their tests are deterministic, measure, and set the floor from the measured score. Changing the scope, thresholds or runner settings changes the mutation policy and forces a fresh run.
 

@@ -6,7 +6,7 @@
 
 Oxlint 1.96 runs type-aware through `tsrs`, with the [Cloudflare preset](https://github.com/cloudflare/oxlint-config) 0.2.0 as its base. The preset is the one [anti-slop](https://github.com/dmmulroy/anti-slop) recommends, and it already carries most anti-slop rules as `quality/*`. The anti-slop rules it lacks come from the plugin vendored in `tools/oxlint/anti-slop/` ([UPSTREAM.md](../tools/oxlint/anti-slop/UPSTREAM.md) records the commit and license). It needs Node 22.18 or later to load the TypeScript configuration; `.nvmrc` selects Node 22.
 
-Oxlint lints hand-written source, tests, labs and scripts. It skips generated output (`dist/`, `labs/build/`, reports, `.stryker-tmp/`), the vendored plugin, `examples/` (type-checked by `npm run check:package`) and agent tooling directories.
+Oxlint lints hand-written source, tests, labs and scripts. It skips generated output (`dist/`, `labs/build/`, reports, `.stryker-tmp/`), the vendored plugin, `examples/` and `scripts/fixtures/` (both type-checked against the built package by `npm run check:package`; before a build their imports do not resolve, so their findings would change with `dist/`) and agent tooling directories.
 
 ### Who owns each anti-slop rule
 

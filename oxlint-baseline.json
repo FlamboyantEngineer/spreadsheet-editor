@@ -60,12 +60,6 @@
     "scripts/check-package.mjs": {
       "anti-slop(no-runtime-typeof)": 4
     },
-    "scripts/fixtures/public-host.tsx": {
-      "typescript(no-unsafe-assignment)": 31,
-      "typescript(no-unsafe-call)": 28,
-      "typescript(no-unsafe-member-access)": 32,
-      "typescript(no-unsafe-return)": 3
-    },
     "scripts/labs.mjs": {
       "quality(no-conditional-empty-object-spread)": 1,
       "unicorn(consistent-function-scoping)": 1

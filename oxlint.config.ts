@@ -161,7 +161,10 @@ export default defineConfig({
     'reports/**',
     '.stryker-tmp/**',
     // Type-checked against the built package by `npm run check:package`, as in eslint.config.js.
+    // Before a build their package imports do not resolve, so their findings would depend on
+    // whether `dist/` exists.
     'examples/**',
+    'scripts/fixtures/**',
     // Vendored tooling keeps its upstream form (tools/oxlint/anti-slop/UPSTREAM.md).
     'tools/oxlint/anti-slop/**',
     // Agent tooling directories, never library source.
