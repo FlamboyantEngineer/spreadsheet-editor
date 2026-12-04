@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { deferred } from '../model/deferred.js';
 import type { WorkbookChangeContext } from '../model/operations.js';
 import { requireDefined } from '../model/require-defined.js';
 import { createWorkbook, type Workbook } from '../model/workbook.js';
@@ -33,6 +34,19 @@ function heldStore(inner: WorkbookStoreAdapter) {
   return { store, held };
 }
 
+/** A stored replica of the workbook at `sequence`. */
+function replica(sequence: number) {
+  return {
+    ok: true as const,
+    value: {
+      id: 'book',
+      revision: 'r' + sequence,
+      sequence,
+      content: createWorkbook([[sequence]]),
+    },
+  };
+}
+
 function host() {
   return createMemoryHost({ workbooks: { book: createWorkbook([['0']]) } });
 }
@@ -44,23 +58,12 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
     'retains a newer %s read overtaken by a local edit before the next discard',
     async (source) => {
       const memory = host();
-      const replica = (sequence: number) => ({
-        ok: true as const,
-        value: {
-          id: 'book',
-          revision: 'r' + sequence,
-          sequence,
-          content: createWorkbook([[sequence]]),
-        },
-      });
-      let release = () => {};
-      const held = new Promise<ReturnType<typeof replica>>((resolve) => {
-        release = () => resolve(replica(5));
-      });
+      const { promise: held, resolve: resolveHeld } = deferred<ReturnType<typeof replica>>();
+      const release = () => resolveHeld(replica(5));
       const load = vi.fn<WorkbookStoreAdapter['load']>().mockResolvedValue(replica(2));
       if (source === 'opening') load.mockReturnValueOnce(held);
       else load.mockResolvedValueOnce(replica(1)).mockReturnValueOnce(held);
-      let notify = (_state: SavedState) => {};
+      let notify: ((state: SavedState) => void) | undefined;
       const session = createWorkbookSession({
         workbookId: 'book',
         autosaveDelay: Infinity,
@@ -78,7 +81,7 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
         if (source === 'opening') await session.takeStored();
         else {
           await session.ready;
-          if (source === 'notification') notify({ revision: 'r2', sequence: 2 });
+          if (source === 'notification') requireDefined(notify)({ revision: 'r2', sequence: 2 });
           else
             observing = session.takeStored().then(
               () => expect.unreachable('a changed stored workbook rejects'),
@@ -217,10 +220,7 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
       content: createWorkbook([['second']]),
     });
     const second = await memory.workbooks.load('book');
-    let release = () => {};
-    const opening = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: opening, resolve: release } = deferred<void>();
     const load = vi
       .fn(memory.workbooks.load)
       .mockImplementationOnce(async () => {
@@ -292,10 +292,7 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
   });
   it('settles opening on close even if the store ignores cancellation', async () => {
     const memory = host();
-    let release = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: held, resolve: release } = deferred<void>();
     const session = createWorkbookSession({
       workbookId: 'book',
       workbooks: {
@@ -322,10 +319,7 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
   });
   it('retires an opening recovery read when Take Stored clears the draft', async () => {
     const memory = host();
-    let release = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: held, resolve: release } = deferred<void>();
     await memory.drafts.put('book', {
       content: createWorkbook([['obsolete']]),
       baseRevision: 'r1',
@@ -355,10 +349,7 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
   });
   it('an opening load cannot roll back a newer Take Stored revision', async () => {
     const memory = host();
-    let release = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: held, resolve: release } = deferred<void>();
     const load = vi.fn<WorkbookStoreAdapter['load']>(async (id) => {
       const result = await memory.workbooks.load(id);
       if (load.mock.calls.length === 1) await held;
@@ -394,14 +385,10 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
       content: createWorkbook([['newer']]),
     });
     const newer = await memory.workbooks.load('book');
-    let finishOpening = () => {},
-      finishExplicit = () => {};
-    const opening = new Promise<typeof newer>((resolve) => {
-      finishOpening = () => resolve(newer);
-    });
-    const explicit = new Promise<typeof older>((resolve) => {
-      finishExplicit = () => resolve(older);
-    });
+    const { promise: opening, resolve: resolveOpening } = deferred<typeof newer>();
+    const { promise: explicit, resolve: resolveExplicit } = deferred<typeof older>();
+    const finishOpening = () => resolveOpening(newer);
+    const finishExplicit = () => resolveExplicit(older);
     const load = vi
       .fn<WorkbookStoreAdapter['load']>()
       .mockReturnValueOnce(opening)
@@ -460,10 +447,7 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
   );
   it('shares a pending reload across a burst of saved revisions and catches up to the latest', async () => {
     const memory = host();
-    let release = () => {};
-    const pending = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: pending, resolve: release } = deferred<void>();
     const load = vi.fn<WorkbookStoreAdapter['load']>(async (id, signal) => {
       const value = await memory.workbooks.load(id, signal);
       await pending;
@@ -499,10 +483,7 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
       baseRevision: 'r1',
       savedAt: '2026-11-29T10:00:00Z',
     });
-    let release = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: held, resolve: release } = deferred<void>();
     const load: WorkbookStoreAdapter['load'] = async (id) => {
       const answer = await memory.workbooks.load(id);
       await held;
@@ -642,11 +623,9 @@ describe('SE-SESSION-1.2: causal save coverage', () => {
   it('never applies a save receipt after closing between asynchronous continuations', async () => {
     for (let turns = 0; turns < 8; turns++) {
       const memory = host();
-      let answerSave = () => {};
-      const save: WorkbookStoreAdapter['save'] = () =>
-        new Promise((resolve) => {
-          answerSave = () => resolve({ ok: true, value: { revision: 'r2', sequence: 2 } });
-        });
+      const saving = deferred<HostResult<SavedState>>();
+      const save: WorkbookStoreAdapter['save'] = () => saving.promise;
+      const answerSave = () => saving.resolve({ ok: true, value: { revision: 'r2', sequence: 2 } });
       const session = createWorkbookSession({
         workbooks: { load: memory.workbooks.load, save },
         workbookId: 'book',
@@ -698,10 +677,7 @@ describe('SE-SESSION-1.2: causal save coverage', () => {
   });
   it('shows a newer save announced while Take Stored was loading the previous revision', async () => {
     const memory = host();
-    let release = () => {};
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: held, resolve: release } = deferred<void>();
     const load = vi.fn<WorkbookStoreAdapter['load']>(async (id, signal) => {
       const value = await memory.workbooks.load(id, signal);
       if (load.mock.calls.length === 2) await held;
@@ -1347,10 +1323,7 @@ describe('SE-SESSION-1.3: drafts across a reload', () => {
     const memory = createMemoryHost({
       workbooks: { book: createWorkbook(), other: createWorkbook() },
     });
-    let release = () => {};
-    const blocked = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const { promise: blocked, resolve: release } = deferred<void>();
     const put = vi.fn<typeof memory.drafts.put>(async (id, draft) => {
       const result = await memory.drafts.put(id, draft);
       await blocked;

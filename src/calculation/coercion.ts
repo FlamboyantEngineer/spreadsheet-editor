@@ -12,11 +12,11 @@ export interface Coercion {
   readonly zero: NumericValue;
   readonly one: NumericValue;
   scalar(value: Value): CellValue;
-  checked(value: CellValue): Exclude<CellValue, ErrorValue>;
+  checked: (value: CellValue) => Exclude<CellValue, ErrorValue>;
   numeric(value: Value): NumericValue;
-  truth(value: Value): boolean;
-  compare(a: CellValue, b: CellValue): number;
-  text(value: Value): string;
+  truth: (value: Value) => boolean;
+  compare: (a: CellValue, b: CellValue) => number;
+  text: (value: Value) => string;
   flattened(values: readonly Value[]): CellValue[];
 }
 

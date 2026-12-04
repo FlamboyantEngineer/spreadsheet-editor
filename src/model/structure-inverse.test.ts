@@ -96,6 +96,17 @@ const cases: [
   ],
 ];
 
+// A rename's inverse renames back and restores the formulas the rename rewrote. A formula
+// written after the rename is not in its operations, so the transaction layer rejects the
+// stale inverse instead of leaving that formula pointing at a missing worksheet.
+const renamedThenReferenced = () => {
+  const initial = rich();
+  const renamed = sheetChange(initial, renameWorksheet(initial, 'sheet-1', 'Data'));
+  const withFormula = copyWorkbook(renamed.workbook);
+  withFormula.worksheets[1].data[0][1] = '=Data!B2';
+  return { renamed, withFormula, inverse: invertWorkbookOperations(renamed.operations) };
+};
+
 describe('SE-HOST-5.1: structure operations and their inverses', () => {
   it('undoes successive line commands and later cell edits in their own coordinate frames', () => {
     const before = rich();
@@ -191,16 +202,6 @@ describe('SE-HOST-5.1: structure operations and their inverses', () => {
     expect(applyWorkbookOperations(initial, redo)).toStrictEqual(changed.workbook);
   });
 
-  // A rename's inverse renames back and restores the formulas the rename rewrote. A formula
-  // written after the rename is not in its operations, so the transaction layer rejects the
-  // stale inverse instead of leaving that formula pointing at a missing worksheet.
-  const renamedThenReferenced = () => {
-    const initial = rich();
-    const renamed = sheetChange(initial, renameWorksheet(initial, 'sheet-1', 'Data'));
-    const withFormula = copyWorkbook(renamed.workbook);
-    withFormula.worksheets[1].data[0][1] = '=Data!B2';
-    return { renamed, withFormula, inverse: invertWorkbookOperations(renamed.operations) };
-  };
   it('rejects a rename inverse after a formula names the new worksheet', () => {
     const { renamed, withFormula, inverse } = renamedThenReferenced();
     expect(() =>

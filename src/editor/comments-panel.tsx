@@ -87,7 +87,7 @@ function CommentList({
   editor: e,
   filter,
   setFilter,
-}: EditorProps & { filter: string; setFilter(value: string): void }) {
+}: EditorProps & { filter: string; setFilter: (value: string) => void }) {
   const conversations = conversationsOf(e, filter);
   return (
     <div className="se-comments" aria-label="Workbook comments">

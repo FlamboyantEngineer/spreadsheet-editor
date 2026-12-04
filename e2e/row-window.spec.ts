@@ -1,6 +1,12 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { requireDefined } from '../src/model/require-defined.js';
 
+/** The computed font size of `cell`. */
+const fontSize = (cell: Locator) => cell.evaluate((element) => getComputedStyle(element).fontSize);
+
+/** The left edge of `cell` in the viewport. */
+const left = async (cell: Locator) => requireDefined(await cell.boundingBox()).x;
+
 test.use({ viewport: { width: 1440, height: 1000 } });
 
 const ROWS = 2_000;
@@ -99,8 +105,6 @@ test('SE-PERF-1.1: rows attached after a zoom change carry the zoomed text metri
   page,
 }) => {
   const editor = await openLarge(page);
-  const fontSize = (cell: Locator) =>
-    cell.evaluate((element) => getComputedStyle(element).fontSize);
   const near = editor.locator('td[data-x="3"][data-y="2"]');
   const base = Number.parseFloat(await fontSize(near));
   await editor
@@ -131,7 +135,6 @@ test('SE-PERF-1.1: frozen columns stay aligned through resize and viewport chang
     content.scrollLeft = 420;
     content.scrollTop = content.scrollHeight;
   });
-  const left = async (cell: Locator) => requireDefined(await cell.boundingBox()).x;
   await expect(last).toBeInViewport();
   const before = await left(secondHeader);
   await expect.poll(() => left(last)).toBeCloseTo(before, 0);

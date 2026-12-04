@@ -110,7 +110,7 @@ function RenameVersionForm({
 }: EditorProps & {
   version: WorkbookVersion;
   renaming: NonNullable<Renaming>;
-  setRenaming(next: Renaming): void;
+  setRenaming: (next: Renaming) => void;
 }) {
   return (
     <form
@@ -143,7 +143,7 @@ function VersionEntry({
   editor: e,
   version,
   setRenaming,
-}: EditorProps & { version: WorkbookVersion; setRenaming(next: Renaming): void }) {
+}: EditorProps & { version: WorkbookVersion; setRenaming: (next: Renaming) => void }) {
   return (
     <ContextMenuTrigger>
       <Button variant="ghost" content="parts">

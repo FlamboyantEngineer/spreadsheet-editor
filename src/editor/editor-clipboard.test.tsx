@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { createMemoryHost } from '../host/memory-host.js';
 import { createMemoryPresenceRoom } from '../host/memory-presence.js';
+import { deferred } from '../model/deferred.js';
 import { createWorkbook } from '../model/workbook.js';
 import type { SpreadsheetClipboardData } from './clipboard-payload.js';
 import { useSpreadsheetEditor } from './use-editor.js';
@@ -25,12 +26,9 @@ function richClipboard() {
   };
 }
 
+/** A clipboard read that answers when the test resolves it. */
 function heldRead() {
-  let resolve = (_text: string) => {};
-  const promise = new Promise<string>((finish) => {
-    resolve = finish;
-  });
-  return { promise, resolve };
+  return deferred<string>();
 }
 
 describe('SE-CHROME-3.1: native and host clipboard actions preserve ownership', () => {

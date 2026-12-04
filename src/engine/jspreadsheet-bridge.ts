@@ -95,6 +95,11 @@ function reportVendorCallbackError(callbackName: string, error: unknown): void {
   console.error(`[JSpreadsheetHost] vendor ${callbackName} callback threw`, error);
 }
 
+/** A caller's configuration entry that the vendor would call. */
+function isVendorCallback(value: unknown): value is JSpreadsheetVendorCallback {
+  return typeof value === 'function';
+}
+
 /** The vendor's arguments, cut or padded to the callback's own parameter count. */
 const fixedArguments = (args: readonly unknown[], arity: number) =>
   Array.from({ length: arity }, (_value, index) => args[index]);
@@ -106,9 +111,9 @@ const fixedArguments = (args: readonly unknown[], arity: number) =>
 function callerCallback(config: JSpreadsheetConfig, name: string, arity: number) {
   const handler = config[name];
   return (args: readonly unknown[]): void => {
-    if (typeof handler !== 'function') return;
+    if (!isVendorCallback(handler)) return;
     try {
-      (handler as JSpreadsheetVendorCallback)(...fixedArguments(args, arity));
+      handler(...fixedArguments(args, arity));
     } catch (error) {
       reportVendorCallbackError(name, error);
     }
@@ -120,17 +125,14 @@ function contextMenuCallback(options: JspreadsheetBridgeOptions) {
   const handler = options.config.contextMenu;
   return (...args: unknown[]): unknown => {
     const [, colIndex, rowIndex, event, items, , x, y] = fixedArguments(args, 8);
-    const target =
-      event && typeof event === 'object' && 'target' in event
-        ? (event as { target: unknown }).target
-        : null;
+    const target = event && typeof event === 'object' && 'target' in event ? event.target : null;
     options.dispatchContextMenuRequest(
       { x: safeCoord(colIndex ?? x), y: safeCoord(rowIndex ?? y) },
       rectFromElement(target),
     );
     if (typeof handler !== 'function') return items;
     try {
-      return (handler as JSpreadsheetVendorCallback)(...fixedArguments(args, 8));
+      return handler(...fixedArguments(args, 8));
     } catch (error) {
       reportVendorCallbackError('contextMenu', error);
       return items;
@@ -143,7 +145,7 @@ function createWorksheetCallback(config: JSpreadsheetConfig) {
   const handler = config.oncreateworksheet;
   return (...args: unknown[]): unknown => {
     try {
-      if (typeof handler === 'function') return (handler as JSpreadsheetVendorCallback)(...args);
+      if (typeof handler === 'function') return handler(...args);
     } catch (error) {
       reportVendorCallbackError('oncreateworksheet', error);
     }

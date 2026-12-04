@@ -15,6 +15,13 @@ const exact = (numerator: string, denominator = '1'): NumericValue => ({
   approximate: false,
 });
 
+/** The workbook's calculation and how long it took. */
+function time(workbook: Workbook) {
+  const started = performance.now(),
+    result = calculateWorkbook(workbook);
+  return { elapsed: performance.now() - started, result };
+}
+
 describe('SE-CALC-1.1: exact arithmetic', () => {
   it('reads a formula whose value is empty as empty, not as an error', () => {
     const [values] = calculateWorkbook(
@@ -274,11 +281,6 @@ describe('SE-4: evaluation cost does not depend on reading order', () => {
     const values = Array.from({ length: 9_999 }, (_, y) => [String(y + 1)]);
     const above = createWorkbook([['=SUM(A2:A10000)'], ...values]),
       below = createWorkbook([...values, ['=SUM(A1:A9999)']]);
-    const time = (workbook: Workbook) => {
-      const started = performance.now(),
-        result = calculateWorkbook(workbook);
-      return { elapsed: performance.now() - started, result };
-    };
     time(below);
     const first = time(below),
       second = time(above);

@@ -40,10 +40,7 @@ function lockFor(directory: string) {
 function healthyTree(directory: string) {
   const root = join(directory, 'healthy');
   const lock = lockFor(directory);
-  for (const [location, expected] of Object.entries(lock.packages) as [
-    string,
-    { version: string },
-  ][]) {
+  for (const [location, expected] of Object.entries<{ version: string }>(lock.packages)) {
     if (!location) continue;
     fakePackage(
       root,

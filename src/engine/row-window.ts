@@ -32,7 +32,7 @@ const MIN_WINDOWED_ROWS = 2 * INITIAL_ROWS;
 export const GRID_SPACER_CLASS = 'se-editor__grid-spacer';
 
 function rowElement(engine: JSpreadsheetWorksheetInstance, y: number) {
-  return engine.rows?.[y]?.element as HTMLTableRowElement | undefined;
+  return engine.rows?.[y]?.element;
 }
 
 function spacer(engine: JSpreadsheetWorksheetInstance): HTMLTableRowElement {
@@ -77,7 +77,7 @@ function widenForMerges(
   start: number,
   end: number,
 ): [number, number] {
-  const merges = engine.options?.mergeCells as Record<string, [number, number]> | undefined;
+  const merges = engine.options?.mergeCells;
   if (!merges) return [start, end];
   let changed = true;
   while (changed) {
@@ -334,7 +334,7 @@ export function revealGridRows(engine: JSpreadsheetWorksheetInstance, y1: number
 
 /** Run an engine rebuild so that it attaches only its first rows, as its lazy mode does. */
 export function withLazyRebuild<T>(engine: JSpreadsheetWorksheetInstance, rebuild: () => T): T {
-  const options = engine.options as { lazyLoading?: boolean } | undefined;
+  const options = engine.options;
   if (!options || !windows.has(engine)) return rebuild();
   options.lazyLoading = true;
   try {

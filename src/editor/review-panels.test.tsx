@@ -152,7 +152,7 @@ describe('SE-HOST-1.1: panel commands use accepted host capabilities', () => {
     const user = userEvent.setup();
     const workbook = { ...createWorkbook(), name: 'Initial title' };
     const { rerender } = render(<Panels value={workbook} />);
-    const title = screen.getByRole('textbox', { name: 'Workbook title' }) as HTMLInputElement;
+    const title = screen.getByRole<HTMLInputElement>('textbox', { name: 'Workbook title' });
     rerender(<Panels value={{ ...workbook, name: 'Remote title' }} />);
     expect(title.value).toBe('Remote title');
     await user.clear(title);
@@ -167,7 +167,7 @@ describe('SE-HOST-1.1: panel commands use accepted host capabilities', () => {
       throw new Error('Title change rejected');
     });
     render(<Panels defaultValue={createWorkbook()} onChange={onChange} />);
-    const title = screen.getByRole('textbox', { name: 'Workbook title' }) as HTMLInputElement;
+    const title = screen.getByRole<HTMLInputElement>('textbox', { name: 'Workbook title' });
     await user.clear(title);
     await user.type(title, 'Local draft');
     await user.click(screen.getByRole('button', { name: 'Update title' }));

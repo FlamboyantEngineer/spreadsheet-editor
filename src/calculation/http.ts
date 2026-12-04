@@ -1,3 +1,4 @@
+import { deferred } from '../model/deferred.js';
 import { assertWorkbook, DEFAULT_WORKBOOK_LIMITS, type Workbook } from '../model/workbook.js';
 import { calculateWorkbook, type CalculationOptions, type FormulaHost } from './evaluator.js';
 import { DEFAULT_INTEGER_DIGITS } from './integer-digits.js';
@@ -73,15 +74,13 @@ function releaseResponse(response: Response) {
 /** A host fetch may ignore the signal. Release its eventual response if the caller already left. */
 async function waitForResponse(request: Promise<Response>, signal?: AbortSignal) {
   if (!signal) return request;
-  let cancel = () => {};
-  const aborted = new Promise<never>((_resolve, reject) => {
-    cancel = () => reject(signal.reason);
-  });
+  const aborted = deferred<never>();
+  const cancel = () => aborted.reject(signal.reason);
   signal.addEventListener('abort', cancel, { once: true });
   if (signal.aborted) cancel();
   try {
     return await Promise.race([
-      aborted,
+      aborted.promise,
       request.then((response) => {
         if (signal.aborted) {
           releaseResponse(response);

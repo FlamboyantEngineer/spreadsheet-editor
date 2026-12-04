@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { deferred } from '../model/deferred.js';
 import { requireDefined } from '../model/require-defined.js';
 import { createWorkbook } from '../model/workbook.js';
 import { calculateWorkbook } from './evaluator.js';
@@ -15,8 +16,7 @@ describe('SE-CALC-3.1: interchangeable server calculation', () => {
   it('round-trips the exact browser result through JSON and the server handler', async () => {
     const workbook = createWorkbook([['1E-25', '=1-A1', '=1-B1', '=1/3', '=SQRT(2)']]);
     const server = createHttpCalculator('http://localhost/calculate', {
-      fetch: (async (url, init) =>
-        handleCalculationRequest(new Request(url, init))) as typeof fetch,
+      fetch: async (url, init) => handleCalculationRequest(new Request(url, init)),
     });
     expect(await server.calculate(workbook)).toEqual(calculateWorkbook(workbook));
   });
@@ -25,8 +25,7 @@ describe('SE-CALC-3.1: interchangeable server calculation', () => {
       ['=XFE1', '=SUM(A1048576:A1048577)', '="#N/A label"', '=IF(FALSE,1,)'],
     ]);
     const provider = createHttpCalculator('http://localhost/calculate', {
-      fetch: (async (url, init) =>
-        handleCalculationRequest(new Request(url, init))) as typeof fetch,
+      fetch: async (url, init) => handleCalculationRequest(new Request(url, init)),
     });
     const result = await provider.calculate(workbook);
     const invalidReference = { kind: 'error', code: '#REF!' };
@@ -48,11 +47,11 @@ describe('SE-CALC-3.1: interchangeable server calculation', () => {
     const controller = new AbortController();
     const provider = createHttpCalculator('http://localhost/calculate', {
       headers: { authorization: 'Bearer example' },
-      fetch: (async (_url, init) => {
+      fetch: async (_url, init) => {
         expect(new Headers(init?.headers).get('authorization')).toBe('Bearer example');
         expect(init?.signal).toBe(controller.signal);
         return new Response('', { status: 503 });
-      }) as typeof fetch,
+      },
     });
     await expect(provider.calculate(createWorkbook(), {}, controller.signal)).rejects.toThrow(
       '503',
@@ -60,11 +59,11 @@ describe('SE-CALC-3.1: interchangeable server calculation', () => {
   });
   it('rejects malformed and mismatched numeric responses', async () => {
     const provider = createHttpCalculator('http://localhost/calculate', {
-      fetch: (async () => Response.json({ requestId: 'bad', result: {} })) as typeof fetch,
+      fetch: async () => Response.json({ requestId: 'bad', result: {} }),
     });
     await expect(provider.calculate(createWorkbook())).rejects.toThrow('request id');
     const invalid = createHttpCalculator('http://localhost/calculate', {
-      fetch: (async () =>
+      fetch: async () =>
         Response.json({
           requestId: '1',
           result: {
@@ -78,7 +77,7 @@ describe('SE-CALC-3.1: interchangeable server calculation', () => {
               },
             ],
           },
-        })) as typeof fetch,
+        }),
     });
     await expect(invalid.calculate(createWorkbook())).rejects.toThrow('numeric');
   });
@@ -127,8 +126,7 @@ describe('SE-CALC-3.1: interchangeable server calculation', () => {
   it('has space for JSON framing even with a one-cell limit', async () => {
     const limits = { maxCells: 1 };
     const provider = createHttpCalculator('http://localhost/calculate', {
-      fetch: (async (url, init) =>
-        handleCalculationRequest(new Request(url, init), { limits })) as typeof fetch,
+      fetch: async (url, init) => handleCalculationRequest(new Request(url, init), { limits }),
     });
     const workbook = createWorkbook([['1']]);
     expect(await provider.calculate(workbook, limits)).toEqual(calculateWorkbook(workbook, limits));
@@ -141,8 +139,7 @@ describe('SE-CALC-3.1: interchangeable server calculation', () => {
       ),
     );
     const provider = createHttpCalculator('http://localhost/calculate', {
-      fetch: (async (url, init) =>
-        handleCalculationRequest(new Request(url, init))) as typeof fetch,
+      fetch: async (url, init) => handleCalculationRequest(new Request(url, init)),
     });
     const result = await provider.calculate(workbook);
     expect(result.worksheets[0].values[1_999][99]).toMatchObject({ numerator: '199999' });
@@ -225,16 +222,13 @@ it('SE-CALC-5.1: unsupported TEXT masks return typed errors that survive provide
 });
 
 it('SE-CALC-3.1: cancels a pending response-body read and rejects with the caller’s reason', async () => {
-  let pulled = () => {};
-  const reading = new Promise<void>((resolve) => {
-    pulled = resolve;
-  });
-  let finish = () => {};
+  const { promise: reading, resolve: pulled } = deferred<void>();
+  let source: ReadableStreamDefaultController<Uint8Array> | undefined;
   let cancelled = false;
   const body = new ReadableStream<Uint8Array>(
     {
       start(controller) {
-        finish = () => controller.close();
+        source = controller;
       },
       pull() {
         pulled();
@@ -260,7 +254,7 @@ it('SE-CALC-3.1: cancels a pending response-body read and rejects with the calle
   await new Promise<void>((resolve) => {
     setTimeout(resolve, 0);
   });
-  if (!cancelled) finish();
+  if (!cancelled) requireDefined(source).close();
   expect(await outcome).toBe(reason);
   expect(cancelled).toBe(true);
 });
@@ -281,10 +275,7 @@ it('SE-CALC-3.1: releases an unsuccessful response body and preserves its HTTP s
 });
 
 it('SE-CALC-3.1: aborts before headers and releases a response that arrives later', async () => {
-  let respond: (response: Response) => void = () => {};
-  const waiting = new Promise<Response>((resolve) => {
-    respond = resolve;
-  });
+  const { promise: waiting, resolve: respond } = deferred<Response>();
   const control = new AbortController();
   const reason = new Error('another request superseded this calculation');
   const provider = createHttpCalculator('https://example.test', { fetch: () => waiting });

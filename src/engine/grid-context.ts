@@ -72,11 +72,11 @@ export interface WorkbookGridProps {
   onDelete(axis: 'row' | 'column' | null): void;
   onEditDraft?(value: string | null): void;
   onNativeDraft?(draft: GridDraft | null): void;
-  onController(controller: GridController | null): void;
-  onContextMenu(coords: JSpreadsheetCellCoords, rect: JSpreadsheetAnchorRect): void;
+  onController: (controller: GridController | null) => void;
+  onContextMenu: (coords: JSpreadsheetCellCoords, rect: JSpreadsheetAnchorRect) => void;
   subscribeWindowBlur?: (callback: () => void) => () => void;
   onViewportChange?(): void;
-  onCommentRequest(coords: JSpreadsheetCellCoords): void;
+  onCommentRequest: (coords: JSpreadsheetCellCoords) => void;
   onChange(worksheet: Worksheet, change: WorksheetEdit): boolean | void;
   onSelectionChange(range: JSpreadsheetSelectionRange): void;
 }
@@ -152,7 +152,7 @@ export function useGridRefs(props: WorkbookGridProps, rendered: RenderedRefs): G
 export interface GridContext extends GridRefs {
   latest: RefObject<WorkbookGridProps>;
   /** The engine's worksheet, while it is mounted. */
-  worksheet(): JSpreadsheetWorksheetInstance | null;
+  worksheet: () => JSpreadsheetWorksheetInstance | null;
   scheduleReferences(): void;
   setRevision: Dispatch<SetStateAction<number>>;
   setPortals: Dispatch<SetStateAction<CellPortal[]>>;

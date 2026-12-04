@@ -68,9 +68,9 @@ export interface WorkbookSession {
   workbook(): Workbook | null;
   status(): WorkbookSessionStatus;
   draft(): WorkbookDraftOffer | null;
-  getSnapshot(): WorkbookSessionSnapshot;
+  getSnapshot: () => WorkbookSessionSnapshot;
   /** Calls `listener` whenever the workbook, the status or the draft offer changes. */
-  subscribe(listener: () => void): () => void;
+  subscribe: (listener: () => void) => () => void;
   /** Records an accepted local change: the editor's `onChange`. */
   change(next: Workbook, context: WorkbookChangeContext): void;
   /**

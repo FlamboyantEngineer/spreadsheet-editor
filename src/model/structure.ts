@@ -231,7 +231,7 @@ function rewriteFormulas(workbook: Workbook, rewrite: (formula: string) => strin
   const changes = (workbook.suggestions ?? []).flatMap((item) => item.changes);
   for (const cell of changes)
     for (const field of ['before', 'after'] as const)
-      if (typeof cell[field] === 'string') cell[field] = rewrite(cell[field] as string);
+      if (typeof cell[field] === 'string') cell[field] = rewrite(cell[field]);
 }
 
 export function deleteWorksheet(workbook: Workbook, sheetId: string): Workbook {

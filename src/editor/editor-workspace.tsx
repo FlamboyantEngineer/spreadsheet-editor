@@ -22,15 +22,15 @@ const WorkbookGrid = lazy(() =>
 interface ReferencePicking {
   picking: boolean;
   references: FormulaReferenceHighlight[];
-  onFormulaReference(range: string): void;
-  onEditStateChange(editing: boolean): void;
+  onFormulaReference: (range: string) => void;
+  onEditStateChange: (editing: boolean) => void;
 }
 
 interface GridProps {
   editor: SpreadsheetEditorController;
   picking: ReferencePicking;
-  onContextMenu(coords: JSpreadsheetCellCoords, rect: JSpreadsheetAnchorRect): void;
-  onViewportChange(): void;
+  onContextMenu: (coords: JSpreadsheetCellCoords, rect: JSpreadsheetAnchorRect) => void;
+  onViewportChange: () => void;
 }
 
 /** The active worksheet's grid, wired to the editor. Grids mounted after the first take focus. */

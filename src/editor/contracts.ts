@@ -99,8 +99,8 @@ interface EditorOptions {
   chrome?: SpreadsheetChrome;
   sessionKey?: string;
   initialCommentId?: string;
-  getCommentLink?(threadId: string): string;
-  events?: { subscribeWindowBlur(callback: () => void): () => void };
+  getCommentLink?: (threadId: string) => string;
+  events?: { subscribeWindowBlur: (callback: () => void) => () => void };
   features?: SpreadsheetFeatures;
   /**
    * The workbook's id in the host. It addresses the workbook in the host's adapters, and a new id

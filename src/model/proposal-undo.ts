@@ -32,6 +32,10 @@ function removedProposal(op: Annotation) {
   if (equal(otherThreads, op.after.comments ?? [])) return original;
 }
 
+/** Suggestion records without the lock the editor may add. */
+const records = (side: Annotation['before']) =>
+  side.suggestions?.map((item) => ({ ...item, withdrawalLocked: undefined }));
+
 /** Proposal creation can extend identities. The editor can also record monotonic participation evidence. */
 function companion(operation: WorkbookOperation) {
   if (operation.kind === 'lines') return operation.extentOnly && operation.action === 'delete';
@@ -40,8 +44,6 @@ function companion(operation: WorkbookOperation) {
     !equal(operation.before.comments, operation.after.comments)
   )
     return false;
-  const records = (side: Annotation['before']) =>
-    side.suggestions?.map((item) => ({ ...item, withdrawalLocked: undefined }));
   return equal(records(operation.before), records(operation.after));
 }
 
