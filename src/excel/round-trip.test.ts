@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { calculateWorkbook } from '../calculation/evaluator.js';
 import { createWorkbook } from '../model/workbook.js';
 import { convertXlsx } from './convert.js';
+import { loadXlsx } from './load-xlsx.js';
 import { exportXlsxWithReport } from './write.js';
 
 describe('SE-XLSX-1.1: authored cell kinds and sparse geometry', () => {
@@ -57,7 +58,7 @@ describe('SE-XLSX-1.1: authored cell kinds and sparse geometry', () => {
 
     const exported = await exportXlsxWithReport(imported.workbook, output);
     const opened = new ExcelJS.Workbook();
-    await opened.xlsx.load(exported.bytes as never);
+    await loadXlsx(opened, exported.bytes);
     expect(opened.worksheets[0].getCell('A1').value).toBe('00123');
     expect(opened.worksheets[0].getCell('B1').value).toBe('=1+1');
     expect(opened.worksheets[0].getCell('D1').value).toBe('3 kg');
@@ -108,7 +109,7 @@ describe('SE-XLSX-4.1: number masks and sparse formatting', () => {
     sheet.formats = { B5: { kind: 'currency', currency: 'EUR' } };
     const exported = await exportXlsxWithReport(workbook, calculateWorkbook(workbook));
     const opened = new ExcelJS.Workbook();
-    await opened.xlsx.load(exported.bytes as never);
+    await loadXlsx(opened, exported.bytes);
     const blank = opened.worksheets[0].getCell('B5');
     expect(blank.value).toBeNull();
     expect(blank.fill).toMatchObject({ fgColor: { argb: 'FFff0000' } });
@@ -188,7 +189,7 @@ it('SE-XLSX-1.1, SE-XLSX-2.1: retains indentation, combined decorations and repr
     calculateWorkbook(imported.workbook),
   );
   const opened = new ExcelJS.Workbook();
-  await opened.xlsx.load(output.bytes as never);
+  await loadXlsx(opened, output.bytes);
   const restored = opened.worksheets[0].getCell('B2');
   expect(restored.font).toMatchObject({ strike: true, underline: true });
   expect(restored.alignment.indent).toBe(2);
@@ -215,7 +216,7 @@ it('SE-XLSX-1.1: keeps explicitly empty inline text distinct from an unwritten c
   expect(result.worksheets[0].values[0]).toEqual(['', '', null, 'end']);
   const output = await exportXlsxWithReport(workbook, result);
   const opened = new ExcelJS.Workbook();
-  await opened.xlsx.load(output.bytes as never);
+  await loadXlsx(opened, output.bytes);
   expect(['A1', 'B1', 'C1'].map((address) => opened.worksheets[0].getCell(address).value)).toEqual([
     '',
     '',
@@ -294,7 +295,7 @@ it.each([false, true])(
 
     const exported = await exportXlsxWithReport(workbook, result);
     const opened = new ExcelJS.Workbook();
-    await opened.xlsx.load(exported.bytes as never);
+    await loadXlsx(opened, exported.bytes);
     expect(
       ['A1', 'B1', 'C1'].map((address) => opened.worksheets[0].getCell(address).value),
     ).toEqual(dates);

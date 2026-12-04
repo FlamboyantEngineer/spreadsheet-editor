@@ -1,3 +1,4 @@
+import { isObject } from '../model/decoding.js';
 import { requireDefined } from '../model/require-defined.js';
 import { formatSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
 import { copyWorkbook, type Workbook } from '../model/workbook.js';
@@ -31,8 +32,7 @@ export function immutableBaseline(workbook: Workbook): Workbook {
   while (pending.length) {
     const value = requireDefined(pending.pop());
     if (Object.isFrozen(value)) continue;
-    for (const child of Object.values(value))
-      if (child && typeof child === 'object') pending.push(child);
+    for (const child of Object.values(value)) if (isObject(child)) pending.push(child);
     Object.freeze(value);
   }
   return snapshot;

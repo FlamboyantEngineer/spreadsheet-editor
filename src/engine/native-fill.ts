@@ -1,6 +1,7 @@
 import { Decimal } from 'decimal.js';
 import { isFormula, isNumericInputText } from '../calculation/cell-evaluation.js';
 import { createArithmetic } from '../calculation/rational.js';
+import { isNumber, isString } from '../model/decoding.js';
 import { translateFormulaReferences } from '../model/formula-references.js';
 import { formatSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
 import type { CellInput, Worksheet } from '../model/workbook.js';
@@ -28,14 +29,13 @@ function filledValue(
 ): CellInput {
   if (isFormula(source)) return translateFormulaReferences(source, dx, dy);
   if (seriesValue === undefined || !dy || !source) return source;
-  if (typeof source !== 'number' && !(typeof source === 'string' && isNumericInputText(source)))
-    return source;
+  if (!isNumber(source) && !(isString(source) && isNumericInputText(source))) return source;
   const result = arithmetic.add(
     arithmetic.parse(String(source).trim()),
     arithmetic.parse(String(dy)),
   );
   if (
-    typeof seriesValue === 'number' &&
+    isNumber(seriesValue) &&
     Number.isFinite(seriesValue) &&
     arithmetic.compare(result, arithmetic.parse(String(seriesValue))) === 0
   )

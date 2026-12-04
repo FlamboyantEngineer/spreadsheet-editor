@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { calculateWorkbook } from '../calculation/evaluator.js';
 import { createWorkbook } from '../model/workbook.js';
 import { convertXlsx } from './convert.js';
+import { loadXlsx } from './load-xlsx.js';
 import { exportXlsxWithReport } from './write.js';
 
 it('SE-XLSX-1.1: phonetic guides retain the base text, following formulas, and row geometry', async () => {
@@ -38,7 +39,7 @@ it('SE-XLSX-2.1: control characters in formula source and captured text survive 
   ]);
   workbook.worksheets[0].style = { A1: 'font-weight: bold' };
   const { bytes } = await exportXlsxWithReport(workbook, calculateWorkbook(workbook));
-  const sheet = (await new ExcelJS.Workbook().xlsx.load(bytes as never)).worksheets[0];
+  const sheet = (await loadXlsx(new ExcelJS.Workbook(), bytes)).worksheets[0];
   expect(sheet.getCell('B1').formula).toBe('"' + value + '"');
   expect(sheet.getCell('B1').result).toBe(value);
   expect(sheet.getCell('C1').result).toBe(value);
@@ -85,7 +86,7 @@ it('SE-CHROME-1.1, SE-XLSX-2.1: repeated shorthand and permuted stroke tokens ke
     B1: 'border-top: 3px double #000; border: 1px solid #444; border-top: double 3px #090; border-right: .0px solid #000; border-left: -0px solid #fff',
   };
   const { bytes } = await exportXlsxWithReport(workbook, calculateWorkbook(workbook));
-  const sheet = (await new ExcelJS.Workbook().xlsx.load(bytes as never)).worksheets[0];
+  const sheet = (await loadXlsx(new ExcelJS.Workbook(), bytes)).worksheets[0];
   for (const edge of ['top', 'right', 'bottom', 'left'] as const)
     expect(sheet.getCell('A1').border[edge]).toMatchObject({
       style: 'mediumDashed',
@@ -139,7 +140,7 @@ it('SE-XLSX-2.1: reuses adjacent styles while preserving changes to either the C
     E1: { kind: 'number', decimals: 2 },
   };
   const { bytes } = await exportXlsxWithReport(workbook, calculateWorkbook(workbook));
-  const reopened = (await new ExcelJS.Workbook().xlsx.load(bytes as never)).worksheets[0];
+  const reopened = (await loadXlsx(new ExcelJS.Workbook(), bytes)).worksheets[0];
   expect(
     [1, 2, 3, 4, 5].map((col) => {
       const cell = reopened.getCell(1, col);

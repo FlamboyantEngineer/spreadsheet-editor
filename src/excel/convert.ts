@@ -11,6 +11,7 @@ import { hostFunctionMap, validateFormulaCapabilities } from './capabilities.js'
 import type { ExcelFormulaCapabilities, XlsxImport, XlsxReport } from './contracts.js';
 import { inspectXlsx, type XlsxLimits } from './guard.js';
 import { importCell, type ImportContext } from './import-cell.js';
+import { loadXlsx } from './load-xlsx.js';
 import { createNumberFormatReader } from './styles.js';
 import { createWarnings } from './warnings.js';
 import { workbookParts } from './workbook-parts.js';
@@ -192,7 +193,7 @@ export async function convertXlsx(
   const { paths, bytes: readerBytes } = workbookParts(bytes, { parts, worksheets }, warnings.warn);
   const document = new ExcelJS.Workbook();
   // ExcelJS otherwise replaces a hyperlinked formula with its cached display value.
-  await document.xlsx.load(readerBytes as never, { ignoreNodes: ['hyperlinks'] });
+  await loadXlsx(document, readerBytes, { ignoreNodes: ['hyperlinks'] });
   const workbook: Workbook = { schemaVersion: 1, worksheets: [] };
   const report: XlsxReport = {
     worksheets: 0,

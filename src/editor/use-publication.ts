@@ -9,6 +9,7 @@ import {
   orderedJson,
   pendingCalculationCells,
 } from '../calculation/publication.js';
+import { isObject, isString } from '../model/decoding.js';
 import { calculationFormats, worksheetCalculationExtent } from '../model/extent.js';
 import type { Workbook, Worksheet } from '../model/workbook.js';
 import type { CalculationMode } from './contracts.js';
@@ -131,7 +132,7 @@ const PRESENTATION_STATUSES = new Set(['resolved', 'stale', 'missing', 'error'])
 function assertPresentationEntry(entry: CellPresentationSnapshot['cells'][string]) {
   for (const field of PRESENTATION_TEXT_FIELDS) {
     const text = entry[field];
-    if (text !== undefined && (typeof text !== 'string' || text.length > 32_768))
+    if (text !== undefined && (!isString(text) || text.length > 32_768))
       throw new TypeError('Invalid cell presentation text.');
   }
   if (entry.status !== undefined && !PRESENTATION_STATUSES.has(entry.status))
@@ -145,7 +146,7 @@ export function acceptedPresentation(
   { inputKey, revision }: { inputKey: string; revision: number },
 ): CellPresentationSnapshot | undefined {
   if (!value || value.inputKey !== inputKey || value.revision !== revision) return undefined;
-  if (!value.cells || typeof value.cells !== 'object' || Object.keys(value.cells).length > 250_000)
+  if (!isObject(value.cells) || Object.keys(value.cells).length > 250_000)
     throw new TypeError('Invalid cell presentation map.');
   for (const entry of Object.values(value.cells)) assertPresentationEntry(entry);
   return value;

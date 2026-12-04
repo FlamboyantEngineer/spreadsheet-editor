@@ -4,6 +4,7 @@ import type { CalculationResult } from '../calculation/evaluator.js';
 import { formatCellValue } from '../calculation/format.js';
 import { assertCalculationResult } from '../calculation/http.js';
 import { type CellValue, isNumeric } from '../calculation/values.js';
+import { isString } from '../model/decoding.js';
 import { parseCellStyle } from '../model/editing.js';
 import { requireDefined } from '../model/require-defined.js';
 import type { CellFormat } from '../model/review.js';
@@ -90,7 +91,7 @@ function metadataLosses(context: ExportContext, target: ExportCell) {
 /** Quantities become stored text, formulas keep their frozen results, other values export as-is. */
 function writeContent(context: ExportContext, target: ExportCell, input: unknown) {
   const { cell, value, format, location } = target;
-  const raw = typeof input === 'string' ? input : null;
+  const raw = isString(input) ? input : null;
   const formula = raw?.trimStart().startsWith('=') ? raw : null;
   if (formula) context.report.formulas++;
   if (isNumeric(value) && (format?.kind === 'unit' || value.dimension || value.quantityKind)) {
@@ -157,7 +158,7 @@ function writeCell(
   metadataLosses(context, target);
   writeContent(context, target, input);
   const { cell } = target;
-  if (typeof cell.value === 'string') {
+  if (isString(cell.value)) {
     const problem = excelTextProblem(cell.value);
     if (problem) throw new RangeError(`${location}: ${problem}`);
     cell.value = encodeSharedText(cell.value);

@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { expect, it } from 'vitest';
 import { calculateWorkbook } from '../calculation/evaluator.js';
 import { createWorkbook } from '../model/workbook.js';
+import { loadXlsx } from './load-xlsx.js';
 import { exportXlsxWithReport } from './write.js';
 
 it('SE-XLSX-2.1: omits unrepresentable cached text and retains the author’s formula', async () => {
@@ -16,7 +17,7 @@ it('SE-XLSX-2.1: omits unrepresentable cached text and retains the author’s fo
 
   const { bytes, report } = await exportXlsxWithReport(workbook, result);
   const document = new ExcelJS.Workbook();
-  await document.xlsx.load(bytes as never);
+  await loadXlsx(document, bytes);
   const sheet = document.worksheets[0];
   expect(sheet.getCell('A1').formula).toBe(formula.slice(1));
   expect(sheet.getCell('A1').result).toBeUndefined();
@@ -50,7 +51,7 @@ it('SE-XLSX-3.1: reports an unrepresentable rich result separately from formula 
     },
   });
   const document = new ExcelJS.Workbook();
-  await document.xlsx.load(bytes as never);
+  await loadXlsx(document, bytes);
   expect(document.worksheets[0].getCell('A1').value).toBe('=RICH()');
   expect(document.worksheets[0].getCell('B1').value).toBe('=PLAIN()');
   expect(report.warnings).toEqual([
@@ -95,7 +96,7 @@ it('SE-XLSX-4.1: applies Excel precision and magnitude limits to stored numbers 
   ]);
   const { bytes, report } = await exportXlsxWithReport(workbook, calculateWorkbook(workbook));
   const document = new ExcelJS.Workbook();
-  await document.xlsx.load(bytes as never);
+  await loadXlsx(document, bytes);
   const sheet = document.worksheets[0];
   expect(sheet.getCell('A1').value).toBe(123456789012345);
   expect(sheet.getCell('B1').value).toBe('1234567890123456');
