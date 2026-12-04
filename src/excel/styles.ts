@@ -167,7 +167,7 @@ function numericDisplayLoss(pattern: string, format: CellFormat | null): boolean
 }
 
 /** An imported number format, and whether the editor's format loses part of Excel's. */
-export interface ImportedNumberFormat {
+interface ImportedNumberFormat {
   format: CellFormat | null;
   lossy: boolean;
 }
