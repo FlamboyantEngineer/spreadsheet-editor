@@ -1,6 +1,12 @@
 import { requireDefined } from '../model/require-defined.js';
 import { assertWorkbook, type Workbook } from '../model/workbook.js';
-import type { HostError, SavedState, StoredWorkbook, WorkbookVersion } from './adapters.js';
+import type {
+  HostError,
+  HostResult,
+  SavedState,
+  StoredWorkbook,
+  WorkbookVersion,
+} from './adapters.js';
 import { notifyRegistered } from './subscriptions.js';
 
 /** Requests the memory controls can make fail. */
@@ -15,7 +21,7 @@ interface Entry {
   changed: Set<() => void>;
 }
 
-export const notFound = (what: string): { ok: false; error: HostError } => ({
+export const notFound = (what: string): HostResult<never> => ({
   ok: false,
   error: { kind: 'not-found', message: `No ${what}.` },
 });

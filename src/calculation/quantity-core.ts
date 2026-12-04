@@ -1,3 +1,4 @@
+import { ownEntry } from '../model/own-entry.js';
 import { UNIT_DEFINITIONS, type UnitConversionDefinition } from './unit-catalog.js';
 import {
   CalculationError,
@@ -8,7 +9,7 @@ import {
 
 export type Dimension = readonly [number, number, number, number, number, number, number];
 export const none: Dimension = [0, 0, 0, 0, 0, 0, 0];
-export const dimensions: Record<string, Dimension> = {
+export const dimensions = {
   length: [1, 0, 0, 0, 0, 0, 0],
   mass: [0, 1, 0, 0, 0, 0, 0],
   time: [0, 0, 1, 0, 0, 0, 0],
@@ -31,8 +32,8 @@ export const dimensions: Record<string, Dimension> = {
   information: none,
   dimensionless: none,
   ratio: none,
-};
-const baseDimensions: Record<string, Dimension> = {
+} satisfies Record<string, Dimension>;
+const baseDimensions = {
   m: dimensions.length,
   kg: dimensions.mass,
   s: dimensions.time,
@@ -52,13 +53,13 @@ const baseDimensions: Record<string, Dimension> = {
   ohm: [2, 1, -3, -2, 0, 0, 0],
   F: [-2, -1, 4, 2, 0, 0, 0],
   H: [2, 1, -2, -2, 0, 0, 0],
-};
+} satisfies Record<string, Dimension>;
 
 export interface Definition {
   conversion: Readonly<UnitConversionDefinition>;
   quantityKind?: string;
 }
-function categoryKind(category: string): { quantityKind?: string } {
+function categoryKind(category: string): Pick<Definition, 'quantityKind'> {
   if (['energy', 'frequency', 'angle'].includes(category)) return { quantityKind: category };
   return category === 'dataStorage' ? { quantityKind: 'information' } : {};
 }
@@ -177,7 +178,7 @@ export function canonicalDimension(expression: string): Dimension {
       continue;
     }
     const match = /^([\p{L}]+)(?:\^(-?\d+))?$/u.exec(token);
-    const base = match && baseDimensions[match[1]];
+    const base = match && ownEntry(baseDimensions, match[1]);
     if (!match || !base) throw new CalculationError('#VALUE!');
     const exponent = Number(match[2] ?? 1) * sign;
     result = result.map((n, i) => n + base[i] * exponent) as unknown as Dimension;

@@ -1,11 +1,13 @@
 import type ExcelJS from 'exceljs';
 import { validateNumberFormat } from '../calculation/cell-format.js';
 import { resolveUnit } from '../calculation/units.js';
+import type { CellStyleProperties } from '../model/cell-styles.js';
+import { ownEntry } from '../model/own-entry.js';
 import type { CellFormat } from '../model/review.js';
 import { borderStroke, exportBorders, SIDES } from './borders.js';
 import { argb, excelColor, type WorkbookColors } from './colors.js';
 
-const LOCALE_IDS: Record<string, string> = {
+const LOCALE_IDS = {
   'en-US': '409',
   'de-DE': '407',
   'en-GB': '809',
@@ -22,8 +24,11 @@ const LOCALE_IDS: Record<string, string> = {
   'da-DK': '406',
   'fi-FI': '40B',
   'nb-NO': '414',
-};
-const SYMBOL_CURRENCIES: Record<string, string> = { $: 'USD', '€': 'EUR', '£': 'GBP', '¥': 'JPY' };
+} satisfies Record<string, string>;
+const SYMBOL_CURRENCIES = { $: 'USD', '€': 'EUR', '£': 'GBP', '¥': 'JPY' } satisfies Record<
+  string,
+  string
+>;
 
 const LOCALES_BY_ID = new Map(Object.entries(LOCALE_IDS).map(([locale, id]) => [id, locale]));
 const IDS_BY_LOCALE = new Map(
@@ -31,7 +36,7 @@ const IDS_BY_LOCALE = new Map(
 );
 function supportedCurrency(symbol: string) {
   if (!symbol) return;
-  const currency = SYMBOL_CURRENCIES[symbol] ?? symbol.toUpperCase();
+  const currency = ownEntry(SYMBOL_CURRENCIES, symbol) ?? symbol.toUpperCase();
   try {
     validateNumberFormat(undefined, currency);
     return currency;
@@ -66,7 +71,8 @@ function unitFormat(suffix: string | undefined, decimals: number): CellFormat | 
 }
 
 /** The currency a body's symbol names: euro, pound or yen, else dollar. */
-const symbolCurrency = (body: string) => SYMBOL_CURRENCIES[/[$€£¥]/.exec(body)?.[0] ?? '$'];
+const symbolCurrency = (body: string) =>
+  ownEntry(SYMBOL_CURRENCIES, /[$€£¥]/.exec(body)?.[0] ?? '$');
 
 /** A currency format when the tag names a currency or the body shows a currency symbol. */
 function currencyFormat(
@@ -160,10 +166,13 @@ function numericDisplayLoss(pattern: string, format: CellFormat | null): boolean
   );
 }
 
-export function importNumberFormat(code: string | undefined): {
+/** An imported number format, and whether the editor's format loses part of Excel's. */
+export interface ImportedNumberFormat {
   format: CellFormat | null;
   lossy: boolean;
-} {
+}
+
+export function importNumberFormat(code: string | undefined): ImportedNumberFormat {
   if (!code || code === 'General' || code === '@')
     return { format: { kind: 'general' }, lossy: false };
   const section = formatSection(code);
@@ -236,7 +245,7 @@ export function exportNumberFormat(format?: CellFormat): string {
 
 type Color = (value: Parameters<typeof excelColor>[0]) => string | undefined;
 
-function importFont(values: Record<string, string>, font: Partial<ExcelJS.Font>, color: Color) {
+function importFont(values: CellStyleProperties, font: Partial<ExcelJS.Font>, color: Color) {
   if (font.bold) values['font-weight'] = 'bold';
   if (font.italic) values['font-style'] = 'italic';
   const decorations = [
@@ -250,7 +259,7 @@ function importFont(values: Record<string, string>, font: Partial<ExcelJS.Font>,
   if (foreground) values.color = foreground;
 }
 
-function importAlignment(values: Record<string, string>, alignment: Partial<ExcelJS.Alignment>) {
+function importAlignment(values: CellStyleProperties, alignment: Partial<ExcelJS.Alignment>) {
   if (alignment.horizontal) values['text-align'] = alignment.horizontal;
   if (alignment.vertical) values['vertical-align'] = alignment.vertical;
   if (alignment.wrapText) values['white-space'] = 'pre-wrap';
@@ -261,9 +270,9 @@ function importAlignment(values: Record<string, string>, alignment: Partial<Exce
 export function importCellStyle(
   style: Partial<ExcelJS.Style>,
   colors: WorkbookColors,
-): Record<string, string> {
+): CellStyleProperties {
   const color: Color = (value) => excelColor(value, colors);
-  const values: Record<string, string> = {};
+  const values: CellStyleProperties = {};
   importFont(values, style.font ?? {}, color);
   const fill = style.fill;
   if (fill?.type === 'pattern' && fill.pattern === 'solid') {
@@ -280,7 +289,7 @@ export function importCellStyle(
   return values;
 }
 
-function exportFont(properties: Record<string, string>): Partial<ExcelJS.Font> {
+function exportFont(properties: CellStyleProperties): Partial<ExcelJS.Font> {
   const font: Partial<ExcelJS.Font> = {};
   if (properties['font-weight'] === 'bold') font.bold = true;
   if (properties['font-style'] === 'italic') font.italic = true;
@@ -293,7 +302,7 @@ function exportFont(properties: Record<string, string>): Partial<ExcelJS.Font> {
   return font;
 }
 
-function exportAlignment(properties: Record<string, string>): Partial<ExcelJS.Alignment> {
+function exportAlignment(properties: CellStyleProperties): Partial<ExcelJS.Alignment> {
   const alignment: Partial<ExcelJS.Alignment> = {
     horizontal: (properties['text-align'] ?? 'center') as ExcelJS.Alignment['horizontal'],
   };
@@ -305,14 +314,13 @@ function exportAlignment(properties: Record<string, string>): Partial<ExcelJS.Al
   return alignment;
 }
 
-export function exportCellStyle(properties: Record<string, string>): Partial<ExcelJS.Style> {
+export function exportCellStyle(properties: CellStyleProperties): Partial<ExcelJS.Style> {
   const background = properties['background-color'];
-  return {
+  const style: Partial<ExcelJS.Style> = {
     font: exportFont(properties),
     alignment: exportAlignment(properties),
     border: exportBorders(properties),
-    ...(background
-      ? { fill: { type: 'pattern', pattern: 'solid', fgColor: argb(background) } }
-      : {}),
   };
+  if (background) style.fill = { type: 'pattern', pattern: 'solid', fgColor: argb(background) };
+  return style;
 }

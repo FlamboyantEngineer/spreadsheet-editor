@@ -68,13 +68,13 @@ export function publishChange(
   const context: WorkbookChangeContext = {
     transactionId: (props.idFactory ?? createWorkbookEntityId)('transaction'),
     source,
-    ...(deletedSuggestion === undefined ? {} : { deletedSuggestion }),
     // The detached, frozen copy is made only for a host that reads it (SE-PERF-2.1).
     get baseline() {
       return (baseline ??= immutableBaseline(previous));
     },
     operations: structuredClone(operations),
   };
+  if (deletedSuggestion !== undefined) context.deletedSuggestion = deletedSuggestion;
   const refused = readOnlyMessage(core);
   if (refused) {
     core.setNotice(refused);

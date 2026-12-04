@@ -1,4 +1,5 @@
 import type { SpreadsheetCopy } from '../model/clipboard.js';
+import { ownEntry } from '../model/own-entry.js';
 import type { CellInput } from '../model/workbook.js';
 
 /** Plain text plus the optional opaque identity of an editor copy. */
@@ -13,14 +14,14 @@ export interface ClipboardCopy {
 }
 
 const originPattern = /\bdata-spreadsheet-editor-origin="(\d{1,10}(?:-\d{1,10}){3})"/;
-const htmlCharacters: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;' };
+const htmlCharacters = { '&': '&amp;', '<': '&lt;', '>': '&gt;' } satisfies Record<string, string>;
 
 /** HTML is shared by both browser clipboard entry points, unlike custom clipboard types. */
 export function clipboardHtml(origin: string, rows: CellInput[][]) {
   const body = rows
     .map(
       (row) =>
-        `<tr>${row.map((value) => `<td>${String(value ?? '').replaceAll(/[&<>]/g, (character) => htmlCharacters[character])}</td>`).join('')}</tr>`,
+        `<tr>${row.map((value) => `<td>${String(value ?? '').replaceAll(/[&<>]/g, (character) => ownEntry(htmlCharacters, character) ?? character)}</td>`).join('')}</tr>`,
     )
     .join('');
   return `<table data-spreadsheet-editor-origin="${origin}"><tbody>${body}</tbody></table>`;

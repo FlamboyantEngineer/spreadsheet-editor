@@ -110,7 +110,7 @@ const spread: EagerFunction = (call) => {
   return call.name.startsWith('STDEV') ? math.sqrt(variance) : variance;
 };
 
-export const AGGREGATE_FUNCTIONS: Readonly<Record<string, EagerFunction>> = {
+export const AGGREGATE_FUNCTIONS = {
   SUM: sum,
   PRODUCT: product,
   AVERAGE: average,
@@ -125,4 +125,4 @@ export const AGGREGATE_FUNCTIONS: Readonly<Record<string, EagerFunction>> = {
   'VAR.P': spread,
   'STDEV.S': spread,
   'STDEV.P': spread,
-};
+} satisfies Readonly<Record<string, EagerFunction>>;

@@ -3,6 +3,7 @@
 import { Button } from '@flamboyantengineer/ui-components/button';
 import { ToolbarRowGroup } from '@flamboyantengineer/ui-components/toolbar-row';
 import { UNIT_PRESETS } from '../calculation/units.js';
+import type { CellFormat } from '../model/review.js';
 import { editorGlyphs, numberFormatGlyphs } from './editor-commands.js';
 import { FormatSelector, type ToolbarSectionProps } from './editor-toolbar-controls.js';
 import { EditorColorControl, EditorFontSize } from './text-format-controls.js';
@@ -145,15 +146,11 @@ export function NumberFormattingGroup(props: ToolbarSectionProps) {
         icon={numberFormatGlyphs[e.cellFormat.kind]}
         options={formatOptions(e.props.formatting?.kinds)}
         onChange={(value) =>
-          e.attempt(() =>
-            e.format(
-              {},
-              {
-                kind: value as FormatKind,
-                ...(value === 'unit' ? { unit: e.cellFormat.unit ?? 'mm' } : {}),
-              },
-            ),
-          )
+          e.attempt(() => {
+            const format: CellFormat = { kind: value as FormatKind };
+            if (value === 'unit') format.unit = e.cellFormat.unit ?? 'mm';
+            e.format({}, format);
+          })
         }
       />
       {e.cellFormat.kind === 'unit' && (

@@ -5,7 +5,7 @@ import { annotationOperation, type WorkbookOperation } from './operations.js';
 import { checkPendingTargets } from './pending-suggestions.js';
 import { retainProposalWithdrawalLocks } from './proposal-withdrawal.js';
 import { requireDefined } from './require-defined.js';
-import type { ReviewStamp, SuggestedCellChange } from './review.js';
+import type { ReviewStamp, SpreadsheetSuggestion, SuggestedCellChange } from './review.js';
 import { acceptSuggestion, recordProvenance, writeSuggestedCell } from './review-acceptance.js';
 import { parseSpreadsheetAddress } from './spreadsheet-addressing.js';
 import type { StructureChange } from './structure.js';
@@ -142,27 +142,22 @@ export function proposeWorkbookChange(
   const changes = structural ? [] : cellChanges(workbook, candidate);
   if (!structural && !changes.length) return workbook;
   checkPendingTargets(workbook, changes);
-  next.suggestions = [
-    ...(next.suggestions ?? []),
-    {
-      id: stamp.id,
-      author: { ...stamp.actor },
-      createdAt: stamp.time,
-      status: 'pending',
-      commentThreadId: stamp.id + '-thread',
-      changes,
-      summary,
-      ...(structural
-        ? {
-            structure: {
-              before: structuredClone(workbook.worksheets),
-              after: candidate.worksheets,
-              operation: structuredClone(operation),
-            },
-          }
-        : {}),
-    },
-  ];
+  const suggestion: SpreadsheetSuggestion = {
+    id: stamp.id,
+    author: { ...stamp.actor },
+    createdAt: stamp.time,
+    status: 'pending',
+    commentThreadId: stamp.id + '-thread',
+    changes,
+    summary,
+  };
+  if (structural)
+    suggestion.structure = {
+      before: structuredClone(workbook.worksheets),
+      after: candidate.worksheets,
+      operation: structuredClone(operation),
+    };
+  next.suggestions = [...(next.suggestions ?? []), suggestion];
   openSuggestionThread(next, changes, { summary, stamp });
   if (!structural)
     next.worksheets.forEach((sheet, index) => {

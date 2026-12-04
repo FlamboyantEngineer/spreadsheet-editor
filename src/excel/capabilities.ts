@@ -42,11 +42,12 @@ export function validateFormulaCapabilities(value: unknown): ExcelFormulaCapabil
       (entry.capturedText !== undefined && !['plain', 'html-to-text'].includes(entry.capturedText))
     )
       throw new TypeError('Invalid Excel host function descriptor.');
-    return {
+    const hostFunction: ExcelHostFunction = {
       name: name(entry.name),
-      ...(entry.aliases ? { aliases: entry.aliases.map(name) } : {}),
       capturedText: entry.capturedText ?? 'plain',
     };
+    if (entry.aliases) hostFunction.aliases = entry.aliases.map(name);
+    return hostFunction;
   });
   return { hostFunctions };
 }

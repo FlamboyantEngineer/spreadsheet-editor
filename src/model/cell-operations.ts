@@ -14,17 +14,16 @@ import type { CellInput, Workbook, Worksheet } from './workbook.js';
 export function authoredCellState(sheet: Worksheet, address: string): AuthoredCellState {
   const cell = parseSpreadsheetAddress(address);
   if (!cell) throw new TypeError('Invalid cell address.');
-  return structuredClone({
-    value: sheet.data[cell.y]?.[cell.x] ?? null,
-    ...(sheet.style?.[address] !== undefined ? { style: sheet.style[address] } : {}),
-    ...(sheet.formats?.[address] !== undefined ? { format: sheet.formats[address] } : {}),
-    ...(sheet.inputValues?.[address] !== undefined
-      ? { inputValue: sheet.inputValues[address] }
-      : {}),
-    ...(sheet.cellProvenance?.[address] !== undefined
-      ? { provenance: sheet.cellProvenance[address] }
-      : {}),
-  });
+  const state: AuthoredCellState = { value: sheet.data[cell.y]?.[cell.x] ?? null };
+  const style = sheet.style?.[address],
+    format = sheet.formats?.[address],
+    inputValue = sheet.inputValues?.[address],
+    provenance = sheet.cellProvenance?.[address];
+  if (style !== undefined) state.style = style;
+  if (format !== undefined) state.format = format;
+  if (inputValue !== undefined) state.inputValue = inputValue;
+  if (provenance !== undefined) state.provenance = provenance;
+  return structuredClone(state);
 }
 export function authoredAddresses(sheet: Worksheet, includeBlanks = false): Set<string> {
   const addresses = new Set<string>();

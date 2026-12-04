@@ -14,7 +14,12 @@ import {
   UNIT_DEFINITIONS,
   validateUnitDimension,
 } from './units.js';
-import { assertJsonValue, assertNumericValue, type NumericValue } from './values.js';
+import {
+  assertJsonValue,
+  assertNumericValue,
+  type JsonValue,
+  type NumericValue,
+} from './values.js';
 const numeric = createArithmetic(),
   math = createQuantityArithmetic();
 const evaluate = (formula: string) =>
@@ -184,7 +189,7 @@ describe('SE-CALC-4.1: complete quantity metadata and registry', () => {
       expect(() => assertNumericValue(invalid)).toThrow();
     expect(() => assertJsonValue({ x: new Date() })).toThrow();
     expect(() => assertJsonValue({ n: Infinity })).toThrow();
-    let deep: unknown = {};
+    let deep: JsonValue = {};
     for (let i = 0; i < 33; i++) deep = { deep };
     expect(() => assertJsonValue(deep)).toThrow('depth');
     const workbook = createWorkbook([['4'], ['=A1*2']]);

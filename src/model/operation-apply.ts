@@ -3,7 +3,7 @@ import { delta, equal, sheetOf, WorkbookOperationConflict } from './operation-de
 import type { LinePreparation, WorkbookOperation, WorksheetGeometry } from './operations.js';
 import { checkConcurrentSuggestions } from './pending-suggestions.js';
 import { requireDefined } from './require-defined.js';
-import { changeWorkbookStructure } from './structure.js';
+import { changeWorkbookStructure, type StructureChange } from './structure.js';
 import { assertWorkbook, copyWorkbook, type Workbook, type Worksheet } from './workbook.js';
 
 type Operation<Kind extends WorkbookOperation['kind']> = Extract<WorkbookOperation, { kind: Kind }>;
@@ -46,13 +46,14 @@ function recordLineLayout(state: ApplyState, sheet: Worksheet, operation: Operat
       },
     ],
   };
-  const transformed = changeWorkbookStructure(frame, sheet.id, {
+  const change: StructureChange = {
     axis: operation.axis,
     kind: operation.action,
     index: operation.index,
     count: operation.count,
-    ...(operation.action === 'insert' ? { ids: operation.ids } : {}),
-  }).worksheets[0];
+  };
+  if (operation.action === 'insert') change.ids = operation.ids;
+  const transformed = changeWorkbookStructure(frame, sheet.id, change).worksheets[0];
   state.lineLayouts.set(sheet.id, {
     beforeGeometry: operation.beforeGeometry,
     geometry: {

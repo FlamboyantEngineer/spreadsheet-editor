@@ -110,7 +110,7 @@ function size(call: LazyCall): Value {
 }
 
 /** Functions that evaluate only the arguments they need. */
-export const CONTROL_FUNCTIONS: Readonly<Record<string, LazyFunction>> = {
+export const CONTROL_FUNCTIONS = {
   IF: conditional,
   IFERROR: ifError,
   IFNA: ifError,
@@ -124,4 +124,4 @@ export const CONTROL_FUNCTIONS: Readonly<Record<string, LazyFunction>> = {
   COLUMNS: size,
   ROW: position,
   COLUMN: position,
-};
+} satisfies Readonly<Record<string, LazyFunction>>;

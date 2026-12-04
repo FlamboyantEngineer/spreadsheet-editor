@@ -97,13 +97,12 @@ async function main() {
         return;
       }
       if (url.pathname === '/api/calculate') {
-        const webRequest = new Request(url, {
-          method: request.method,
-          headers: request.headers,
-          ...(request.method === 'GET' || request.method === 'HEAD'
-            ? {}
-            : { body: Readable.toWeb(request), duplex: 'half' }),
-        });
+        const init = { method: request.method, headers: request.headers };
+        if (request.method !== 'GET' && request.method !== 'HEAD') {
+          init.body = Readable.toWeb(request);
+          init.duplex = 'half';
+        }
+        const webRequest = new Request(url, init);
         const result = await handleCalculationRequest(webRequest);
         response.writeHead(result.status, Object.fromEntries(result.headers));
         response.end(await result.text());

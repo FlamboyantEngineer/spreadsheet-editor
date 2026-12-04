@@ -70,6 +70,7 @@ import {
   WrapTextGlyph,
 } from '@flamboyantengineer/ui-components/core';
 import type { MenuItemEntry } from '@flamboyantengineer/ui-components/menu';
+import { ownEntry } from '../model/own-entry.js';
 
 /** The only public-library glyph adapter used by editor-owned command chrome. */
 export const editorGlyphs = {
@@ -201,7 +202,7 @@ const commandIcons = {
 };
 
 // These hints describe handlers owned by the editor or its grid. They do not register keys.
-const commandShortcuts: Record<string, string> = {
+const commandShortcuts = {
   undo: 'Ctrl+Z',
   redo: 'Ctrl+Y',
   cut: 'Ctrl+X',
@@ -216,11 +217,11 @@ const commandShortcuts: Record<string, string> = {
   'context-comment': 'Ctrl+Alt+M',
   'row-delete': 'Delete',
   'col-delete': 'Delete',
-};
+} satisfies Record<string, string>;
 
 export function editorCommandMetadata(id: string): CommandMetadata {
   return {
     icon: commandIcons[id as keyof typeof commandIcons] ?? SidebarGlyph,
-    shortcut: commandShortcuts[id],
+    shortcut: ownEntry(commandShortcuts, id),
   };
 }

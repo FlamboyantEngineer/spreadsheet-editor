@@ -98,7 +98,7 @@ function part(call: EagerCall) {
   return call.evaluation.math.parse(String(parts[PARTS[call.name as keyof typeof PARTS]]));
 }
 
-export const CALENDAR_FUNCTIONS: Readonly<Record<string, EagerFunction>> = {
+export const CALENDAR_FUNCTIONS = {
   DATE: date,
   TIME: time,
   TODAY: now,
@@ -110,4 +110,4 @@ export const CALENDAR_FUNCTIONS: Readonly<Record<string, EagerFunction>> = {
   HOUR: part,
   MINUTE: part,
   SECOND: part,
-};
+} satisfies Readonly<Record<string, EagerFunction>>;

@@ -87,13 +87,11 @@ export function workbookParts(
         paths.set(Number(attributes.sheetId), part.target);
       // ExcelJS reads the literal attribute r:id even when another prefix has the same namespace.
       if (key !== 'r:id') {
-        const attrs: Record<string, string> = {
-          ...attributes,
-          'xmlns:r': namespace,
-          'r:id': id,
-        };
-        delete attrs[key];
-        return attrs;
+        return Object.fromEntries(
+          Object.entries({ ...attributes, 'xmlns:r': namespace, 'r:id': id }).filter(
+            ([name]) => name !== key,
+          ),
+        );
       }
     },
   });

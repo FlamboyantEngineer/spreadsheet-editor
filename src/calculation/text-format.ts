@@ -1,4 +1,5 @@
 import { Decimal } from 'decimal.js';
+import { ownEntry } from '../model/own-entry.js';
 import { calendarParts } from './calendar.js';
 import { scalar as isScalarNumber } from './quantity-core.js';
 import { CalculationError, type NumericValue } from './values.js';
@@ -7,14 +8,14 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 type Parts = ReturnType<typeof calendarParts>;
 const pad = (n: number) => String(n).padStart(2, '0');
 const TIME_MASKS = new Set(['hh:mm:ss', 'hh:mm', 'h:mm:ss', 'h:mm']);
-const DATE_MASKS: Readonly<Record<string, (p: Parts) => string>> = {
+const DATE_MASKS = {
   'yyyy-mm-dd': (p) => `${String(p.year).padStart(4, '0')}-${pad(p.month)}-${pad(p.day)}`,
   'mm/dd/yyyy': (p) => `${pad(p.month)}/${pad(p.day)}/${p.year}`,
   'm/d/yyyy': (p) => `${p.month}/${p.day}/${p.year}`,
   'dd/mm/yyyy': (p) => `${pad(p.day)}/${pad(p.month)}/${p.year}`,
   'd-mmm-yyyy': (p) => `${p.day}-${MONTHS[p.month - 1]}-${p.year}`,
   'mmm d, yyyy': (p) => `${MONTHS[p.month - 1]} ${p.day}, ${p.year}`,
-};
+} satisfies Readonly<Record<string, (p: Parts) => string>>;
 
 function timeText(p: Parts, mask: string): string {
   const hour = mask.startsWith('hh') ? pad(p.hour) : String(p.hour);
@@ -44,7 +45,8 @@ export function formatTextMask(value: NumericValue, mask: string): string {
   if (!isScalarNumber(value) || mask.length > 128) throw new CalculationError('#VALUE!');
   const normalized = mask.toLowerCase();
   if (TIME_MASKS.has(normalized)) return timeText(calendarParts(value), normalized);
-  if (Object.hasOwn(DATE_MASKS, normalized)) return DATE_MASKS[normalized](calendarParts(value));
+  const dateMask = ownEntry(DATE_MASKS, normalized);
+  if (dateMask) return dateMask(calendarParts(value));
   const match = /^(\$)?(0|#,##0)(?:\.(0{1,100}))?(%)?$/.exec(mask);
   if (!match || (match[1] && match[4])) throw new CalculationError('#VALUE!');
   return numberMaskText(value, match);

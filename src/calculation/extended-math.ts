@@ -1,4 +1,5 @@
 import { Decimal } from 'decimal.js';
+import { ownEntry } from '../model/own-entry.js';
 import { calendarParts, calendarSerial } from './calendar.js';
 import {
   arity,
@@ -16,7 +17,7 @@ import { scalar as isScalarNumber } from './quantity-core.js';
 import { makeQuantity, quantityInUnit } from './units.js';
 import { mergeNumericProvenance, type NumericValue } from './values.js';
 
-const CONVERT_CODES: Readonly<Record<string, string>> = {
+const CONVERT_CODES = {
   C: '°C',
   F: '°F',
   K: 'K',
@@ -32,7 +33,7 @@ const CONVERT_CODES: Readonly<Record<string, string>> = {
   cel: '°C',
   fah: '°F',
   kel: 'K',
-};
+} satisfies Readonly<Record<string, string>>;
 
 function scalarNumber(call: FunctionCall, index: number): NumericValue {
   const value = number(call, call.args[index]);
@@ -44,8 +45,12 @@ function convert(call: FunctionCall) {
   arity(call, 3);
   const from = text(call.args[1]),
     to = text(call.args[2]);
-  const value = makeQuantity(scalarNumber(call, 0), CONVERT_CODES[from] ?? from, call.options);
-  return quantityInUnit(value, CONVERT_CODES[to] ?? to, call.options);
+  const value = makeQuantity(
+    scalarNumber(call, 0),
+    ownEntry(CONVERT_CODES, from) ?? from,
+    call.options,
+  );
+  return quantityInUnit(value, ownEntry(CONVERT_CODES, to) ?? to, call.options);
 }
 
 function angle(call: FunctionCall) {
@@ -149,7 +154,7 @@ function monthShift(call: FunctionCall) {
   return calendarSerial(year, month, day);
 }
 
-export const MATH_FUNCTIONS: Readonly<Record<string, FunctionImpl>> = {
+export const MATH_FUNCTIONS = {
   CONVERT: convert,
   RADIANS: angle,
   DEGREES: angle,
@@ -164,4 +169,4 @@ export const MATH_FUNCTIONS: Readonly<Record<string, FunctionImpl>> = {
   EDATE: monthShift,
   EOMONTH: monthShift,
   WEEKDAY: weekday,
-};
+} satisfies Readonly<Record<string, FunctionImpl>>;

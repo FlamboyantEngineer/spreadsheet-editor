@@ -1,3 +1,4 @@
+import { ownEntry } from '../model/own-entry.js';
 import { type CallNode, deeper, hostValue, type LazyCall } from './builtin-call.js';
 import { BUILTIN_FUNCTIONS } from './builtin-functions.js';
 import { CONTROL_FUNCTIONS } from './control-functions.js';
@@ -61,10 +62,10 @@ export function evaluateCall(evaluation: WorkbookEvaluation, node: CallNode, fra
       return evaluation.evaluate(arg, childFrame);
     },
   };
-  const control = CONTROL_FUNCTIONS[name];
+  const control = ownEntry(CONTROL_FUNCTIONS, name);
   if (control) return control(call);
   const args = node.args.map((_, index) => argument(call, index));
-  const extended = EXTENDED_FUNCTION_TABLE[name];
+  const extended = ownEntry(EXTENDED_FUNCTION_TABLE, name);
   if (extended)
     return extended({
       name,
@@ -73,7 +74,7 @@ export function evaluateCall(evaluation: WorkbookEvaluation, node: CallNode, fra
       compare: evaluation.values.compare,
       options: evaluation.options,
     });
-  const builtin = BUILTIN_FUNCTIONS[name];
+  const builtin = ownEntry(BUILTIN_FUNCTIONS, name);
   if (builtin) return builtin({ ...call, args });
   return hostFunction(call, args);
 }

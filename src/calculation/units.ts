@@ -1,3 +1,4 @@
+import { ownEntry } from '../model/own-entry.js';
 import {
   attach,
   dimensionOf,
@@ -112,13 +113,13 @@ export function validateUnitDimension(
   const definition = resolveUnit(unit, options);
   if (!expected) return;
   const key = expected.toLowerCase().replaceAll(/\s+/g, '');
-  const dimension = dimensions[key] ?? resolveUnit(expected, options).dimension;
+  const dimension = ownEntry(dimensions, key) ?? resolveUnit(expected, options).dimension;
   if (
     !same(definition.dimension, dimension) ||
     (['dimensionless', 'ratio'].includes(key) && definition.quantityKind) ||
     (key === 'angle' && definition.quantityKind !== 'angle') ||
     (['datastorage', 'information'].includes(key) && definition.quantityKind !== 'information') ||
-    (!dimensions[key] &&
+    (!ownEntry(dimensions, key) &&
       resolveUnit(expected, options).quantityKind !== definition.quantityKind &&
       definition.dimension.every((n) => n === 0))
   )
