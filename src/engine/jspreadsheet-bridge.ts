@@ -1,5 +1,6 @@
 import { jspreadsheet } from '@jspreadsheet-ce/react';
-import { isObject } from '../model/decoding.js';
+import type JSpreadsheetCore from 'jspreadsheet-ce';
+import { isBoolean, isNumber, isObject, isString } from '../model/decoding.js';
 import type {
   JSpreadsheetAnchorRect,
   JSpreadsheetCellCoords,
@@ -36,22 +37,32 @@ export interface JspreadsheetBridgeOptions {
   ) => void;
 }
 
+/** An event target that can report where it is drawn, as elements do. */
+function hasBoundingRect(value: unknown): value is { getBoundingClientRect(): DOMRect } {
+  return (
+    isObject(value) &&
+    'getBoundingClientRect' in value &&
+    typeof value.getBoundingClientRect === 'function'
+  );
+}
+
 function rectFromElement(target: unknown): JSpreadsheetAnchorRect {
-  if (isObject(target) && 'getBoundingClientRect' in target) {
-    const fn = (target as { getBoundingClientRect?: () => DOMRect }).getBoundingClientRect;
-    if (typeof fn === 'function') {
-      const rect = fn.call(target);
-      return {
-        top: rect.top,
-        left: rect.left,
-        right: rect.right,
-        bottom: rect.bottom,
-        width: rect.width,
-        height: rect.height,
-      };
-    }
-  }
-  return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  if (!hasBoundingRect(target))
+    return { top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  const rect = target.getBoundingClientRect();
+  return {
+    top: rect.top,
+    left: rect.left,
+    right: rect.right,
+    bottom: rect.bottom,
+    width: rect.width,
+    height: rect.height,
+  };
+}
+
+/** A value the grid stores in a cell. */
+function isCellValue<T>(value: T): value is T & JSpreadsheetCellValue {
+  return value === null || isString(value) || isNumber(value) || isBoolean(value);
 }
 
 function safeCoord(value: unknown): number {
@@ -190,7 +201,7 @@ export function createBridgedConfig(options: JspreadsheetBridgeOptions): JSpread
     oneditionend: (...args: unknown[]) => {
       editionEnd(args);
       const [, , x, y, value] = args;
-      options.dispatchEditEnd(safeCoord(y), safeCoord(x), value as JSpreadsheetCellValue);
+      options.dispatchEditEnd(safeCoord(y), safeCoord(x), isCellValue(value) ? value : null);
     },
     contextMenu: contextMenuCallback(options),
     oncomments: (...args: unknown[]) => {
@@ -205,6 +216,18 @@ export function createBridgedConfig(options: JspreadsheetBridgeOptions): JSpread
   };
 }
 
+/** A host element the grid still runs in: the vendor marks it with its spreadsheet. */
+function isInstanceElement<T extends HTMLElement>(
+  element: T,
+): element is T & JSpreadsheetCore.JspreadsheetInstanceElement {
+  return 'spreadsheet' in element && Boolean(element.spreadsheet);
+}
+
+/** An instance that tears itself down, as older vendor builds return. */
+function hasOwnDestroy<T>(value: T): value is T & { destroy(): void } {
+  return isObject(value) && 'destroy' in value && typeof value.destroy === 'function';
+}
+
 /**
  * Destroy a jspreadsheet instance and clear the host children. The vendor
  * `<Spreadsheet>` wrapper performs no teardown, so this host calls
@@ -214,18 +237,11 @@ export function teardownJspreadsheetInstance(
   host: HTMLElement,
   instance: JSpreadsheetInstance | null,
 ): void {
-  const jss = jspreadsheet as unknown as {
-    destroy?: (root: HTMLElement, removeEventHandlers: boolean) => void;
-    spreadsheet: readonly unknown[];
-  };
   try {
-    if (typeof jss.destroy === 'function') {
-      jss.destroy(host, jss.spreadsheet.length === 1);
-    } else if (
-      instance &&
-      typeof (instance as unknown as { destroy?: () => void }).destroy === 'function'
-    ) {
-      (instance as unknown as { destroy: () => void }).destroy();
+    if (isInstanceElement(host)) {
+      jspreadsheet.destroy(host, jspreadsheet.spreadsheet.length === 1);
+    } else if (hasOwnDestroy(instance)) {
+      instance.destroy();
     }
   } catch {
     // jspreadsheet-ce destroy behavior differs across builds; fall through to

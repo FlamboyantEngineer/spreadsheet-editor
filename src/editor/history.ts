@@ -1,5 +1,9 @@
 import { writeAuthoredCellState } from '../model/authored-cell.js';
-import { invertWorkbookOperations, type WorkbookOperation } from '../model/operations.js';
+import {
+  invertWorkbookOperations,
+  type WorkbookOperation,
+  type WorksheetGeometry,
+} from '../model/operations.js';
 import { retainProposalWithdrawalLocks } from '../model/proposal-withdrawal.js';
 import { requireDefined } from '../model/require-defined.js';
 import { parseSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
@@ -108,15 +112,22 @@ type Operation<K extends WorkbookOperation['kind']> = Extract<WorkbookOperation,
 function rebuildGeometry(sheet: Worksheet, geometry: Operation<'geometry'>[Side]) {
   for (const field of ['minDimensions', 'columns', 'rows', 'freezeColumns'] as const)
     if (geometry[field] === undefined) delete sheet[field];
-    else (sheet as unknown as Record<string, unknown>)[field] = structuredClone(geometry[field]);
+    else copyGeometryField(sheet, geometry, field);
+}
+
+function copyGeometryField<K extends keyof WorksheetGeometry>(
+  sheet: WorksheetGeometry,
+  geometry: WorksheetGeometry,
+  field: K,
+) {
+  sheet[field] = structuredClone(geometry[field]);
 }
 
 function rebuildAnnotations(next: Workbook, annotations: Operation<'annotations'>[Side]) {
-  for (const field of ['comments', 'suggestions'] as const) {
-    const value = annotations[field];
-    if (value === undefined) delete next[field];
-    else next[field] = structuredClone(value) as never;
-  }
+  if (annotations.comments === undefined) delete next.comments;
+  else next.comments = structuredClone(annotations.comments);
+  if (annotations.suggestions === undefined) delete next.suggestions;
+  else next.suggestions = structuredClone(annotations.suggestions);
 }
 
 function rebuildMerges(sheet: Worksheet, merges: Worksheet['mergeCells']) {
@@ -211,6 +222,14 @@ export function recordChange(
 }
 
 /** Keep evidence of replies and author decisions in both the restored snapshot and its operation stream. */
+/** One undo or redo: the workbook it reaches, the operations that reach it and the history after it. */
+interface HistoryStep {
+  target: Workbook;
+  deletedSuggestion: string | undefined;
+  operations: WorkbookOperation[];
+  history: EditorHistory;
+}
+
 function keepWithdrawalEvidence<
   Step extends { target: Workbook; operations: WorkbookOperation[]; history: EditorHistory },
 >(current: Workbook, step: Step): Step {
@@ -230,9 +249,9 @@ export function undoStep(history: EditorHistory, workbook: Workbook) {
   if (!previous) return null;
   const target =
     'snapshot' in previous ? previous.snapshot : rebuildWorkbook(workbook, previous, 'before');
-  return keepWithdrawalEvidence(workbook, {
+  return keepWithdrawalEvidence<HistoryStep>(workbook, {
     target,
-    deletedSuggestion: undefined as string | undefined,
+    deletedSuggestion: undefined,
     operations: invertWorkbookOperations(previous.operations),
     history: {
       ...history,
@@ -251,7 +270,7 @@ export function redoStep(history: EditorHistory, workbook: Workbook) {
   const next = history.future[0];
   if (!next) return null;
   const target = 'snapshot' in next ? next.snapshot : rebuildWorkbook(workbook, next, 'after');
-  return keepWithdrawalEvidence(workbook, {
+  return keepWithdrawalEvidence<HistoryStep>(workbook, {
     target,
     deletedSuggestion: next.deletedSuggestion,
     operations: next.operations,

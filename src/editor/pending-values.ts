@@ -1,3 +1,4 @@
+import { parseCalculationCellKey } from '../calculation/calculation-cell-key.js';
 import { calculationCellKey } from '../calculation/publication.js';
 
 export const NO_CELLS: ReadonlySet<string> = new Set();
@@ -52,7 +53,9 @@ export function withoutPendingValues<T>(
   if (!values || !pending.size) return values;
   let next: (T | null)[][] | undefined;
   for (const key of pending) {
-    const [id, x, y] = JSON.parse(key) as [string, number, number];
+    const cell = parseCalculationCellKey(key);
+    if (!cell) continue;
+    const [id, x, y] = cell;
     if (id !== sheetId || !values[y]) continue;
     next ??= [...values];
     if (next[y] === values[y]) next[y] = [...values[y]];

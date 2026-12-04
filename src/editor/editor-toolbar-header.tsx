@@ -12,6 +12,13 @@ const PRESENCE_STATUS_LABELS = { active: 'Active', idle: 'Idle', away: 'Away' } 
 const MODE_LABELS = { author: 'Authoring', review: 'Reviewing', read: 'Reading' } as const;
 
 /** The editing mode: a select in the full chrome, an icon menu in the embedded one. */
+
+const MODE_OPTIONS = [
+  { id: 'author', label: 'Authoring' },
+  { id: 'review', label: 'Reviewing' },
+  { id: 'read', label: 'Reading' },
+] as const;
+
 function ModeControl({ e, menus, embedded }: ToolbarSectionProps) {
   if (embedded)
     return (
@@ -36,12 +43,11 @@ function ModeControl({ e, menus, embedded }: ToolbarSectionProps) {
       label="Editing mode"
       value={e.mode}
       isDisabled={e.locked}
-      options={[
-        { id: 'author', label: 'Authoring' },
-        { id: 'review', label: 'Reviewing' },
-        { id: 'read', label: 'Reading' },
-      ]}
-      onChange={(value) => e.setMode(value as typeof e.mode)}
+      options={MODE_OPTIONS}
+      onChange={(value) => {
+        const mode = MODE_OPTIONS.find((option) => option.id === value)?.id;
+        if (mode) e.setMode(mode);
+      }}
     />
   );
 }

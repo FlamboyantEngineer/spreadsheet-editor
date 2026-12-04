@@ -71,12 +71,17 @@ export function dialogError(dialog: EditorDialog, value: string) {
     : null;
 }
 
+/** A pasted workbook: stored JSON checked against the workbook format, or comma-separated rows. */
+function importedWorkbook(text: string): Workbook {
+  if (!text.trimStart().startsWith('{')) return createWorkbook(parseDelimited(text, ','));
+  const parsed: unknown = JSON.parse(text);
+  assertWorkbook(parsed);
+  return parsed;
+}
+
 function importDialog(core: EditorCore) {
   const { dialogValue } = core;
-  const value = dialogValue.trimStart().startsWith('{')
-    ? (JSON.parse(dialogValue) as Workbook)
-    : createWorkbook(parseDelimited(dialogValue, ','));
-  assertWorkbook(value);
+  const value = importedWorkbook(dialogValue);
   replaceWorkbookChange(core, value, { label: 'Import workbook', reason: 'import' });
 }
 

@@ -89,11 +89,23 @@ export function TextFormattingGroup(props: ToolbarSectionProps) {
 }
 
 type FormatKind = ToolbarSectionProps['e']['cellFormat']['kind'];
+const FORMAT_KINDS = [
+  'general',
+  'number',
+  'percent',
+  'currency',
+  'scientific',
+  'fraction',
+  'date',
+  'time',
+  'datetime',
+  'unit',
+] as const satisfies readonly FormatKind[];
 
 /** The number format kinds the host allows, with their glyphs. */
 const formatOptions = (kinds: readonly FormatKind[] | undefined) =>
   Object.entries(numberFormatGlyphs)
-    .filter(([id]) => !kinds || kinds.includes(id as FormatKind))
+    .filter(([id]) => !kinds || kinds.some((kind) => kind === id))
     .map(([id, icon]) => ({ id, icon, label: id[0].toUpperCase() + id.slice(1) }));
 
 /** Buttons that add or remove one decimal place of the number format. */
@@ -147,7 +159,9 @@ export function NumberFormattingGroup(props: ToolbarSectionProps) {
         options={formatOptions(e.props.formatting?.kinds)}
         onChange={(value) =>
           e.attempt(() => {
-            const format: CellFormat = { kind: value as FormatKind };
+            const kind = FORMAT_KINDS.find((known) => known === value);
+            if (!kind) return;
+            const format: CellFormat = { kind };
             if (value === 'unit') format.unit = e.cellFormat.unit ?? 'mm';
             e.format({}, format);
           })
