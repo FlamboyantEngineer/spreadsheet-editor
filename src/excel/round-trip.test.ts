@@ -266,7 +266,7 @@ it.each([false, true])(
     const parts = unzipSync(new Uint8Array(await book.xlsx.writeBuffer()));
     const path = 'xl/worksheets/sheet1.xml';
     const xml = strFromU8(parts[path])
-      .replace(
+      .replaceAll(
         /(<c r="([ABC])1"[^>]*)><v>1<\/v>/g,
         (_, start: string, column: string) =>
           `${start} t="d"><v>${dates[column.charCodeAt(0) - 65]}</v>`,

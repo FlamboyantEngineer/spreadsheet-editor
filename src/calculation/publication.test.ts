@@ -301,6 +301,7 @@ describe('SE-HOST-3.1: external snapshot ingress', () => {
     };
     expect(() => assertExternalCalculationSnapshot(snapshot, workbook)).not.toThrow();
     expect(() =>
+      // oxlint-disable-next-line unicorn/prefer-structured-clone -- a JSON round trip, as storage and transport do
       assertExternalCalculationSnapshot(JSON.parse(JSON.stringify(snapshot)), workbook),
     ).not.toThrow();
     expect(requireDefined(snapshot.result).worksheets[0].values[0][0]).toMatchObject({

@@ -37,6 +37,7 @@ describe('SE-HOST-MODEL-1.1: canonical authored quantities and stable extent', (
   it('roundtrips canonical values and validates nonformula targets and rational metadata', () => {
     const workbook = createWorkbook([['authored in another unit']]);
     workbook.worksheets[0].inputValues = { A1: rational };
+    // oxlint-disable-next-line unicorn/prefer-structured-clone -- a JSON round trip, as storage and transport do
     expect(() => assertWorkbook(JSON.parse(JSON.stringify(workbook)))).not.toThrow();
     for (const [address, data] of [
       ['B1', [['x']]],

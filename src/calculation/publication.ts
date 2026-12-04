@@ -132,7 +132,7 @@ function assertPublishedCells(snapshot: ExternalCalculationSnapshot, workbook: W
         const missing = result === undefined || (result === null && !isFormula(input));
         if (state === 'ready' && missing && hasAuthoredInput(sheet, x, y))
           throw new TypeError('Ready authored cells require calculated values.');
-        if (state !== 'ready' && result != null)
+        if (state !== 'ready' && result !== null && result !== undefined)
           throw new TypeError('Pending or unavailable cells cannot publish cached values.');
       }),
     );

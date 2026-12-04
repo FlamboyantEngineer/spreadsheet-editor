@@ -261,7 +261,7 @@ function ProposalReview(props: SpreadsheetEditorProps) {
   const editor = useSpreadsheetEditor(props);
   return (
     <UiProvider>
-      <button onClick={() => editor.proposeCells([['different']], 0, 0)}>
+      <button type="button" onClick={() => editor.proposeCells([['different']], 0, 0)}>
         Propose alternative
       </button>
       <SuggestionWorkspace editor={editor} />
@@ -326,8 +326,12 @@ function SuggestionPane(props: SpreadsheetEditorProps) {
   const editor = useSpreadsheetEditor(props);
   return (
     <UiProvider>
-      <button onClick={() => editor.proposeCells([['proposed']], 0, 0)}>Propose</button>
-      <button onClick={() => editor.undo()}>Undo</button>
+      <button type="button" onClick={() => editor.proposeCells([['proposed']], 0, 0)}>
+        Propose
+      </button>
+      <button type="button" onClick={() => editor.undo()}>
+        Undo
+      </button>
       <SuggestionWorkspace editor={editor} />
     </UiProvider>
   );

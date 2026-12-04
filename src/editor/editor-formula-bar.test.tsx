@@ -12,7 +12,7 @@ import {
 afterEach(cleanup);
 // React Aria queries generated metadata names through CSS.escape; jsdom omits that browser API.
 beforeAll(() =>
-  vi.stubGlobal('CSS', { escape: (value: string) => value.replace(/[^\w-]/g, '\\$&') }),
+  vi.stubGlobal('CSS', { escape: (value: string) => value.replaceAll(/[^\w-]/g, String.raw`\$&`) }),
 );
 afterAll(() => vi.unstubAllGlobals());
 
@@ -112,7 +112,12 @@ describe('SE-CHROME-4.1: public formula bar editing surface', () => {
       expect(screen.queryByRole('option', { name: 'SUMSQ SUMSQ function' })).not.toBeNull(),
     );
     // The public list becomes actionable on its next paint, once the reader can see it.
-    await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+    await act(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => resolve());
+        }),
+    );
     fireEvent.keyDown(formula(), { key: 'Enter' });
     await waitFor(() => expect(formula().value).toBe('=SUMSQ('));
     expect(props.onCommit).not.toHaveBeenCalled();

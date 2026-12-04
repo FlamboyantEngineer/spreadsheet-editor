@@ -118,7 +118,7 @@ function stepRound(call: FunctionCall) {
   return math.multiply(math.round(math.divide(value, step), 0, ceiling ? 'ceil' : 'floor'), step);
 }
 
-const WEEKDAY_MODES = [1, 2, 3, 11, 12, 13, 14, 15, 16, 17];
+const WEEKDAY_MODES = new Set([1, 2, 3, 11, 12, 13, 14, 15, 16, 17]);
 
 function weekday(call: FunctionCall) {
   arity(call, 1, 2);
@@ -126,7 +126,7 @@ function weekday(call: FunctionCall) {
   const value = number(call, args[0]);
   calendarParts(value);
   const mode = args[1] === undefined ? 1 : integer(call, args[1], [1, 17]);
-  if (!WEEKDAY_MODES.includes(mode)) fail('#NUM!');
+  if (!WEEKDAY_MODES.has(mode)) fail('#NUM!');
   const serial = Number(BigInt(value.numerator) / BigInt(value.denominator)),
     day = (serial + 6) % 7;
   const first = mode === 1 ? 0 : mode === 2 || mode === 3 || mode === 11 ? 1 : mode - 10;

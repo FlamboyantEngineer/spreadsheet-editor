@@ -48,7 +48,7 @@ for (const theme of ['light', 'dark']) {
           formula: box('.se-editor__formula-bar'),
           tabs: box('.se-editor__sheets'),
           cell: box('td[data-x="1"][data-y="1"]'),
-          font: parseFloat(style.fontSize),
+          font: Number.parseFloat(style.fontSize),
           strokes: [
             style.borderTopWidth,
             style.borderRightWidth,

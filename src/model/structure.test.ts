@@ -169,7 +169,14 @@ describe('SE-CHROME-2.1: structure and exact formula text', () => {
     expect(renamed.worksheets[0].data[0][0]).toBe("='Year One'!$A$1+1E-25");
     expect(workbook).toEqual(original);
   });
-  it.each(['', ' \t\n ', 'sheet1', ' Sheet1 ', 'x'.repeat(257), ...'[]:*?/\\!'])(
+  it.each([
+    '',
+    ' \t\n ',
+    'sheet1',
+    ' Sheet1 ',
+    'x'.repeat(257),
+    ...Array.from(String.raw`[]:*?/\!`),
+  ])(
     'SE-CHROME-2.1: refuses invalid inline worksheet name %j in validation and mutation',
     (name) => {
       const workbook = createWorkbook();

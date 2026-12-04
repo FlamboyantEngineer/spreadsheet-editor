@@ -43,6 +43,7 @@ describe('SE-REVIEW-1.1: persisted threaded comments', () => {
       { emoji: '👍', actorId: alex.id },
     );
     next = setCommentState(next, { id: 'thread', state: 'resolved' }, stamp('resolve', morgan));
+    // oxlint-disable-next-line unicorn/prefer-structured-clone -- a JSON round trip, as storage and transport do
     const stored = copyWorkbook(JSON.parse(JSON.stringify(next)));
     expect(stored.comments?.[0]).toMatchObject({
       range: 'B1',
@@ -484,6 +485,7 @@ it.each(['row', 'column'] as const)(
       stamp('s'),
     );
     operation.change.index = 0;
+    // oxlint-disable-next-line unicorn/prefer-structured-clone -- a JSON round trip, as storage and transport do
     const stored = JSON.parse(JSON.stringify(review));
     const accepted = decideSuggestion(
       stored,

@@ -20,7 +20,7 @@ export function clipboardHtml(origin: string, rows: CellInput[][]) {
   const body = rows
     .map(
       (row) =>
-        `<tr>${row.map((value) => `<td>${String(value ?? '').replace(/[&<>]/g, (character) => htmlCharacters[character])}</td>`).join('')}</tr>`,
+        `<tr>${row.map((value) => `<td>${String(value ?? '').replaceAll(/[&<>]/g, (character) => htmlCharacters[character])}</td>`).join('')}</tr>`,
     )
     .join('');
   return `<table data-spreadsheet-editor-origin="${origin}"><tbody>${body}</tbody></table>`;

@@ -11,7 +11,10 @@ export function excelInputLimit(operation: ExcelOperation): number {
 }
 
 /** Length-prefixed JSON metadata, followed by the original binary bytes. */
-export function encodeExcelHeader(value: object): Buffer {
+/** The JSON header of an Excel process frame: an export report or import capabilities. */
+type ExcelHeader = Pick<XlsxExport, 'report'> | { formulaCapabilities: ExcelFormulaCapabilities };
+
+export function encodeExcelHeader(value: ExcelHeader): Buffer {
   const header = Buffer.from(JSON.stringify(value));
   if (header.length > HEADER_LIMIT) throw new RangeError('Excel metadata exceeds its byte limit.');
   const prefix = Buffer.alloc(4);

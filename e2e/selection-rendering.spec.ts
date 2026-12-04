@@ -12,7 +12,9 @@ test('SE-CHROME-5.1: drag highlight and border reach the same range in one paint
   await first.click();
   await page.evaluate(
     () =>
-      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+      new Promise<void>((done) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => done()));
+      }),
   );
   const start = requireDefined(await first.boundingBox()),
     end = requireDefined(await last.boundingBox());
@@ -197,7 +199,9 @@ test('SE-CHROME-5.1: ending a drag preserves grid scroll instead of revealing it
   await page.mouse.up();
   await page.evaluate(
     () =>
-      new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+      new Promise<void>((done) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => done()));
+      }),
   );
   expect(
     await editor

@@ -55,7 +55,7 @@ const htmlEntities: Readonly<Record<string, string>> = {
 };
 
 function escapeHtml(value: string): string {
-  return value.replace(/[&<>"'\r]/g, (character) => htmlEntities[character]);
+  return value.replaceAll(/[&<>"'\r]/g, (character) => htmlEntities[character]);
 }
 
 function dataRange(sheet: Worksheet): string {

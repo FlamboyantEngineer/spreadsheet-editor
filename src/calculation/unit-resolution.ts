@@ -115,9 +115,9 @@ const compoundTerms = (unit: string) =>
   unit
     .replaceAll('²', '^2')
     .replaceAll('³', '^3')
-    .replace(/\s*([*/])\s*/g, '$1')
-    .replace(/fl oz/g, 'fl_oz')
-    .replace(/\s+/g, '*')
+    .replaceAll(/\s*([*/])\s*/g, '$1')
+    .replaceAll('fl oz', 'fl_oz')
+    .replaceAll(/\s+/g, '*')
     .split(/([*/])/);
 
 export function resolveUnit(unit: string, options: NumericOptions = {}): ResolvedUnit {

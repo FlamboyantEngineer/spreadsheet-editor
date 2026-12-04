@@ -105,7 +105,10 @@ export function releaseJSpreadsheetKeyboardOwner(
   vendor.current = null;
   return () => {
     const element = owner.element;
-    if (vendor.current == null && (!(element instanceof Element) || element.isConnected))
+    if (
+      (vendor.current === null || vendor.current === undefined) &&
+      (!(element instanceof Element) || element.isConnected)
+    )
       vendor.current = owner;
   };
 }

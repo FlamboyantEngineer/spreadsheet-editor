@@ -94,7 +94,9 @@ function mergeLists({ current, before, after, path }: Merge<unknown[]>): unknown
         ...current.filter((item) => !before.includes(item) || after.includes(item)),
         ...after.filter((item) => !before.includes(item)),
       ]),
-    ].sort();
+    ].sort((left, right) =>
+      String(left) < String(right) ? -1 : String(left) > String(right) ? 1 : 0,
+    );
   // Sparse geometry arrays retain unrelated column properties at their stable current indexes.
   if (before.length === after.length && current.length === before.length)
     return current.map((value, index) =>

@@ -312,7 +312,7 @@ describe('SE-XLSX-3.1: explicit serializable host capabilities', () => {
     for (const value of [
       null,
       [],
-      { hostFunctions: Array(129).fill({ name: 'FOO' }) },
+      { hostFunctions: Array.from({ length: 129 }, () => ({ name: 'FOO' })) },
       { hostFunctions: [{ name: 'BAD()' }] },
       { hostFunctions: [{ name: 'FOO', capturedText: 'execute' }] },
       { hostFunctions: [{ name: 'FOO', aliases: Array(17).fill('bar') }] },

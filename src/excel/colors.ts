@@ -100,7 +100,7 @@ function sectorChannels(hue: number, chroma: number, cross: number): number[] {
 
 /** A hex colour lightened (positive tint) or darkened (negative tint) in HSL, as Excel does. */
 function tinted(hex: string, tintValue: number): string {
-  const channels = [0, 2, 4].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255);
+  const channels = [0, 2, 4].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255);
   const max = Math.max(...channels),
     min = Math.min(...channels),
     delta = max - min;
@@ -133,6 +133,7 @@ export function excelColor(
 export function argb(color: string) {
   const hex = color.replace('#', '');
   return {
-    argb: 'FF' + (/^#[a-f\d]{3}$/i.test(color) ? hex.replace(/./g, (digit) => digit + digit) : hex),
+    argb:
+      'FF' + (/^#[a-f\d]{3}$/i.test(color) ? hex.replaceAll(/./g, (digit) => digit + digit) : hex),
   };
 }

@@ -90,6 +90,8 @@ export function resolveEngineRootElement(
 
 /** Report vendor callback failures while allowing typed dispatchers to run. */
 function reportVendorCallbackError(callbackName: string, error: unknown): void {
+  // A throwing vendor callback cannot be rethrown into the grid's event loop.
+  // oxlint-disable-next-line no-console -- the only place such an error can surface
   console.error(`[JSpreadsheetHost] vendor ${callbackName} callback threw`, error);
 }
 

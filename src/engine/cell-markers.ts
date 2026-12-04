@@ -167,7 +167,7 @@ function contributorInputs(
     records.length,
     records[0]?.length,
     records[0]?.[0]?.element,
-    records[records.length - 1]?.[0]?.element,
+    records.at(-1)?.[0]?.element,
   ];
 }
 

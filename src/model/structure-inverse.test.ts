@@ -145,6 +145,7 @@ describe('SE-HOST-5.1: structure operations and their inverses', () => {
       { sheetId: 'sheet-1' },
       { axis: 'column', kind: 'delete', index: 0, count: 1 },
     );
+    // oxlint-disable-next-line unicorn/prefer-structured-clone -- a JSON round trip, as storage and transport do
     const undo: WorkbookOperation[] = JSON.parse(
       JSON.stringify(invertWorkbookOperations([...row.operations, ...column.operations])),
     );
@@ -161,6 +162,7 @@ describe('SE-HOST-5.1: structure operations and their inverses', () => {
   it('reads earlier transported row-undo records with untagged annotation and formula corrections', () => {
     const before = rich();
     const changed = lines(before, { axis: 'row', kind: 'delete', index: 1, count: 1 });
+    // oxlint-disable-next-line unicorn/prefer-structured-clone -- a JSON round trip, as storage and transport do
     const undo: WorkbookOperation[] = JSON.parse(
       JSON.stringify(invertWorkbookOperations(changed.operations)),
     );

@@ -72,9 +72,9 @@ export function serializeDelimited(rows: CellInput[][], delimiter = '\t'): strin
     .map((row, index) => {
       const record = row
         .map((value) => {
-          const text = value == null ? '' : String(value);
+          const text = value === null || value === undefined ? '' : String(value);
           return text.includes(delimiter) || /["\r\n]/.test(text)
-            ? `"${text.replace(/"/g, '""')}"`
+            ? `"${text.replaceAll('"', '""')}"`
             : text;
         })
         .join(delimiter);

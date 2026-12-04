@@ -38,18 +38,20 @@ function exampleWorkbook(): Workbook {
   workbook.worksheets[0].id = 'host-main';
   workbook.worksheets[0].name = 'Inputs';
   workbook.worksheets[0].minDimensions = [26, 100];
-  workbook.worksheets.push({
-    id: 'host-second',
-    name: 'Another sheet',
-    data: [['7', '=A1*2']],
-    minDimensions: [26, 100],
-  });
-  workbook.worksheets.push({
-    id: 'host-edge',
-    name: 'Anchored extent',
-    data: [[]],
-    minDimensions: [2, 2],
-  });
+  workbook.worksheets.push(
+    {
+      id: 'host-second',
+      name: 'Another sheet',
+      data: [['7', '=A1*2']],
+      minDimensions: [26, 100],
+    },
+    {
+      id: 'host-edge',
+      name: 'Anchored extent',
+      data: [[]],
+      minDimensions: [2, 2],
+    },
+  );
   workbook.comments = [
     {
       id: 'edge-thread',
@@ -166,8 +168,8 @@ export function HostLab() {
     setError(null);
     try {
       await action();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+    } catch (error_) {
+      setError(error_ instanceof Error ? error_.message : String(error_));
     }
   }
   return (

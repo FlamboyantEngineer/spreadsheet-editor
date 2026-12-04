@@ -906,7 +906,10 @@ describe('SE-PERF-2.1: recalculating after an edit', () => {
     'hides previous results when %s starts a new calculation',
     async (change) => {
       const replies: ((result: CalculationResult) => void)[] = [];
-      const calculate = () => new Promise<CalculationResult>((resolve) => replies.push(resolve));
+      const calculate = () =>
+        new Promise<CalculationResult>((resolve) => {
+          replies.push(resolve);
+        });
       const workbook = createWorkbook([['=NOW()']]);
       const props: SpreadsheetEditorProps = {
         value: workbook,
@@ -944,7 +947,9 @@ describe('SE-PERF-2.1: recalculating after an edit', () => {
     const replies: { workbook: Workbook; finish(result: CalculationResult): void }[] = [];
     const provider = {
       calculate: (workbook: Workbook) =>
-        new Promise<CalculationResult>((finish) => replies.push({ workbook, finish })),
+        new Promise<CalculationResult>((finish) => {
+          replies.push({ workbook, finish });
+        }),
     };
     const { result } = renderHook(() =>
       useSpreadsheetEditor({

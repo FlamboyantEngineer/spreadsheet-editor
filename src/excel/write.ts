@@ -166,7 +166,8 @@ function writeCell(
 }
 
 const hasCellValue = (input: unknown, result: CellValue | undefined) =>
-  (input != null && input !== '') || result != null;
+  (input !== null && input !== undefined && input !== '') ||
+  (result !== null && result !== undefined);
 
 /** Write each populated cell and any additional independently authored formatting. */
 function writeWorksheetCells(

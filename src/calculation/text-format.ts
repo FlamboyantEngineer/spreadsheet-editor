@@ -33,7 +33,7 @@ function numberMaskText(value: NumericValue, match: RegExpExecArray): string {
   if (match[2] === '#,##0') {
     const [integer, fraction] = text.split('.');
     text =
-      integer.replace(/\B(?=(\d{3})+(?!\d))/g, ',') +
+      integer.replaceAll(/\B(?=(\d{3})+(?!\d))/g, ',') +
       (fraction === undefined ? '' : '.' + fraction);
   }
   return `${match[1] ?? ''}${text}${match[4] ?? ''}`;
