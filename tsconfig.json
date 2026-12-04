@@ -14,5 +14,12 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["src", "labs/src", "e2e", "vitest.config.ts", "playwright.config.ts"]
+  "include": [
+    "src",
+    "labs/src",
+    "e2e",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "oxlint.config.ts"
+  ]
 }

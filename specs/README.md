@@ -18,6 +18,7 @@ Each file in this directory specifies one area of the editor or one shared contr
 | [EXCEL.md](EXCEL.md)                           | The optional Excel import and export entry.                          |
 | [LABS.md](LABS.md)                             | The labs launcher, configurations and lab shell.                     |
 | [HOOK-CONTRACT.md](HOOK-CONTRACT.md)           | The `se-*` hooks and what hosts may style.                           |
+| [QUALITY.md](QUALITY.md)                       | Static anti-slop checks and mutation freshness.                      |
 
 ## File format
 

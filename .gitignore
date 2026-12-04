@@ -6,3 +6,5 @@ test-results/
 coverage/
 work/
 *.tsbuildinfo
+reports/
+.stryker-tmp/

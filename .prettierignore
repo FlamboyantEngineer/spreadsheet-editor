@@ -5,3 +5,7 @@ work
 test-results
 playwright-report
 package-lock.json
+reports
+.stryker-tmp
+oxlint-baseline.json
+tools/oxlint/anti-slop

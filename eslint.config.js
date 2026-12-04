@@ -38,7 +38,16 @@ export default tseslint.config(
     sourceFiles: ['src/**/*.{ts,tsx}'],
     nodeFiles: ['scripts/**/*.mjs', '*.config.{js,mjs,ts}', 'eslint.config.js'],
     // The example is type-checked against the built package by `npm run check:package`.
-    ignores: ['labs/build/', 'playwright-report/', 'work/', 'examples/'],
+    // Vendored tooling keeps its upstream form; reports and the mutation sandbox are generated.
+    ignores: [
+      'labs/build/',
+      'playwright-report/',
+      'work/',
+      'examples/',
+      'tools/oxlint/anti-slop/',
+      'reports/',
+      '.stryker-tmp/',
+    ],
     components: true,
   }),
   {

@@ -17,9 +17,22 @@ The reference, spec, structure and export checks and the shared ESLint and Prett
 - `npm run test:changed` runs `vitest --changed` against `origin/dev`. A change to `package.json` or the Vitest config reruns everything; for those changes run the tests of what you touched by path instead (`npx vitest run src/model/workbook.test.ts`).
 - Changes to exports, public types, entry points or package contents also run `npm run build && npm run check:package`.
 - Changes to the grid engine, the editor chrome, a lab or a browser test (`src/engine/`, `src/editor/`, `labs/`, `e2e/`) also run `npm run build:labs` and the specs they touch (`npx playwright test e2e/<name>.spec.ts`).
+- `npm run lint` runs ESLint and then Oxlint (`npm run lint:oxlint`, [docs/LINTING.md](docs/LINTING.md)); Oxlint fails on any finding beyond `oxlint-baseline.json`.
+- `npm run test:mutation` runs StrykerJS on the pilot module ([docs/MUTATION-TESTING.md](docs/MUTATION-TESTING.md)), about five minutes. Run it when you change that module or its tests, or `stryker.config.mjs`; the `Mutation freshness` check runs it on CI at least once a week per target branch.
 - `npm run check` runs every gate, as CI does. Run it locally only when a change reaches across most of the library or when asked.
 
 Run `npm run format` to fix formatting. Never weaken a lint rule, the denylist or a check to get green; a disable comment names its rule and says why.
+
+## Anti-slop findings
+
+Oxlint's anti-slop rules reject code and tests that claim more than they show. Fix the cause instead of silencing the rule:
+
+- **Narrow an external value before using it.** Parse stored JSON, host callbacks and responses at the boundary into the model types (a type predicate may use `typeof`), and keep the precise type afterwards. Never launder a value through `as unknown as T`, `unknown` parameters or open dictionaries. A remaining assertion states its checked invariant in a `// SAFETY:` comment just before it.
+- **Exercise the real implementation.** Build real workbooks, the memory host and injected `fetch` or clock adapters instead of `vi.mock`. A clock or transport supplied through a host adapter is a legitimate test seam.
+- **Assert the user-visible result or the documented model state**: the returned workbook and operations, the calculated value, the rendered role and name. A test without an assertion fails lint; so does a focused test.
+- When you fix baselined findings, run `npm run lint:oxlint -- --prune`. Never add baseline entries.
+
+Review still covers what lint cannot see: a production branch that returns a canned result only under test, assertions that pass for any implementation (asserting a mock's return value, a snapshot alone), a `SAFETY:` comment that states no real invariant, and a surviving mutant in the mutation report that names an untested behaviour.
 
 ## Rules
 

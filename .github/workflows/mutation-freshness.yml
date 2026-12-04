@@ -1,0 +1,108 @@
+name: Mutation
+# The `Mutation freshness` check (docs/MUTATION-TESTING.md): a pull request or queued merge passes when
+# this exact candidate, or else its target branch, has a passing StrykerJS run under the current
+# mutation policy that completed less than 168 hours ago. Otherwise this candidate pays for a run,
+# which must pass. Pushes to dev and main record a landed candidate's run for the next pull requests.
+# Records are notice annotations on this workflow's jobs (scripts/mutation-freshness.mjs).
+on:
+  pull_request:
+    # A changed base branch takes effect at the next push or reopen, like the other checks.
+    types: [opened, reopened, synchronize]
+  merge_group:
+    types: [checks_requested]
+  push:
+    branches: [dev, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  checks: read
+concurrency:
+  group: mutation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  decide:
+    name: Decide
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      action: ${{ steps.decide.outputs.action }}
+      evidence: ${{ steps.decide.outputs.evidence }}
+      tree: ${{ steps.candidate.outputs.tree }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+      # The tested candidate: the pull request merged into its base, or the queued merge.
+      - id: candidate
+        run: echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TREE: ${{ steps.candidate.outputs.tree }}
+          TARGET_BRANCH: ${{ github.base_ref || github.event.merge_group.base_ref || github.ref_name }}
+          CANDIDATE_RUNS: ${{ github.event_name == 'pull_request' && format('event=pull_request&branch={0}', github.head_ref) || format('event=merge_group&head_sha={0}', github.sha) }}
+          FORCE_RUN: ${{ github.event_name == 'workflow_dispatch' }}
+        run: node scripts/mutation-freshness.mjs decide
+
+  mutation:
+    name: Mutation run
+    needs: decide
+    if: needs.decide.outputs.action == 'run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: ./.github/actions/install
+      - id: stryker
+        run: |
+          echo "started=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)" >> "$GITHUB_OUTPUT"
+          set +e
+          npm run test:mutation
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+      # Every real run leaves a record, pass or fail, and this step fails when the run did not pass.
+      - name: Record the result
+        env:
+          EXIT_CODE: ${{ steps.stryker.outputs.code }}
+          STARTED_AT: ${{ steps.stryker.outputs.started }}
+          TREE: ${{ needs.decide.outputs.tree }}
+          COMMIT: ${{ github.sha }}
+          REF: ${{ github.ref }}
+        run: node scripts/mutation-freshness.mjs record-result
+
+  landed:
+    # A push that lands a tested tree, or a requested run on dev or main itself, becomes the
+    # branch's record with the run's original completion time.
+    name: Record landed
+    needs: [decide, mutation]
+    if: ${{ !cancelled() && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["dev","main"]'), github.ref_name) && needs.mutation.result != 'skipped')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.sha }}
+          REF: ${{ github.ref }}
+        run: TREE="$(git rev-parse 'HEAD^{tree}')" node scripts/mutation-freshness.mjs record-landed
+
+  freshness:
+    name: Mutation freshness
+    needs: [decide, mutation]
+    if: ${{ always() && github.event_name != 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - env:
+          DECIDE_RESULT: ${{ needs.decide.result }}
+          ACTION: ${{ needs.decide.outputs.action }}
+          MUTATION_RESULT: ${{ needs.mutation.result }}
+          EVIDENCE: ${{ needs.decide.outputs.evidence }}
+        run: node scripts/mutation-freshness.mjs conclude
