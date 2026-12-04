@@ -12,7 +12,12 @@ import {
   formatSpreadsheetAddress,
   parseSpreadsheetAddress,
 } from '../model/spreadsheet-addressing.js';
-import { assertWorkbook, type Workbook, worksheetNameKey } from '../model/workbook.js';
+import {
+  assertWorkbook,
+  type CellInput,
+  type Workbook,
+  worksheetNameKey,
+} from '../model/workbook.js';
 import { hostFunctionMap, validateFormulaCapabilities } from './capabilities.js';
 import { excelTextProblem } from './captured-text.js';
 import type {
@@ -89,7 +94,7 @@ function metadataLosses(context: ExportContext, target: ExportCell) {
 }
 
 /** Quantities become stored text, formulas keep their frozen results, other values export as-is. */
-function writeContent(context: ExportContext, target: ExportCell, input: unknown) {
+function writeContent(context: ExportContext, target: ExportCell, input: CellInput | undefined) {
   const { cell, value, format, location } = target;
   const raw = isString(input) ? input : null;
   const formula = raw?.trimStart().startsWith('=') ? raw : null;
@@ -141,7 +146,7 @@ function createStyleWriter() {
 function writeCell(
   context: ExportContext,
   { sheet, output, values }: { sheet: Sheet; output: ExcelJS.Worksheet; values: CellValue[][] },
-  { input, x, y }: { input: unknown; x: number; y: number },
+  { input, x, y }: { input: CellInput | undefined; x: number; y: number },
 ) {
   const address = formatSpreadsheetAddress(x, y),
     location = `${sheet.name}!${address}`;
@@ -166,7 +171,7 @@ function writeCell(
   cell.style = context.style(sheet.style?.[address], target.format);
 }
 
-const hasCellValue = (input: unknown, result: CellValue | undefined) =>
+const hasCellValue = (input: CellInput | undefined, result: CellValue | undefined) =>
   (input !== null && input !== undefined && input !== '') ||
   (result !== null && result !== undefined);
 

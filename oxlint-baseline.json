@@ -1,84 +1,21 @@
 {
   "description": "Oxlint findings present when Oxlint was adopted, per file and rule. Never add entries: fix the finding. `npm run lint:oxlint -- --prune` lowers counts after fixes.",
   "findings": {
-    "labs/src/excel-lab.tsx": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "typescript(no-unsafe-argument)": 1,
-      "typescript(no-unsafe-assignment)": 1,
-      "typescript(no-unsafe-member-access)": 3,
-      "typescript(no-unsafe-type-assertion)": 2
-    },
-    "scripts/check-package.mjs": {
-      "anti-slop(no-runtime-typeof)": 4
-    },
     "src/editor/use-editor.test.ts": {
       "anti-slop(no-shape-in-symbol-names)": 1
     },
-    "src/engine/cell-paint.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "quality(no-known-value-widening)": 2,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/engine/cell-renderer.ts": {
-      "quality(no-known-value-widening)": 1
-    },
-    "src/engine/grid-cell.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/engine/grid-config.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
     "src/engine/jspreadsheet-bridge.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(no-unknown-parameters)": 2,
       "quality(no-unknown-returns)": 2
-    },
-    "src/engine/jspreadsheet-host.tsx": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "quality(no-chained-type-assertions)": 1,
-      "quality(no-unsafe-dictionary-type)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
     },
     "src/engine/jspreadsheet-measures.ts": {
       "quality(no-chained-type-assertions)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
-    "src/engine/jspreadsheet-spill.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
     "src/engine/jspreadsheet-types.ts": {
-      "quality(no-unknown-returns)": 3,
-      "quality(no-unsafe-dictionary-type)": 2
-    },
-    "src/engine/worksheet-data.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
+      "quality(no-unknown-returns)": 1,
+      "quality(no-unsafe-dictionary-type)": 1
     },
     "src/excel/capabilities.ts": {
-      "anti-slop(no-unknown-parameters)": 2
-    },
-    "src/excel/captured-text.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/excel/process.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/excel/protocol.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "quality(no-unsafe-dictionary-type)": 1,
-      "typescript(no-unsafe-type-assertion)": 2
-    },
-    "src/excel/worker.ts": {
-      "typescript(no-unsafe-argument)": 2,
-      "typescript(no-unsafe-assignment)": 1
-    },
-    "src/excel/write.ts": {
       "anti-slop(no-unknown-parameters)": 2
     },
     "src/model/cell-operations.ts": {

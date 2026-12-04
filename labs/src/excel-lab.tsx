@@ -1,11 +1,13 @@
 import { Dialog } from '@flamboyantengineer/ui-components/dialog';
 import { FileField } from '@flamboyantengineer/ui-components/file-field';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CalculationResult } from '../../src/calculation/index.js';
+import { assertCalculationResult, type CalculationResult } from '../../src/calculation/index.js';
 import type { XlsxImport, XlsxReport, XlsxWarning } from '../../src/excel/contracts.js';
+import { isXlsxReport } from '../../src/excel/report.js';
 import { READ_ONLY_CAPABILITIES } from '../../src/host/index.js';
 import { SpreadsheetEditor } from '../../src/index.js';
-import type { Workbook } from '../../src/model/index.js';
+import { isObject, isString } from '../../src/model/decoding.js';
+import { assertWorkbook, type Workbook } from '../../src/model/index.js';
 import { requireDefined } from '../../src/model/require-defined.js';
 
 type Prepared = XlsxImport & { result: CalculationResult };
@@ -31,13 +33,22 @@ function Warnings({ warnings }: Pick<XlsxReport, 'warnings'>) {
     <p>No conversion warnings.</p>
   );
 }
+/** The lab server's import answer: the workbook, its report and its calculation. */
+async function readPrepared(response: Response): Promise<Prepared> {
+  const body: unknown = await response.json();
+  if (!isObject(body) || !('workbook' in body) || !('report' in body) || !('result' in body))
+    throw new Error('Incomplete Excel import.');
+  const { workbook, report, result } = body;
+  assertWorkbook(workbook);
+  assertCalculationResult(result, workbook);
+  if (!isXlsxReport(report)) throw new Error('Invalid Excel import report.');
+  return { workbook, report, result };
+}
+
 async function conversionError(response: Response, operation: 'import' | 'export') {
-  const body = await response.json().catch(() => null);
-  return new Error(
-    typeof body?.error === 'string' && body.error
-      ? body.error
-      : `Excel ${operation} failed (HTTP ${response.status}).`,
-  );
+  const body: unknown = await response.json().catch(() => null);
+  const message = isObject(body) && 'error' in body && isString(body.error) ? body.error : '';
+  return new Error(message || `Excel ${operation} failed (HTTP ${response.status}).`);
 }
 
 async function requestExport(workbook: Workbook, result: CalculationResult, signal: AbortSignal) {
@@ -51,9 +62,10 @@ async function requestExport(workbook: Workbook, result: CalculationResult, sign
   const data = await response.formData();
   const file = data.get('workbook');
   const report = data.get('report');
-  if (!(file instanceof Blob) || typeof report !== 'string')
-    throw new Error('Incomplete Excel export.');
-  return { file, report: JSON.parse(report) as XlsxReport };
+  if (!(file instanceof Blob) || !isString(report)) throw new Error('Incomplete Excel export.');
+  const parsed: unknown = JSON.parse(report);
+  if (!isXlsxReport(parsed)) throw new Error('Invalid Excel export report.');
+  return { file, report: parsed };
 }
 
 export function useExcelLab() {
@@ -106,8 +118,8 @@ export function useExcelLab() {
         signal: current.signal,
       });
       if (!response.ok) throw await conversionError(response, 'import');
-      const result = (await response.json()) as Prepared;
-      if (!current.signal.aborted) setPrepared(result);
+      const prepared = await readPrepared(response);
+      if (!current.signal.aborted) setPrepared(prepared);
     } catch (error) {
       if (!current.signal.aborted)
         setError(error instanceof Error ? error.message : 'Excel import failed.');

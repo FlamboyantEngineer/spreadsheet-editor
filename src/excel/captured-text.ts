@@ -30,7 +30,8 @@ function htmlText(value: string): string {
     const { node, depth } = requireDefined(stack.pop());
     if (++visited > 8192 || depth > 128)
       throw new RangeError('Captured HTML exceeds its tree limit.');
-    if (node.nodeName === '#text') parts.push((node as DefaultTreeAdapterMap['textNode']).value);
+    // Only text nodes carry a `value`; comments keep theirs in `data`.
+    if ('value' in node) parts.push(node.value);
     else if ('tagName' in node && node.tagName === 'br') parts.push('\n');
     else if ('childNodes' in node && !('tagName' in node && OMIT.has(node.tagName)))
       stack.push(

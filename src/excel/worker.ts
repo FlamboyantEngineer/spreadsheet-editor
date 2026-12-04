@@ -1,3 +1,6 @@
+import { assertCalculationResult } from '../calculation/result-validation.js';
+import { isObject } from '../model/decoding.js';
+import { assertWorkbook } from '../model/workbook.js';
 import { validateFormulaCapabilities } from './capabilities.js';
 import { convertXlsx } from './convert.js';
 import { decodeImportRequest, encodeExcelHeader, excelInputLimit } from './protocol.js';
@@ -22,12 +25,15 @@ process.stdin.on('end', () => {
   const requestBytes = Buffer.concat(chunks);
   const task = async () => {
     if (operation === 'export') {
-      const {
-        workbook,
-        result,
-        formulaCapabilities: supplied,
-      } = JSON.parse(requestBytes.toString());
-      const formulaCapabilities = validateFormulaCapabilities(supplied);
+      const request: unknown = JSON.parse(requestBytes.toString());
+      if (!isObject(request) || !('workbook' in request) || !('result' in request))
+        throw new TypeError('Invalid Excel export request.');
+      const { workbook, result } = request;
+      assertWorkbook(workbook);
+      assertCalculationResult(result, workbook);
+      const formulaCapabilities = validateFormulaCapabilities(
+        'formulaCapabilities' in request ? request.formulaCapabilities : undefined,
+      );
       const { report, bytes } = await exportXlsxWithReport(workbook, result, {
         formulaCapabilities,
       });

@@ -7,6 +7,7 @@ import { validateFormulaCapabilities } from './capabilities.js';
 import type { ExcelFormulaCapabilities, XlsxExport, XlsxImport } from './contracts.js';
 import {
   decodeExportResponse,
+  decodeImportResponse,
   encodeImportRequest,
   excelInputLimit,
   type ExcelOperation,
@@ -41,11 +42,9 @@ export async function importXlsx(
   options: ExcelProcessOptions = {},
 ): Promise<XlsxImport> {
   checkCancellation(options.signal);
-  return JSON.parse(
-    (
-      await runChild('import', encodeImportRequest(bytes, options.formulaCapabilities), options)
-    ).toString(),
-  ) as XlsxImport;
+  return decodeImportResponse(
+    await runChild('import', encodeImportRequest(bytes, options.formulaCapabilities), options),
+  );
 }
 /** Same immutable export with a grouped conversion-loss report. */
 export async function exportXlsxWithReport(
