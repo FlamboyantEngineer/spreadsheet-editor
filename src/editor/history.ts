@@ -7,18 +7,18 @@ import { annotationOperation } from '../model/structure-operations.js';
 import { copyWorkbook, type Workbook, type Worksheet } from '../model/workbook.js';
 
 /** The parts of a worksheet a cell write can change besides its cells, to restore them exactly. */
-interface SheetShape {
+interface SheetLayout {
   rows: number;
   rowLengths: Map<number, number>;
   present: Set<string>;
 }
 /** Optional sheet maps a step may create empty; restored to absent when they were absent. */
 const OPTIONAL_MAPS = ['style', 'formats', 'inputValues', 'cellProvenance', 'mergeCells'] as const;
-type WorkbookShape = Map<string, SheetShape>;
+type WorkbookLayout = Map<string, SheetLayout>;
 
 /**
  * One local undo step (SE-9). A step made only of operations that carry their complete before
- * and after states keeps those operations and the shape of both sides; undo and redo rebuild the
+ * and after states keeps those operations and the layout of both sides; undo and redo rebuild the
  * workbook from them. Any other step (lines, sheets, replacement) keeps a snapshot of the side
  * it returns to.
  */
@@ -32,7 +32,7 @@ interface HistoryCommand {
   deletedSuggestion?: string | undefined;
 }
 type HistoryEntry = HistoryCommand & { operations: WorkbookOperation[] } & (
-    { shapes: { before: WorkbookShape; after: WorkbookShape } } | { snapshot: Workbook }
+    { layouts: { before: WorkbookLayout; after: WorkbookLayout } } | { snapshot: Workbook }
   );
 
 const REBUILT = new Set<WorkbookOperation['kind']>([
@@ -45,32 +45,32 @@ const REBUILT = new Set<WorkbookOperation['kind']>([
   'sheet-reorder',
 ]);
 
-function shapeOf(workbook: Workbook, operations: readonly WorkbookOperation[]): WorkbookShape {
-  const shapes: WorkbookShape = new Map();
+function layoutOf(workbook: Workbook, operations: readonly WorkbookOperation[]): WorkbookLayout {
+  const layouts: WorkbookLayout = new Map();
   for (const operation of operations) {
     if (operation.kind !== 'cells' && operation.kind !== 'geometry' && operation.kind !== 'merges')
       continue;
     const sheet = requireDefined(
       workbook.worksheets.find((value) => value.id === operation.sheetId),
     );
-    let shape = shapes.get(sheet.id);
-    if (!shape) {
-      shape = {
+    let layout = layouts.get(sheet.id);
+    if (!layout) {
+      layout = {
         rows: sheet.data.length,
         rowLengths: new Map(),
         present: new Set(OPTIONAL_MAPS.filter((field) => sheet[field])),
       };
-      shapes.set(sheet.id, shape);
+      layouts.set(sheet.id, layout);
     }
     if (operation.kind !== 'cells') continue;
     for (const { row } of operation.shape?.lengths ?? [])
-      shape.rowLengths.set(row, sheet.data[row]?.length ?? 0);
+      layout.rowLengths.set(row, sheet.data[row]?.length ?? 0);
     for (const change of operation.changes) {
       const { y } = requireDefined(parseSpreadsheetAddress(change.address));
-      shape.rowLengths.set(y, sheet.data[y]?.length ?? 0);
+      layout.rowLengths.set(y, sheet.data[y]?.length ?? 0);
     }
   }
-  return shapes;
+  return layouts;
 }
 
 /** Record a step: `previous` is the workbook before it and `next` the one after it. */
@@ -83,22 +83,22 @@ function historyEntry(
     ? {
         ...command,
         operations,
-        shapes: { before: shapeOf(previous, operations), after: shapeOf(next, operations) },
+        layouts: { before: layoutOf(previous, operations), after: layoutOf(next, operations) },
       }
     : { ...command, operations, snapshot: copyWorkbook(previous) };
 }
 
-function restoreShape(sheet: Worksheet, shape: SheetShape) {
-  sheet.data.length = Math.min(sheet.data.length, shape.rows);
-  while (sheet.data.length < shape.rows) sheet.data.push([]);
-  for (const [y, length] of shape.rowLengths) {
-    if (y >= shape.rows) continue;
+function restoreLayout(sheet: Worksheet, layout: SheetLayout) {
+  sheet.data.length = Math.min(sheet.data.length, layout.rows);
+  while (sheet.data.length < layout.rows) sheet.data.push([]);
+  for (const [y, length] of layout.rowLengths) {
+    if (y >= layout.rows) continue;
     const row = sheet.data[y];
     row.length = Math.min(row.length, length);
     while (row.length < length) row.push(null);
   }
   for (const field of OPTIONAL_MAPS)
-    if (shape.present.has(field)) sheet[field] ??= {};
+    if (layout.present.has(field)) sheet[field] ??= {};
     else if (sheet[field] && !Object.keys(sheet[field]).length) delete sheet[field];
 }
 
@@ -163,13 +163,13 @@ function rebuildOperation(next: Workbook, operation: WorkbookOperation, side: Si
 /** Rebuild one side of a rebuilt entry from `current`, the workbook on the other side. */
 function rebuildWorkbook(
   current: Workbook,
-  entry: Extract<HistoryEntry, { shapes: unknown }>,
+  entry: Extract<HistoryEntry, { layouts: unknown }>,
   side: Side,
 ): Workbook {
   const next = copyWorkbook(current);
   for (const operation of entry.operations) rebuildOperation(next, operation, side);
-  for (const [id, shape] of entry.shapes[side])
-    restoreShape(requireDefined(next.worksheets.find((sheet) => sheet.id === id)), shape);
+  for (const [id, layout] of entry.layouts[side])
+    restoreLayout(requireDefined(next.worksheets.find((sheet) => sheet.id === id)), layout);
   return next;
 }
 

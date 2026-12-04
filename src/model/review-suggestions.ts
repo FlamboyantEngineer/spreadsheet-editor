@@ -30,15 +30,15 @@ export interface SuggestionDecision {
 
 function structureOf(sheets: Worksheet[]) {
   return sheets.map((sheet) => {
-    const shape = { ...sheet };
-    delete shape.style;
-    delete shape.formats;
-    delete shape.cellProvenance;
-    delete shape.inputValues;
-    delete shape.rowIds;
-    delete shape.columnIds;
-    delete (shape as Partial<Worksheet>).data;
-    return shape;
+    const structure = { ...sheet };
+    delete structure.style;
+    delete structure.formats;
+    delete structure.cellProvenance;
+    delete structure.inputValues;
+    delete structure.rowIds;
+    delete structure.columnIds;
+    delete (structure as Partial<Worksheet>).data;
+    return structure;
   });
 }
 

@@ -1,5 +1,5 @@
 import { type CellPlacement, writeCells } from './editing.js';
-import { collectCellShape } from './operation-cell-shape.js';
+import { collectCellSlots } from './operation-cell-slots.js';
 import { equal } from './operation-delta.js';
 import type {
   AuthoredCellState,
@@ -140,9 +140,9 @@ function sheetOperations(sheet: Worksheet, next: Worksheet, targets?: Iterable<s
         ),
       ]
     : Array.from({ length: Math.max(sheet.data.length, next.data.length) }, (_, index) => index);
-  const shape = collectCellShape(sheet, next, { rows, addresses: targets ? addresses : undefined });
-  return changes.length || shape
-    ? { kind: 'cells' as const, sheetId: sheet.id, changes, ...(shape && { shape }) }
+  const slots = collectCellSlots(sheet, next, { rows, addresses: targets ? addresses : undefined });
+  return changes.length || slots
+    ? { kind: 'cells' as const, sheetId: sheet.id, changes, ...(slots && { shape: slots }) }
     : undefined;
 }
 /**

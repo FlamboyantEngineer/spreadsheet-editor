@@ -1,4 +1,4 @@
-import { invertCellShape } from './operation-cell-shape.js';
+import { invertCellSlots } from './operation-cell-slots.js';
 import { equal } from './operation-delta.js';
 import type { WorkbookOperation } from './operations.js';
 import { moveReviewReferences, type ReviewReferenceMove } from './review-reference-move.js';
@@ -20,8 +20,8 @@ function invertCells(operation: CellsOperation, structural = false): CellsOperat
       !equal(change.before, change.after) &&
       typeof change.after.value === 'string' && { inverseBaselineValue: change.after.value }),
   }));
-  const shape = operation.shape && invertCellShape(operation.shape);
-  return { ...operation, changes, ...(shape && { shape }) };
+  const slots = operation.shape && invertCellSlots(operation.shape);
+  return { ...operation, changes, ...(slots && { shape: slots }) };
 }
 
 function reverseLine(operation: LinesOperation): LinesOperation {
