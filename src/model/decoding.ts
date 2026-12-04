@@ -17,3 +17,8 @@ export function isBoolean(value: unknown): value is boolean {
 export function isObject(value: unknown): value is object {
   return typeof value === 'object' && value !== null;
 }
+
+/** A date object from any realm: ExcelJS and structured clones may hand over another realm's `Date`. */
+export function isDate<T>(value: T): value is T & Date {
+  return Object.prototype.toString.call(value) === '[object Date]';
+}

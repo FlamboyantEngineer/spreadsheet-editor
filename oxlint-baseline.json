@@ -15,9 +15,6 @@
       "quality(no-chained-type-assertions)": 2,
       "typescript(no-unsafe-type-assertion)": 2
     },
-    "e2e/interaction-parity.spec.ts": {
-      "@nkzw(no-instanceof)": 1
-    },
     "e2e/review-threads.spec.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
@@ -28,7 +25,6 @@
       "typescript(no-unsafe-type-assertion)": 2
     },
     "labs/src/excel-lab.tsx": {
-      "@nkzw(no-instanceof)": 1,
       "anti-slop(no-runtime-typeof)": 2,
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "typescript(no-unsafe-argument)": 1,
@@ -118,18 +114,11 @@
       "anti-slop(no-runtime-typeof)": 2
     },
     "src/calculation/workbook-evaluation.ts": {
-      "@nkzw(no-instanceof)": 2,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 2
     },
     "src/editor/clipboard-payload.ts": {
       "anti-slop(no-runtime-typeof)": 3
-    },
-    "src/editor/editor-formula-bar.tsx": {
-      "@nkzw(no-instanceof)": 2
-    },
-    "src/editor/editor-keyboard.ts": {
-      "@nkzw(no-instanceof)": 2
     },
     "src/editor/editor-lifecycle.test.tsx": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
@@ -151,12 +140,8 @@
       "typescript(no-unsafe-type-assertion)": 3
     },
     "src/editor/editor-transactions.ts": {
-      "@nkzw(no-instanceof)": 1,
       "anti-slop(no-runtime-typeof)": 1,
       "quality(no-unknown-returns)": 1
-    },
-    "src/editor/editor-workspace.tsx": {
-      "@nkzw(no-instanceof)": 1
     },
     "src/editor/history.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
@@ -171,9 +156,6 @@
     },
     "src/editor/review-panels.test.tsx": {
       "typescript(no-unsafe-call)": 1
-    },
-    "src/editor/spreadsheet-editor.tsx": {
-      "@nkzw(no-instanceof)": 1
     },
     "src/editor/use-calculation.ts": {
       "anti-slop(no-unknown-parameters)": 1
@@ -197,7 +179,6 @@
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/engine/cell-markers.ts": {
-      "@nkzw(no-instanceof)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
@@ -219,11 +200,7 @@
       "quality(no-chained-type-assertions)": 2,
       "typescript(no-unsafe-type-assertion)": 4
     },
-    "src/engine/grid-cell-writes.ts": {
-      "@nkzw(no-instanceof)": 1
-    },
     "src/engine/grid-cell.ts": {
-      "@nkzw(no-instanceof)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "typescript(no-unsafe-type-assertion)": 2
     },
@@ -233,7 +210,6 @@
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/engine/grid-context.ts": {
-      "@nkzw(no-instanceof)": 2,
       "anti-slop(no-unknown-parameters)": 1
     },
     "src/engine/grid-controller.ts": {
@@ -251,26 +227,18 @@
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/engine/grid-geometry.ts": {
-      "@nkzw(no-instanceof)": 2,
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/engine/grid-selection.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
-    "src/engine/grid-surface.ts": {
-      "@nkzw(no-instanceof)": 6
-    },
     "src/engine/header-resize.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 5,
       "quality(no-chained-type-assertions)": 2,
       "typescript(no-unsafe-type-assertion)": 3
     },
-    "src/engine/header-resize.ts": {
-      "@nkzw(no-instanceof)": 1
-    },
     "src/engine/jspreadsheet-bridge.ts": {
-      "@nkzw(no-instanceof)": 1,
       "anti-slop(no-runtime-typeof)": 2,
       "anti-slop(no-unknown-parameters)": 3,
       "quality(no-unknown-returns)": 2
@@ -282,13 +250,11 @@
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/engine/jspreadsheet-measures.ts": {
-      "@nkzw(no-instanceof)": 4,
       "anti-slop(require-safety-comment-for-type-assertion)": 4,
       "quality(no-chained-type-assertions)": 2,
       "typescript(no-unsafe-type-assertion)": 2
     },
     "src/engine/jspreadsheet-spill.ts": {
-      "@nkzw(no-instanceof)": 2,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
@@ -306,7 +272,6 @@
       "typescript(no-unsafe-type-assertion)": 4
     },
     "src/engine/native-formula.tsx": {
-      "@nkzw(no-instanceof)": 3,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
@@ -325,7 +290,6 @@
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/engine/shared-grid-borders.ts": {
-      "@nkzw(no-instanceof)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
@@ -335,12 +299,8 @@
       "typescript(no-unsafe-type-assertion)": 2
     },
     "src/engine/worksheet-data.ts": {
-      "@nkzw(no-instanceof)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/engine/worksheet-presentation.ts": {
-      "@nkzw(no-instanceof)": 1
     },
     "src/excel/borders.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
@@ -364,9 +324,6 @@
     "src/excel/export-values.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/excel/import-cell.ts": {
-      "@nkzw(no-instanceof)": 1
     },
     "src/excel/process.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2,

@@ -225,6 +225,15 @@ export default defineConfig({
       rules: off(ESLINT_OWNED),
     },
     {
+      // `instanceof` fails for values from another realm, so it stays banned where data crosses
+      // the Excel process, workers, structured clones and host callbacks (model, calculation,
+      // Excel, host, document). The grid engine, editor chrome, labs and browser tests ask
+      // whether a value is an element, event or error of their own page, which only `instanceof`
+      // answers (docs/LINTING.md, decided 2026-12-04).
+      files: ['src/engine/**', 'src/editor/**', 'labs/**', 'e2e/**'],
+      rules: { '@nkzw/no-instanceof': 'off' },
+    },
+    {
       // Build and lab scripts report to the terminal.
       files: ['scripts/**'],
       rules: { 'no-console': 'off' },
