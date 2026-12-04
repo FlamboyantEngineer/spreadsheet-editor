@@ -1,5 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
 
+declare global {
+  interface Window {
+    /** Installed by `measure` in the page under test. */
+    gridBudget?: Probe;
+  }
+}
+
 test.use({ viewport: { width: 1440, height: 1000 } });
 
 interface Probe {
@@ -17,11 +24,16 @@ interface Probe {
 async function measure(page: Page, action: () => Promise<void>) {
   await page.evaluate(() => {
     const probe: Probe = { events: [], longTasks: [], mutations: {} };
-    (window as unknown as { gridBudget: Probe }).gridBudget = probe;
+    // Event Timing's threshold is newer than the DOM typings.
+    const eventTiming: PerformanceObserverInit & { durationThreshold: number } = {
+      type: 'event',
+      durationThreshold: 16,
+    };
+    window.gridBudget = probe;
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries())
         if (/^key|input$/.test(entry.name)) probe.events.push(entry.duration);
-    }).observe({ type: 'event', durationThreshold: 16 } as PerformanceObserverInit);
+    }).observe(eventTiming);
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) probe.longTasks.push(entry.duration);
     }).observe({ type: 'longtask' });
@@ -44,7 +56,8 @@ async function measure(page: Page, action: () => Promise<void>) {
   // Event entries are delivered after the next paint; let them arrive.
   await page.waitForTimeout(1_000);
   return page.evaluate(() => {
-    const probe = (window as unknown as { gridBudget: Probe }).gridBudget;
+    const probe = window.gridBudget;
+    if (!probe) throw new Error('The grid budget probe was not installed.');
     return {
       slowestEvent: Math.max(0, ...probe.events),
       longTasks: probe.longTasks.reduce((sum, duration) => sum + duration, 0),

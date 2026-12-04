@@ -484,8 +484,8 @@ it('SE-SESSION-1.4 protects the stored workbook from recovery actions in Reading
   expect(keepMine).not.toHaveBeenCalled();
 
   const editor = render(<SpreadsheetEditor session={session} mode="read" />);
-  const restore = editor.getByRole('button', { name: 'Restore changes' }) as HTMLButtonElement;
-  expect(restore.disabled).toBe(true);
+  const restore = editor.getByRole('button', { name: 'Restore changes' });
+  expect(restore).toHaveProperty('disabled', true);
   editor.rerender(<SpreadsheetEditor session={session} mode="author" />);
   act(() => restore.click());
   expect(session.workbook()?.worksheets[0].data).toEqual([['recovered']]);

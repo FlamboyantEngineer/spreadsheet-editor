@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { requireDefined } from '../src/model/require-defined.js';
 
+declare global {
+  interface Window {
+    /** Runs the animation frames the test holds back, installed by the test below. */
+    paintSelectionFrame?: () => void;
+  }
+}
+
 test('SE-CHROME-5.1: drag highlight and border reach the same range in one paint frame', async ({
   page,
 }) => {
@@ -25,7 +32,7 @@ test('SE-CHROME-5.1: drag highlight and border reach the same range in one paint
     window.cancelAnimationFrame = (handle) => {
       queue.delete(handle);
     };
-    (window as unknown as { paintSelectionFrame(): void }).paintSelectionFrame = () => {
+    window.paintSelectionFrame = () => {
       const callbacks = [...queue.values()];
       queue.clear();
       for (const callback of callbacks) callback(performance.now());
@@ -39,7 +46,8 @@ test('SE-CHROME-5.1: drag highlight and border reach the same range in one paint
   ]) {
     await page.mouse.move(point.x, point.y, { steps: 4 });
     const result = await editor.evaluate((root) => {
-      (window as unknown as { paintSelectionFrame(): void }).paintSelectionFrame();
+      if (!window.paintSelectionFrame) throw new Error('The frame hook was not installed.');
+      window.paintSelectionFrame();
       const cells = [...root.querySelectorAll<HTMLElement>('tbody td.highlight:not(.jss_row)')];
       const rectangles = cells.map((cell) => cell.getBoundingClientRect());
       const outline = root.querySelector('.se-editor__selection-outline');

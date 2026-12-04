@@ -30,7 +30,7 @@ it('SE-HOST-4.1 completes host function names and aliases that contain underscor
   render(<NativeInput functions={[{ ...descriptor('_NET_TOTAL'), aliases: ['_NET_SUM'] }]} />);
   const input = screen.getByRole('textbox', { name: 'Formula' });
   await user.type(input, '=_NET_S{Enter}');
-  expect((input as HTMLInputElement).value).toBe('=_NET_TOTAL(');
+  expect(input).toHaveProperty('value', '=_NET_TOTAL(');
 });
 
 it('SE-HOST-4.1 accepts a current candidate when the host replaces the open catalog', async () => {
@@ -40,7 +40,7 @@ it('SE-HOST-4.1 accepts a current candidate when the host replaces the open cata
   await user.type(input, '=F{ArrowDown}');
   view.rerender(<NativeInput functions={[descriptor('FACTOR')]} />);
   await user.keyboard('{Enter}');
-  expect((input as HTMLInputElement).value).toBe('=FACTOR(');
+  expect(input).toHaveProperty('value', '=FACTOR(');
 });
 
 it('SE-CHROME-4.1 keeps the draft when the caret leaves the word before accepting a completion', async () => {
@@ -48,7 +48,7 @@ it('SE-CHROME-4.1 keeps the draft when the caret leaves the word before acceptin
   render(<NativeInput functions={[descriptor('TOTAL')]} />);
   const input = screen.getByRole('textbox', { name: 'Formula' });
   await user.type(input, '=2+TO{Home}{Enter}');
-  expect((input as HTMLInputElement).value).toBe('=2+TO');
+  expect(input).toHaveProperty('value', '=2+TO');
 });
 
 it('SE-CHROME-4.1 completes a formula following leading whitespace', async () => {
@@ -56,5 +56,5 @@ it('SE-CHROME-4.1 completes a formula following leading whitespace', async () =>
   render(<NativeInput functions={[descriptor('TOTAL')]} />);
   const input = screen.getByRole('textbox', { name: 'Formula' });
   await user.type(input, '  =TO{Enter}');
-  expect((input as HTMLInputElement).value).toBe('  =TOTAL(');
+  expect(input).toHaveProperty('value', '  =TOTAL(');
 });

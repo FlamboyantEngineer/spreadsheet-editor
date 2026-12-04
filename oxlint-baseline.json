@@ -2,27 +2,10 @@
   "description": "Oxlint findings present when Oxlint was adopted, per file and rule. Never add entries: fix the finding. `npm run lint:oxlint -- --prune` lowers counts after fixes.",
   "findings": {
     "e2e/core-engine.spec.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "quality(no-chained-type-assertions)": 2,
-      "typescript(no-unsafe-return)": 1,
-      "typescript(no-unsafe-type-assertion)": 2
+      "typescript(no-unsafe-return)": 1
     },
     "e2e/full-editor.spec.ts": {
       "typescript(no-unsafe-call)": 2
-    },
-    "e2e/grid-budget.spec.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 5,
-      "quality(no-chained-type-assertions)": 2,
-      "typescript(no-unsafe-type-assertion)": 2
-    },
-    "e2e/review-threads.spec.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
-    "e2e/selection-rendering.spec.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "quality(no-chained-type-assertions)": 2,
-      "typescript(no-unsafe-type-assertion)": 2
     },
     "labs/src/excel-lab.tsx": {
       "anti-slop(no-runtime-typeof)": 2,
@@ -120,10 +103,6 @@
     "src/editor/clipboard-payload.ts": {
       "anti-slop(no-runtime-typeof)": 3
     },
-    "src/editor/editor-lifecycle.test.tsx": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
     "src/editor/editor-menu-items.ts": {
       "quality(no-unknown-returns)": 1
     },
@@ -134,10 +113,10 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1
     },
     "src/editor/editor-toolbar.test.tsx": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
+      "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "quality(no-chained-type-assertions)": 1,
       "quality(no-unknown-returns)": 1,
-      "typescript(no-unsafe-type-assertion)": 3
+      "typescript(no-unsafe-type-assertion)": 2
     },
     "src/editor/editor-transactions.ts": {
       "anti-slop(no-runtime-typeof)": 1,
@@ -146,9 +125,6 @@
     "src/editor/history.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "quality(no-unknown-returns)": 1
-    },
-    "src/editor/host-integration.test.tsx": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4
     },
     "src/editor/pending-values.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
@@ -165,7 +141,7 @@
     },
     "src/editor/use-editor.test.ts": {
       "anti-slop(no-shape-in-symbol-names)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 6
+      "anti-slop(require-safety-comment-for-type-assertion)": 4
     },
     "src/editor/use-session-state.ts": {
       "anti-slop(no-unknown-parameters)": 1
@@ -266,10 +242,6 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 6,
       "quality(no-chained-type-assertions)": 3,
       "typescript(no-unsafe-type-assertion)": 3
-    },
-    "src/engine/native-formula.test.tsx": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "typescript(no-unsafe-type-assertion)": 4
     },
     "src/engine/native-formula.tsx": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
