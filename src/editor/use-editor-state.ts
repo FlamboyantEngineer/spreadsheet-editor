@@ -92,8 +92,8 @@ function useSheetCleanup(
   }: {
     grid: RefObject<GridController | null>;
     sheetViews: RefObject<Map<string, SheetView>>;
-    setSheetId(id: string): void;
-    setSelection(selection: CellSelection): void;
+    setSheetId: (id: string) => void;
+    setSelection: (selection: CellSelection) => void;
   },
 ) {
   useEffect(() => {

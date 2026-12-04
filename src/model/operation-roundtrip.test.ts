@@ -231,29 +231,30 @@ describe('SE-HOST-MODEL-2.1: exact semantic operation round trips', () => {
   });
 });
 
-describe('SE-HOST-5.1: transaction conflicts and bulk structure', () => {
-  const withIds = (makeId: ReturnType<typeof idFactory>) =>
-    initializeWorkbookIdentities(
-      {
-        ...createWorkbook([
-          ['1', ''],
-          ['', ''],
-        ]),
-        worksheets: [
-          {
-            id: sheetId,
-            name: 'Sheet1',
-            minDimensions: [2, 2],
-            data: [
-              ['1', ''],
-              ['', ''],
-            ],
-          },
-        ],
-      },
-      makeId,
-    );
+/** A two-by-two workbook with ids from `makeId`. */
+const withIds = (makeId: ReturnType<typeof idFactory>) =>
+  initializeWorkbookIdentities(
+    {
+      ...createWorkbook([
+        ['1', ''],
+        ['', ''],
+      ]),
+      worksheets: [
+        {
+          id: sheetId,
+          name: 'Sheet1',
+          minDimensions: [2, 2],
+          data: [
+            ['1', ''],
+            ['', ''],
+          ],
+        },
+      ],
+    },
+    makeId,
+  );
 
+describe('SE-HOST-5.1: transaction conflicts and bulk structure', () => {
   it('rejects a stale formula with leading whitespace and a deletion of a newly merged line', () => {
     const makeId = idFactory();
     const before = withIds(makeId);

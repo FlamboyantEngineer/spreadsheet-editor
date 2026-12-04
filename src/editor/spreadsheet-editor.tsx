@@ -79,8 +79,8 @@ function FormulaBarSection({
 }: {
   editor: SpreadsheetEditorController;
   formulaBar: RefObject<EditorFormulaBarHandle | null>;
-  keepsEditing(target: EventTarget | null): boolean;
-  onEditingChange(editing: boolean): void;
+  keepsEditing: (target: EventTarget | null) => boolean;
+  onEditingChange: (editing: boolean) => void;
 }) {
   const { props, selection } = e;
   const activeFormat =

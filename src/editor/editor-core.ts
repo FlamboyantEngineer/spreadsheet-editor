@@ -61,7 +61,7 @@ export interface EditorCore extends ReturnType<typeof editorAccess> {
   draftRef: RefObject<DraftText>;
   nativeDraftRef: RefObject<NativeDraft>;
   setDraft(next: DraftText): void;
-  setNativeDraft(next: NativeDraft): void;
+  setNativeDraft: (next: NativeDraft) => void;
   display: ReturnType<typeof useCellDisplay>;
   alive: RefObject<boolean>;
   latestWorkbook: RefObject<Workbook>;
@@ -71,13 +71,13 @@ export interface EditorCore extends ReturnType<typeof editorAccess> {
   dialog: EditorDialog;
   dialogValue: string;
   setDialog(next: EditorDialog): void;
-  setDialogValue(next: string): void;
+  setDialogValue: (next: string) => void;
   setRefreshVersion: Dispatch<SetStateAction<number>>;
-  setNotice(message: string | null): void;
-  warn(message: string): void;
+  setNotice: (message: string | null) => void;
+  warn: (message: string) => void;
   setPanel(id: string | null): void;
   setSuggestionDiscussion(id: string | null): void;
-  focusSuggestion(id: string): void;
+  focusSuggestion: (id: string) => void;
   setPanelOpen(open: boolean): void;
 }
 

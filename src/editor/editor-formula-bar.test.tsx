@@ -44,11 +44,11 @@ function ControlledBar(props: EditorFormulaBarProps) {
 }
 
 function formula() {
-  return screen.getByRole('textbox', { name: 'Cell value or formula' }) as HTMLTextAreaElement;
+  return screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Cell value or formula' });
 }
 
 function address() {
-  return screen.getByRole('textbox', { name: 'Selected cell or range' }) as HTMLInputElement;
+  return screen.getByRole<HTMLInputElement>('textbox', { name: 'Selected cell or range' });
 }
 
 describe('SE-CHROME-4.1: public formula bar editing surface', () => {

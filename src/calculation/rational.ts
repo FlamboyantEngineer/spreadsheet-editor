@@ -155,6 +155,14 @@ function numericLimits(options: NumericOptions) {
   return { precision, maxDigits };
 }
 
+/** Orders two exact values by cross-multiplying, merging their provenance. */
+function compare(a: NumericValue, b: NumericValue): number {
+  mergeNumericProvenance(a, b);
+  const difference =
+    BigInt(a.numerator) * BigInt(b.denominator) - BigInt(b.numerator) * BigInt(a.denominator);
+  return difference === 0n ? 0 : difference < 0n ? -1 : 1;
+}
+
 /** Exact rational operations on reduced numerator/denominator strings. */
 function createRationalCore({ precision, maxDigits }: { precision: number; maxDigits: number }) {
   function value(n: bigint, d = 1n, approximate = false): NumericValue {
@@ -206,12 +214,6 @@ function createRationalCore({ precision, maxDigits }: { precision: number; maxDi
       BigInt(a.denominator) * BigInt(b.numerator),
       a.approximate || b.approximate,
     );
-  function compare(a: NumericValue, b: NumericValue): number {
-    mergeNumericProvenance(a, b);
-    const difference =
-      BigInt(a.numerator) * BigInt(b.denominator) - BigInt(b.numerator) * BigInt(a.denominator);
-    return difference === 0n ? 0 : difference < 0n ? -1 : 1;
-  }
   function integer(a: NumericValue, min = -maxDigits, max = maxDigits): number {
     const numerator = BigInt(a.numerator),
       denominator = BigInt(a.denominator);

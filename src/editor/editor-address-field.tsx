@@ -29,8 +29,8 @@ export function AddressField({
 }: {
   selection: CellSelection;
   isComposing: ComposingCheck;
-  onFocus(): void;
-  onNavigate(selection: CellSelection): boolean | void;
+  onFocus: () => void;
+  onNavigate: (selection: CellSelection) => boolean | void;
 }) {
   const [addressDraft, setAddressDraft] = useState<string | null>(null);
   const [addressInvalid, setAddressInvalid] = useState(false);

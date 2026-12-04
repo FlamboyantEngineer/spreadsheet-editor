@@ -14,7 +14,7 @@ export interface LazyCall {
   /** The function's canonical name. */
   readonly name: string;
   /** Evaluates one argument. */
-  run(index: number): Value;
+  run: (index: number) => Value;
 }
 /** A call of a built-in function whose arguments are evaluated before it runs. */
 export interface EagerCall extends LazyCall {

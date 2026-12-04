@@ -91,6 +91,9 @@ async function openSession(
   await session.ready;
   return { session, store, held };
 }
+/** The calculation key of a cell in the first row of the first sheet. */
+const firstRowKey = (x: number) => calculationCellKey('sheet-1', x, 0);
+
 describe('SE-CHROME-1.1: capability and preview boundaries', () => {
   it('clamps reviewers, previews only their proposals, and blocks structural/save/decision commands', async () => {
     const { session, store } = await openSession([['1E-25']]);
@@ -957,10 +960,9 @@ describe('SE-PERF-2.1: recalculating after an edit', () => {
         calculation: { mode: 'server', provider },
       }),
     );
-    const key = (x: number) => calculationCellKey('sheet-1', x, 0);
     await waitFor(() => expect(replies).toHaveLength(1));
     await act(async () => replies[0].finish(calculateWorkbook(replies[0].workbook)));
-    expect(result.current.readyCells.has(key(3))).toBe(true);
+    expect(result.current.readyCells.has(firstRowKey(3))).toBe(true);
     act(() => {
       result.current.setDraftValue('2');
     });
@@ -970,7 +972,7 @@ describe('SE-PERF-2.1: recalculating after an edit', () => {
     await waitFor(() => expect(replies).toHaveLength(2));
     expect(result.current.calculation.status).toBe('pending');
     expect(result.current.calculation.result).toBeNull();
-    expect([0, 1, 2, 3].map((x) => result.current.readyCells.has(key(x)))).toEqual([
+    expect([0, 1, 2, 3].map((x) => result.current.readyCells.has(firstRowKey(x)))).toEqual([
       false,
       false,
       true,

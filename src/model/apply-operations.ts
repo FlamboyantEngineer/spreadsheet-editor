@@ -16,17 +16,19 @@ type Transaction = WorkbookChangeContext;
 const formulaInput = (value: unknown) =>
   typeof value === 'string' && value.trimStart().startsWith('=');
 
+/** An operation whose cells or suggestions hold sheet references. */
+const referential = (operation: WorkbookOperation) =>
+  (operation.kind === 'cells' &&
+    operation.changes.some((change) => formulaInput(change.after.value))) ||
+  (operation.kind === 'annotations' &&
+    !equal(operation.before.suggestions, operation.after.suggestions));
+
 /** Formulas and suggestions name sheets, so they need the baseline's sheet names. */
 function checkReferences(current: Workbook, transaction: Transaction) {
   const changedReferences = transaction.baseline.worksheets.some(
     (sheet) =>
       current.worksheets.find((candidate) => candidate.id === sheet.id)?.name !== sheet.name,
   );
-  const referential = (operation: WorkbookOperation) =>
-    (operation.kind === 'cells' &&
-      operation.changes.some((change) => formulaInput(change.after.value))) ||
-    (operation.kind === 'annotations' &&
-      !equal(operation.before.suggestions, operation.after.suggestions));
   if (changedReferences && transaction.operations.some(referential))
     throw new WorkbookOperationConflict('referential-input-baseline');
 }

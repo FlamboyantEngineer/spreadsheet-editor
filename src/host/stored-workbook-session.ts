@@ -1,3 +1,4 @@
+import { deferred } from '../model/deferred.js';
 import type { WorkbookChangeContext } from '../model/operations.js';
 import { requireDefined } from '../model/require-defined.js';
 import { copyWorkbook, type Workbook } from '../model/workbook.js';
@@ -278,15 +279,13 @@ export class StoredWorkbookSession implements WorkbookSession {
     this.autosave.stop();
     const base = baseRevision ?? requireDefined(this.editBase);
     // Register the shared promise before a synchronous 'saving' listener can ask to save again.
-    let start = () => {};
-    const operation = new Promise<void>((resolve, reject) => {
-      start = () => void this.saveOnce(automatic, base).then(resolve, reject);
-    }).finally(() => {
+    const saved = deferred<void>();
+    const operation = saved.promise.finally(() => {
       this.inFlight = null;
       void this.updates.refresh();
     });
     this.inFlight = operation;
-    start();
+    void this.saveOnce(automatic, base).then(saved.resolve, saved.reject);
     return operation;
   }
 

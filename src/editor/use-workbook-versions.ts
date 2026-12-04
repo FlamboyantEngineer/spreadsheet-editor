@@ -8,7 +8,7 @@ export interface WorkbookVersionList {
   versions: readonly WorkbookVersion[];
   loading: boolean;
   error: string | null;
-  refresh(): void;
+  refresh: () => void;
 }
 
 const NO_VERSIONS: readonly WorkbookVersion[] = [];

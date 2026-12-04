@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { createRef, useLayoutEffect } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   HostResult,
   SavedState,
@@ -19,11 +19,20 @@ import { SpreadsheetEditor } from './spreadsheet-editor.js';
 import { useSpreadsheetEditor } from './use-editor.js';
 import { useWorkbookSession } from './use-workbook-session.js';
 
-// The lifecycle tests exercise the public handle. Grid behavior is covered in Chromium.
-const gridProbe = vi.hoisted(() =>
-  vi.fn((_props: { logicalExtent: { columns: number; rows: number } }) => null),
-);
-vi.mock('../engine/workbook-grid.js', () => ({ WorkbookGrid: gridProbe }));
+// The real grid renders in jsdom, which has no ResizeObserver; layout is covered in Chromium.
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 const version: WorkbookVersion = {
   revision: 'r0',
@@ -478,23 +487,22 @@ it('SE-SESSION-1.4 protects the stored workbook from recovery actions in Reading
   expect(session.workbook()?.worksheets[0].data).toEqual([['recovered']]);
   editor.unmount();
   session.close();
-});
+  // Renders the real grid in jsdom: about 2 s alone, more on a busy runner.
+}, 30_000);
 
-it('SE-PERF-2.1 reuses grid geometry on chrome rerenders and follows a sparse workbook change', async () => {
+it('SE-PERF-2.1 keeps the grid in place on chrome rerenders and follows a sparse workbook change', async () => {
   const value = createWorkbook([['one']]);
-  gridProbe.mockClear();
-  const { rerender } = render(<SpreadsheetEditor value={value} chrome="minimal" />);
-  await waitFor(() => expect(gridProbe).toHaveBeenCalled());
-  const first = requireDefined(gridProbe.mock.lastCall)[0].logicalExtent;
-  const calls = gridProbe.mock.calls.length;
+  const { container, rerender } = render(<SpreadsheetEditor value={value} chrome="minimal" />);
+  const cell = () => container.querySelector('table td[data-x="0"][data-y="0"]');
+  await waitFor(() => expect(cell()?.textContent).toBe('one'));
+  const first = cell();
   rerender(<SpreadsheetEditor value={value} chrome="minimal" onPanelChange={() => {}} />);
-  expect(gridProbe.mock.calls.length).toBeGreaterThan(calls);
-  expect(requireDefined(gridProbe.mock.lastCall)[0].logicalExtent).toBe(first);
+  expect(cell()).toBe(first);
   const expanded = structuredClone(value);
-  expanded.worksheets[0].style = { Z25: 'font-weight: bold;' };
+  expanded.worksheets[0].style = { AD150: 'font-weight: bold;' };
   rerender(<SpreadsheetEditor value={expanded} chrome="minimal" />);
-  expect(requireDefined(gridProbe.mock.lastCall)[0].logicalExtent).toEqual({
-    columns: 26,
-    rows: 25,
-  });
-});
+  await waitFor(() => expect(container.querySelectorAll('table tbody tr')).toHaveLength(150));
+  expect(container.querySelector('table thead td:last-child')?.textContent).toBe('AD');
+  expect(cell()?.textContent).toBe('one');
+  // Renders the real grid in jsdom three times: about 2 s alone, more on a busy runner.
+}, 30_000);

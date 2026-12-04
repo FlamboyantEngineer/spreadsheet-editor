@@ -17,7 +17,7 @@ export function addWarningLocation(locations: string[], location: string) {
 export function createWarnings(disposition: XlsxWarning['disposition']) {
   const warnings = new Map<string, XlsxWarning>();
   return {
-    warn(warning: ReportedWarning | XlsxWarning) {
+    warn: (warning: ReportedWarning | XlsxWarning) => {
       const { code, message } = warning;
       const outcome = warning.disposition ?? disposition;
       const key = outcome + ':' + code;

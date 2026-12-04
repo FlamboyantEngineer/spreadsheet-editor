@@ -30,7 +30,7 @@ export function EditorFontSize({
   value: string;
   embedded: boolean;
   disabled: boolean;
-  onChange(value: string): void;
+  onChange: (value: string) => void;
 }) {
   const popover = useFormatPopover(disabled);
   const parsed = Number.parseFloat(value);
@@ -85,7 +85,7 @@ export function EditorColorControl({
   value: string | null;
   swatches: readonly string[];
   disabled: boolean;
-  onChange(value: string | null): void;
+  onChange: (value: string | null) => void;
 }) {
   const popover = useFormatPopover(disabled);
   return (

@@ -160,8 +160,7 @@ describe('SE-CALC-3.1: bounded host captures remain transportable', () => {
       allowed,
     ]);
     const remote = createHttpCalculator('http://localhost/calculate', {
-      fetch: (async (url, init) =>
-        handleCalculationRequest(new Request(url, init), { host })) as typeof fetch,
+      fetch: async (url, init) => handleCalculationRequest(new Request(url, init), { host }),
     });
     await expect(remote.calculate(workbook)).resolves.toEqual(native);
   });

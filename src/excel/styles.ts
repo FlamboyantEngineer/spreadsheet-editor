@@ -312,7 +312,7 @@ export function exportCellStyle(properties: Record<string, string>): Partial<Exc
     alignment: exportAlignment(properties),
     border: exportBorders(properties),
     ...(background
-      ? { fill: { type: 'pattern', pattern: 'solid', fgColor: argb(background) } as ExcelJS.Fill }
+      ? { fill: { type: 'pattern', pattern: 'solid', fgColor: argb(background) } }
       : {}),
   };
 }

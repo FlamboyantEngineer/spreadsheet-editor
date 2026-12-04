@@ -242,10 +242,10 @@ describe('SE-CALC-4.1: complete quantity metadata and registry', () => {
       },
     };
     const provider = createHttpCalculator('http://localhost/calculate', {
-      fetch: (async (url, init) =>
+      fetch: async (url, init) =>
         handleCalculationRequest(new Request(url, init), {
           host: { hostContext: { revision: 'v1' } },
-        })) as typeof fetch,
+        }),
     });
     const result = await provider.calculate(workbook, { wordSizeBits: '32' });
     expect(result.worksheets[0].values[0][0]).toMatchObject({

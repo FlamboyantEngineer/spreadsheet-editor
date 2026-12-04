@@ -46,6 +46,9 @@ const mutate = (workbook: Workbook, change: (next: Workbook) => void) => {
   return next;
 };
 
+/** The calculation key of a cell on the first sheet. */
+const cellKey = (x: number, y = 0) => calculationCellKey('sheet-1', x, y);
+
 describe('SE-HOST-3.1: deterministic authored calculation identity', () => {
   it('uses ordered JSON independent of object insertion order and omits undefined fields', () => {
     expect(orderedJson({ z: [1, { b: 2, a: null }], a: 'x', missing: undefined })).toBe(
@@ -523,22 +526,24 @@ describe('SE-HOST-3.1: external snapshot ingress', () => {
 describe('SE-HOST-3.1: bounded draft invalidation', () => {
   it('invalidates transitive readers and keeps unrelated results outside the pending set', () => {
     const workbook = createWorkbook([['1', '=A1+1', '=B1+1', '=42']]);
-    const result = calculateWorkbook(workbook),
-      key = (x: number) => calculationCellKey('sheet-1', x, 0);
-    expect(pendingCalculationCells(result, [key(0)])).toEqual(new Set([key(0), key(1), key(2)]));
-    expect(pendingCalculationCells(result, [key(3)])).toEqual(new Set([key(3)]));
-    expect(pendingCalculationCells(null, [key(0)])).toEqual(new Set([key(0)]));
+    const result = calculateWorkbook(workbook);
+    expect(pendingCalculationCells(result, [cellKey(0)])).toEqual(
+      new Set([cellKey(0), cellKey(1), cellKey(2)]),
+    );
+    expect(pendingCalculationCells(result, [cellKey(3)])).toEqual(new Set([cellKey(3)]));
+    expect(pendingCalculationCells(null, [cellKey(0)])).toEqual(new Set([cellKey(0)]));
   });
   it('SE-4: records formula cells only, and a value cell reads nothing', () => {
     const workbook = createWorkbook([['1', '2', '=A1+B1', '=C1*2']]),
-      result = calculateWorkbook(workbook),
-      key = (x: number) => calculationCellKey('sheet-1', x, 0);
+      result = calculateWorkbook(workbook);
     expect(result.dependencies).toEqual({
-      cells: { [key(2)]: [key(0), key(1)], [key(3)]: [key(2)] },
+      cells: { [cellKey(2)]: [cellKey(0), cellKey(1)], [cellKey(3)]: [cellKey(2)] },
       scope: 'formulas',
     });
-    expect(pendingCalculationCells(result, [key(1)])).toEqual(new Set([key(1), key(2), key(3)]));
-    expect(pendingCalculationCells(result, [key(3)])).toEqual(new Set([key(3)]));
+    expect(pendingCalculationCells(result, [cellKey(1)])).toEqual(
+      new Set([cellKey(1), cellKey(2), cellKey(3)]),
+    );
+    expect(pendingCalculationCells(result, [cellKey(3)])).toEqual(new Set([cellKey(3)]));
   });
   it('invalidates conservatively without dependency metadata and terminates through cycles', () => {
     const result = calculateWorkbook(createWorkbook([['1', '=A1+1', '=42']]));
@@ -551,14 +556,15 @@ describe('SE-HOST-3.1: bounded draft invalidation', () => {
   it('invalidates missing dependency entries and extent readers when a draft extends a sheet', () => {
     const workbook = createWorkbook([['1', '=ROWS(A:A)', '=42']]),
       result = calculateWorkbook(workbook);
-    const key = (x: number, y = 0) => calculationCellKey('sheet-1', x, y);
     // A result without formula scope (for example from an older host) may omit entries.
-    delete requireDefined(result.dependencies).cells[key(2)];
+    delete requireDefined(result.dependencies).cells[cellKey(2)];
     delete requireDefined(result.dependencies).scope;
-    requireDefined(result.dependencies).cells[key(0)] = [];
-    expect(pendingCalculationCells(result, [key(0)])).toEqual(new Set([key(0), key(2)]));
-    expect(pendingCalculationCells(result, [key(0, 10)], ['sheet-1'])).toEqual(
-      new Set([key(0, 10), key(1), key(2)]),
+    requireDefined(result.dependencies).cells[cellKey(0)] = [];
+    expect(pendingCalculationCells(result, [cellKey(0)])).toEqual(
+      new Set([cellKey(0), cellKey(2)]),
+    );
+    expect(pendingCalculationCells(result, [cellKey(0, 10)], ['sheet-1'])).toEqual(
+      new Set([cellKey(0, 10), cellKey(1), cellKey(2)]),
     );
   });
   it('rejects executable JSON hooks before serialization can invoke them', () => {

@@ -72,7 +72,7 @@ export function FormatSelector({
   icon: IconSource;
   disabled: boolean;
   className?: string;
-  onChange(value: string): void;
+  onChange: (value: string) => void;
 }) {
   if (embedded)
     return (

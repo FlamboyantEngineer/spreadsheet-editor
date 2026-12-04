@@ -48,12 +48,14 @@ async function packageProblem(root, location, expected, recorded) {
   return null;
 }
 
+/** A dependency section as sorted JSON, so two sections compare by content. */
+const sortedSection = (value) =>
+  JSON.stringify(Object.entries(value ?? {}).sort(([a], [b]) => a.localeCompare(b)));
+
 async function installationProblem(root, manifest, lock) {
   const direct = { ...manifest.dependencies, ...manifest.devDependencies };
   for (const section of ['dependencies', 'devDependencies']) {
-    const entries = (value) =>
-      JSON.stringify(Object.entries(value ?? {}).sort(([a], [b]) => a.localeCompare(b)));
-    if (entries(manifest[section]) !== entries(lock.packages?.['']?.[section]))
+    if (sortedSection(manifest[section]) !== sortedSection(lock.packages?.['']?.[section]))
       return 'package.json and package-lock.json differ';
   }
   let installed;

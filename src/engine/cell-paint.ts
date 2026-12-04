@@ -126,7 +126,7 @@ function sameCellValue(a: CellValue, b: CellValue): boolean {
   if (keys.length !== Object.keys(b).length) return false;
   return keys.every((key) => {
     const left: unknown = a[key],
-      right: unknown = (b as typeof a)[key];
+      right: unknown = b[key];
     return (
       left === right ||
       (typeof left === 'object' &&

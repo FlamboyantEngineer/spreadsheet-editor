@@ -60,6 +60,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** A new calculated 3/2 each time, equal by content only. */
+const threeHalves = () => ({
+  kind: 'number' as const,
+  numerator: '3',
+  denominator: '2',
+  approximate: false,
+});
+
 describe('SE-PERF-1.1: grid work scales with what changed', () => {
   it('does not visit the mounted grid cells when contributor coloring starts hidden', () => {
     const { handle } = engineGrid([]);
@@ -173,15 +181,9 @@ describe('SE-PERF-1.1: grid work scales with what changed', () => {
 
   it('compares calculated numbers by content, so a new result repaints nothing', () => {
     const { handle, records } = engineGrid([]);
-    const number = () => ({
-      kind: 'number' as const,
-      numerator: '3',
-      denominator: '2',
-      approximate: false,
-    });
-    renderCalculatedCells(handle, [[number()]], { raw: [['=3/2']] });
+    renderCalculatedCells(handle, [[threeHalves()]], { raw: [['=3/2']] });
     const node = records[0][0].element.firstChild;
-    renderCalculatedCells(handle, [[number()]], { raw: [['=3/2']] });
+    renderCalculatedCells(handle, [[threeHalves()]], { raw: [['=3/2']] });
     expect(records[0][0].element.firstChild).toBe(node);
     expect(records[0][0].element.textContent).toBe('1.5');
   });

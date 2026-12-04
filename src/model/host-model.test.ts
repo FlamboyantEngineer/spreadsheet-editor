@@ -25,6 +25,9 @@ const rational: NumericValue = {
 };
 const stamp = { id: 'proposal', time: '2026-11-11T12:00:00Z', actor: { id: 'alex', name: 'Alex' } };
 
+/** A fresh id of `kind`. */
+const randomId = (kind: string) => `${kind}-${Math.random()}`;
+
 describe('SE-HOST-MODEL-1.1: canonical authored quantities and stable extent', () => {
   it('generates version-four IDs when Web Crypto exposes getRandomValues on ordinary HTTP', () => {
     vi.stubGlobal('crypto', { getRandomValues: (buffer: Uint8Array) => buffer.fill(0xfe) });
@@ -156,21 +159,20 @@ describe('SE-HOST-MODEL-1.1: structure commands on a tall, narrow sheet', () => 
     const workbook = createWorkbook(
       Array.from({ length: 10_000 }, (_, y) => Array.from({ length: 20 }, () => String(y))),
     );
-    const ids = (kind: string) => `${kind}-${Math.random()}`;
     for (const [axis, size] of [
       ['row', { columns: 20, rows: 10_001 }],
       ['column', { columns: 21, rows: 10_000 }],
     ] as const) {
       const { workbook: next } = changeWorkbookStructureWithOperations(
         workbook,
-        { sheetId: 'sheet-1', idFactory: ids },
+        { sheetId: 'sheet-1', idFactory: randomId },
         { axis, kind: 'insert', index: 1, count: 1 },
       );
       expect(worksheetExtent(next.worksheets[0], next)).toEqual(size);
     }
     const small = changeWorkbookStructureWithOperations(
       createWorkbook([['1']]),
-      { sheetId: 'sheet-1', idFactory: ids },
+      { sheetId: 'sheet-1', idFactory: randomId },
       { axis: 'row', kind: 'insert', index: 0, count: 1 },
     ).workbook;
     expect(worksheetExtent(small.worksheets[0], small)).toEqual({ columns: 26, rows: 101 });

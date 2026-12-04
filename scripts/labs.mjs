@@ -9,6 +9,18 @@ import { buildLabs, output } from './build-labs.mjs';
 import { listenLabsServer } from './lib/labs-server.mjs';
 import { reportLabsError } from './lib/labs-setup.mjs';
 
+/** The request body, refused once it passes `maxBytes`. */
+async function readBody(request, maxBytes) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > maxBytes) throw new RangeError('Request is too large.');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
 async function main() {
   const { values } = parseArgs({
     options: {
@@ -28,16 +40,6 @@ async function main() {
   const { importXlsx, exportXlsxWithReport } = await import(
     pathToFileURL(resolve(output, 'excel-server.mjs')).href
   );
-  async function readBody(request, maxBytes) {
-    const chunks = [];
-    let size = 0;
-    for await (const chunk of request) {
-      size += chunk.length;
-      if (size > maxBytes) throw new RangeError('Request is too large.');
-      chunks.push(chunk);
-    }
-    return Buffer.concat(chunks);
-  }
   const types = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',

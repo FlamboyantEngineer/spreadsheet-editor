@@ -185,9 +185,11 @@ export interface StructureTarget {
   materialize?: boolean;
 }
 
+/** A copy of the sheet's line dimensions and ids. */
+const frame = ({ minDimensions, rowIds, columnIds }: Worksheet) =>
+  structuredClone({ minDimensions, rowIds, columnIds });
+
 function linePreparation(previous: Worksheet, prepared: Worksheet): LinePreparation | undefined {
-  const frame = ({ minDimensions, rowIds, columnIds }: Worksheet) =>
-    structuredClone({ minDimensions, rowIds, columnIds });
   const before = frame(previous),
     after = frame(prepared);
   return equal(before, after) ? undefined : { before, after };

@@ -32,7 +32,7 @@ export function createSessionTimer(initialDelay: number) {
   return {
     stop,
     schedule,
-    setDelay(next: number) {
+    setDelay: (next: number) => {
       if (next === delay) return;
       delay = next;
       if (pending) schedule(pending);

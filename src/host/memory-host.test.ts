@@ -13,18 +13,19 @@ describe('SE-ADAPTERS-1: host contract', () => {
   it.each(['save', 'create'] as const)(
     'SE-ADAPTERS-1.3: preserves a nested save when the host clock runs during %s',
     async (method) => {
-      let onTime = () => {};
+      // The clock runs once more for the nested save itself; only the first reading nests a save.
+      let onTime: (() => void) | undefined;
       const memory = createMemoryHost({
         workbooks: { book: createWorkbook() },
         now: () => {
-          onTime();
+          onTime?.();
           return at;
         },
       });
       const nestedContent = createWorkbook([['inner']]);
       let nested: ReturnType<typeof memory.workbooks.save> | undefined;
       onTime = () => {
-        onTime = () => {};
+        onTime = undefined;
         nested = memory.workbooks.save('book', { baseRevision: 'r1', content: nestedContent });
       };
       const content = createWorkbook([['outer']]);

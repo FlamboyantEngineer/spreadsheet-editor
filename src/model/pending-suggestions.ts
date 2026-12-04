@@ -83,10 +83,11 @@ export function checkConcurrentSuggestions(
     );
 }
 
+const omit = (value: SuggestedCellChange['before']) =>
+  typeof value === 'string' ? mapReferences(value, () => '#REF!') : value;
+
 /** Only the coordinates and qualifiers of recorded references can change during a structural edit. */
 function withoutReferences(cell: SuggestedCellChange) {
-  const omit = (value: SuggestedCellChange['before']) =>
-    typeof value === 'string' ? mapReferences(value, () => '#REF!') : value;
   return { ...cell, address: undefined, before: omit(cell.before), after: omit(cell.after) };
 }
 

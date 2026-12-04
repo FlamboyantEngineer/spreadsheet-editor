@@ -5,8 +5,6 @@ import { INITIAL_SELECTION } from '../model/editing.js';
 import { createWorkbook } from '../model/workbook.js';
 import { WorkbookGrid } from './workbook-grid.js';
 
-vi.mock('./jspreadsheet-host.js', () => ({ JSpreadsheetHost: () => null }));
-
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -41,4 +39,5 @@ it('SE-CHROME-5.1 remeasures the grid after Strict Mode restarts its effects', a
   await act(() => vi.advanceTimersToNextFrame());
   expect(props.onViewportChange).toHaveBeenCalledTimes(2);
   view.unmount();
-});
+  // Builds the real 100-row grid twice under Strict Mode in jsdom: about 5 s on a busy runner.
+}, 30_000);

@@ -44,11 +44,13 @@ function engineRows(count: number, mergeCells: Record<string, [number, number]> 
   };
 }
 
+/** The spacer cell of `row`, when `row` is a spacer row. */
+const spacer = (row: HTMLElement | undefined) =>
+  row?.classList.contains(GRID_SPACER_CLASS) ? (row.firstElementChild as HTMLElement) : null;
+
 /** The attached rows by index, and the spacer heights above and below them. */
 function layout(engine: JSpreadsheetWorksheetInstance) {
   const children = [...requireDefined(engine.tbody).children] as HTMLElement[];
-  const spacer = (row: HTMLElement | undefined) =>
-    row?.classList.contains(GRID_SPACER_CLASS) ? (row.firstElementChild as HTMLElement) : null;
   const top = spacer(children[0]),
     bottom = spacer(children.at(-1));
   const rows = children.filter((row) => !row.classList.contains(GRID_SPACER_CLASS));
