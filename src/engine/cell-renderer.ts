@@ -9,6 +9,7 @@ import {
   paintCell,
   paintDraftCell,
   type PaintFrame,
+  type PaintSettingsToken,
   releaseCell,
 } from './cell-paint.js';
 import { gridDataCellAt, gridWorksheet } from './grid-cell.js';
@@ -29,7 +30,7 @@ const cellWrites = new WeakMap<JSpreadsheetHostHandle, ReturnType<typeof observe
  * the same objects is left as it is without visiting its cells (SE-PERF-1.1).
  */
 interface PaintedRow {
-  settings: object;
+  settings: PaintSettingsToken;
   values: readonly CellValue[] | undefined;
   raw: readonly CellInput[] | undefined;
   formats: Record<string, CellFormat>;
@@ -45,7 +46,7 @@ const paintedRows = new WeakMap<JSpreadsheetHostHandle, Map<number, PaintedRow>>
 /** Settings shared by every cell; a new object means every cell is painted again. */
 const paintSettings = new WeakMap<
   JSpreadsheetHostHandle,
-  { inputs: readonly unknown[]; token: object }
+  { inputs: readonly unknown[]; token: PaintSettingsToken }
 >();
 
 /** A paint of one grid: the shared frame, the engine's cells and what the paint touched. */
@@ -95,7 +96,7 @@ function settingsToken(
   handle: JSpreadsheetHostHandle,
   inputs: readonly unknown[],
   force: boolean,
-): object {
+): PaintSettingsToken {
   const previous = paintSettings.get(handle);
   if (
     !force &&
@@ -103,7 +104,7 @@ function settingsToken(
     previous.inputs.every((input, index) => Object.is(input, inputs[index]))
   )
     return previous.token;
-  const token = {};
+  const token = { revision: (previous?.token.revision ?? 0) + 1 };
   paintSettings.set(handle, { inputs, token });
   return token;
 }
@@ -119,7 +120,7 @@ function acceptedHints(presentation: GridCellPresentation | undefined) {
     : undefined;
 }
 
-function paintSettingsOf(handle: JSpreadsheetHostHandle, options: CellPaintOptions): object {
+function paintSettingsOf(handle: JSpreadsheetHostHandle, options: CellPaintOptions): PaintSettingsToken {
   const { presentation } = options,
     accepted = presentation?.publication;
   return settingsToken(

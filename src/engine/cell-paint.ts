@@ -34,7 +34,7 @@ export interface GridCellPresentation {
 /** What one paint of a grid draws from, shared by every cell it paints. */
 export interface PaintFrame {
   /** A new token means every cell is painted again. */
-  settings: object;
+  settings: PaintSettingsToken;
   values: CellValue[][] | undefined;
   raw: CellInput[][];
   display: DisplayOptions | undefined;
@@ -53,7 +53,7 @@ export interface PaintFrame {
 }
 /** What a cell was last painted from, so an unchanged cell is not painted again. */
 interface PaintedCell {
-  settings: object;
+  settings: PaintSettingsToken;
   value: CellValue;
   raw: CellInput | undefined;
   ready: boolean;
@@ -77,11 +77,16 @@ interface CellState {
   format: CellFormat | undefined;
 }
 
+/** One set of paint settings, compared by identity: a new token whenever a shared input changes. */
+export interface PaintSettingsToken {
+  readonly revision: number;
+}
+
 const portalTargets = new WeakMap<HTMLElement, HTMLElement>();
 const presentationTitles = new WeakMap<HTMLElement, string>();
 const paintedCells = new WeakMap<HTMLElement, PaintedCell>();
 
-const formula = (input: unknown): input is string =>
+const formula = <T>(input: T): input is T & string =>
   isString(input) && input.trimStart().startsWith('=');
 
 function clearCellPresentation(cell: HTMLElement) {
@@ -139,7 +144,7 @@ function sameCellValue(a: CellValue, b: CellValue): boolean {
 /** Without calculated values, a formula waits and a number shows as its input. */
 function inputValue(input: CellInput | undefined, unavailableText: string): CellValue {
   if (formula(input)) return unavailableText;
-  return isNumber(input) ? String(input) : (input as CellValue);
+  return isNumber(input) ? String(input) : (input ?? null);
 }
 
 function cellState(frame: PaintFrame, { x, y }: { x: number; y: number }): CellState {
@@ -161,7 +166,7 @@ function cellState(frame: PaintFrame, { x, y }: { x: number; y: number }): CellS
 function unchanged(
   painted: PaintedCell,
   state: CellState,
-  { settings, node }: { settings: object; node: ChildNode | null },
+  { settings, node }: { settings: PaintSettingsToken; node: ChildNode | null },
 ) {
   return (
     painted.settings === settings &&

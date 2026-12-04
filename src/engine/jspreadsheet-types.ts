@@ -125,14 +125,12 @@ export type JSpreadsheetWorksheetInstance = Partial<
   el?: HTMLElement;
   getCellFromCoords?: (x: number, y: number) => HTMLTableCellElement | HTMLElement | null;
   getComments?: (cell?: string) => Record<string, string> | string;
-  getConfig?: () => Record<string, unknown>;
   getHeight?: (rowIndex?: number) => number | string | string[] | null;
   getMerge?: (
     cellName?: string,
   ) => Record<string, [number, number]> | [number, number] | null | undefined;
   getSelectedColumns?: (visibleOnly?: boolean) => number[];
   getSelectedRows?: (visibleOnly?: boolean) => number[];
-  getSelection?: () => unknown;
   getValue?: (
     x: number,
     y: number,
@@ -146,7 +144,6 @@ export type JSpreadsheetWorksheetInstance = Partial<
   getWidth?: (columnIndex?: number) => number | string | Array<number | string> | null;
   insertColumn?: (count?: number, columnIndex?: number, insertBefore?: boolean) => boolean | void;
   insertRow?: (count?: number, rowIndex?: number, insertBefore?: boolean) => boolean | void;
-  openWorksheet?: (...args: unknown[]) => unknown;
   parent?: JSpreadsheetSpreadsheetInstance | null;
   refresh?: () => void;
   removeMerge?: (address: string) => void;

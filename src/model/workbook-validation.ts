@@ -189,7 +189,8 @@ function metadataCells(sheet: Worksheet): number {
   return cells;
 }
 
-const isCellInput = (cell: unknown): cell is CellInput =>
+/** Text, a logical, a finite number or blank: what a cell may hold as authored input. */
+export const isCellInput = (cell: unknown): cell is CellInput =>
   cell === null || isString(cell) || isBoolean(cell) || (isNumber(cell) && Number.isFinite(cell));
 
 function checkData(sheet: Worksheet, seen: Seen, bounds: Bounds) {

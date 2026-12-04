@@ -6,6 +6,7 @@ import { gridWorksheetExtent } from '../model/extent.js';
 import { selectionLock } from '../model/presence.js';
 import { formatSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
 import { type CellInput, createWorkbook } from '../model/workbook.js';
+import { isCellInput } from '../model/workbook-validation.js';
 import type { GridContext, WorkbookGridProps } from './grid-context.js';
 import type { JSpreadsheetWorksheetInstance } from './jspreadsheet-types.js';
 import { nativeFillChanges } from './native-fill.js';
@@ -128,8 +129,13 @@ function editedValue(
  * The engine's `onbeforechange`: the value to write instead, or undefined to let the engine
  * write it. Vendor arguments: (worksheet, cell, x, y, value).
  */
-function beforeChange(context: ConfigContext, args: readonly unknown[]): CellInput | undefined {
-  const [, , x, y, value] = args as [unknown, unknown, number, number, CellInput];
+function beforeChange(
+  context: ConfigContext,
+  [, , column, row, written]: readonly unknown[],
+): CellInput | undefined {
+  // The engine passes numeric coordinates and the text or value its editor produced.
+  const x = Number(column),
+    y = Number(row);
   const current = context.latest.current;
   if (current.readOnly) return authoredAt(current, x, y) ?? '';
   if (context.suppress.current) return undefined;
@@ -139,7 +145,7 @@ function beforeChange(context: ConfigContext, args: readonly unknown[]): CellInp
     current.onBlockedAction?.(`${locked.name} is editing this cell.`);
     return authoredAt(current, x, y) ?? '';
   }
-  return editedValue(context, { x, y, value });
+  return editedValue(context, { x, y, value: isCellInput(written) ? written : null });
 }
 
 /** The worksheet the engine mounts with; later changes reach it through the sync effects. */
