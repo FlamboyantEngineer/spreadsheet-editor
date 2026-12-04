@@ -7,6 +7,7 @@ import type {
   CellPresentationSnapshot,
   RenderCellContent,
 } from '../editor/public-host.js';
+import { isNumber, isObject, isString } from '../model/decoding.js';
 import type { CellFormat } from '../model/review.js';
 import { formatSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
 import type { CellInput } from '../model/workbook.js';
@@ -81,7 +82,7 @@ const presentationTitles = new WeakMap<HTMLElement, string>();
 const paintedCells = new WeakMap<HTMLElement, PaintedCell>();
 
 const formula = (input: unknown): input is string =>
-  typeof input === 'string' && input.trimStart().startsWith('=');
+  isString(input) && input.trimStart().startsWith('=');
 
 function clearCellPresentation(cell: HTMLElement) {
   if (cell.dataset.sePresentation !== undefined) {
@@ -121,7 +122,7 @@ export function paintDraftCell(cell: HTMLElement, text: string) {
 /** Calculated values compare by content: a new calculation result holds new objects. */
 function sameCellValue(a: CellValue, b: CellValue): boolean {
   if (a === b) return true;
-  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+  if (!isObject(a) || !isObject(b)) return false;
   const keys = Object.keys(a) as (keyof typeof a)[];
   if (keys.length !== Object.keys(b).length) return false;
   return keys.every((key) => {
@@ -129,9 +130,7 @@ function sameCellValue(a: CellValue, b: CellValue): boolean {
       right: unknown = b[key];
     return (
       left === right ||
-      (typeof left === 'object' &&
-        typeof right === 'object' &&
-        JSON.stringify(left) === JSON.stringify(right))
+      (isObject(left) && isObject(right) && JSON.stringify(left) === JSON.stringify(right))
     );
   });
 }
@@ -139,7 +138,7 @@ function sameCellValue(a: CellValue, b: CellValue): boolean {
 /** Without calculated values, a formula waits and a number shows as its input. */
 function inputValue(input: CellInput | undefined, unavailableText: string): CellValue {
   if (formula(input)) return unavailableText;
-  return typeof input === 'number' ? String(input) : (input as CellValue);
+  return isNumber(input) ? String(input) : (input as CellValue);
 }
 
 function cellState(frame: PaintFrame, { x, y }: { x: number; y: number }): CellState {
@@ -240,9 +239,7 @@ function placeContent(
 }
 
 function markApproximate(cell: HTMLElement, value: CellValue) {
-  const approximate = String(
-    typeof value === 'object' && value !== null && value.kind === 'number' && value.approximate,
-  );
+  const approximate = String(isObject(value) && value.kind === 'number' && value.approximate);
   if (cell.dataset.approximate !== approximate) cell.dataset.approximate = approximate;
 }
 

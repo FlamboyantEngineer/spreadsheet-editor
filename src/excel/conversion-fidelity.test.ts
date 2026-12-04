@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { calculateWorkbook } from '../calculation/evaluator.js';
 import { createWorkbook } from '../model/workbook.js';
 import { convertXlsx } from './convert.js';
+import { loadXlsx } from './load-xlsx.js';
 import { exportXlsxWithReport } from './write.js';
 
 it('SE-XLSX-1.1, SE-XLSX-2.1: preserves independent edge formatting inside a merge', async () => {
@@ -20,7 +21,7 @@ it('SE-XLSX-1.1, SE-XLSX-2.1: preserves independent edge formatting inside a mer
   expect(model.style?.C2).toContain('border-right: 3px solid');
   const output = await exportXlsxWithReport(workbook, calculateWorkbook(workbook));
   const restored = new ExcelJS.Workbook();
-  await restored.xlsx.load(output.bytes as never);
+  await loadXlsx(restored, output.bytes);
   expect(restored.worksheets[0].getCell('C2').border).toMatchObject({
     bottom: { style: 'double' },
     right: { style: 'thick' },
@@ -85,7 +86,7 @@ it('SE-XLSX-2.1: writes legacy powers as Excel formulas with the authored groupi
   const result = calculateWorkbook(workbook);
   const { bytes, report } = await exportXlsxWithReport(workbook, result);
   const book = new ExcelJS.Workbook();
-  await book.xlsx.load(bytes as never);
+  await loadXlsx(book, bytes);
   expect(formulas.map((_, x) => book.worksheets[0].getCell(1, x + 1).formula)).toEqual([
     '2^(3^(2))',
     '2^3^2',
@@ -111,7 +112,7 @@ it('SE-XLSX-2.1: quotes multiword worksheet references using the name actually e
   const calc = calculateWorkbook(workbook);
   const { bytes } = await exportXlsxWithReport(workbook, calc);
   const book = new ExcelJS.Workbook();
-  await book.xlsx.load(bytes as never);
+  await loadXlsx(book, bytes);
   expect(['A1', 'B1', 'C1'].map((a) => book.worksheets[0].getCell(a).formula)).toEqual([
     "'Sales Data'!A1+1",
     "'Sales Data'!A1",

@@ -4,6 +4,7 @@ import { expect, it, vi } from 'vitest';
 import { calculateWorkbook } from '../calculation/evaluator.js';
 import { createWorkbook } from '../model/workbook.js';
 import { convertXlsx } from './convert.js';
+import { loadXlsx } from './load-xlsx.js';
 import { exportXlsx, importXlsx } from './process.js';
 import { exportXlsxWithReport } from './write.js';
 
@@ -75,7 +76,7 @@ it('SE-XLSX-2.1: exports the resolved text colour of borders, shorthand edges an
     D1: 'border-top: 0.5px solid #000; border-bottom: 0px solid #000; border-left: 0 solid #000',
   };
   const { bytes } = await exportXlsxWithReport(workbook, calculateWorkbook(workbook));
-  const sheet = (await new ExcelJS.Workbook().xlsx.load(bytes as never)).worksheets[0];
+  const sheet = (await loadXlsx(new ExcelJS.Workbook(), bytes)).worksheets[0];
   const a = sheet.getCell('A1'),
     b = sheet.getCell('B1');
   expect(a.font.color?.argb?.toLowerCase()).toBe('ff3366cc');
@@ -160,7 +161,7 @@ it('SE-XLSX-4.1: exports plain numbers without grouping, and recognizes supporte
     B1: { kind: 'currency', locale: 'de-DE', currency: 'EUR' },
   };
   const { bytes, report } = await exportXlsxWithReport(book, calculateWorkbook(book));
-  const sheet = (await new ExcelJS.Workbook().xlsx.load(bytes as never)).worksheets[0];
+  const sheet = (await loadXlsx(new ExcelJS.Workbook(), bytes)).worksheets[0];
   expect(sheet.getCell('A1').numFmt).toBe('[$-407]0.00');
   expect(sheet.getCell('B1').numFmt).toBe('[$EUR-407]#,##0.00');
   expect(report.warnings.filter((w) => w.code === 'number-format')).toEqual([]);

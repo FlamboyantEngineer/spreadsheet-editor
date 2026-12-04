@@ -1,4 +1,5 @@
 import { jspreadsheet } from '@jspreadsheet-ce/react';
+import { isObject } from '../model/decoding.js';
 import type {
   JSpreadsheetAnchorRect,
   JSpreadsheetCellCoords,
@@ -36,7 +37,7 @@ export interface JspreadsheetBridgeOptions {
 }
 
 function rectFromElement(target: unknown): JSpreadsheetAnchorRect {
-  if (target && typeof target === 'object' && 'getBoundingClientRect' in target) {
+  if (isObject(target) && 'getBoundingClientRect' in target) {
     const fn = (target as { getBoundingClientRect?: () => DOMRect }).getBoundingClientRect;
     if (typeof fn === 'function') {
       const rect = fn.call(target);
@@ -82,7 +83,7 @@ export function resolveEngineRootElement(
 ): HTMLElement | null {
   if (!instance) return null;
   const first = Array.isArray(instance) ? instance[0] : instance;
-  if (!first || typeof first !== 'object') return null;
+  if (!isObject(first)) return null;
   const parent = 'parent' in first ? first.parent : null;
   if (parent && (parent.el || parent.element)) return parent.el ?? parent.element ?? null;
   return ownRootElement(first);
@@ -125,7 +126,7 @@ function contextMenuCallback(options: JspreadsheetBridgeOptions) {
   const handler = options.config.contextMenu;
   return (...args: unknown[]): unknown => {
     const [, colIndex, rowIndex, event, items, , x, y] = fixedArguments(args, 8);
-    const target = event && typeof event === 'object' && 'target' in event ? event.target : null;
+    const target = isObject(event) && 'target' in event ? event.target : null;
     options.dispatchContextMenuRequest(
       { x: safeCoord(colIndex ?? x), y: safeCoord(rowIndex ?? y) },
       rectFromElement(target),

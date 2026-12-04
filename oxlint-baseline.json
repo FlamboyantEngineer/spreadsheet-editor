@@ -16,9 +16,7 @@
       "typescript(no-unsafe-type-assertion)": 2
     },
     "e2e/interaction-parity.spec.ts": {
-      "@nkzw(no-instanceof)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "typescript(no-unsafe-type-assertion)": 2
+      "@nkzw(no-instanceof)": 1
     },
     "e2e/review-threads.spec.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
@@ -124,15 +122,8 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 2
     },
-    "src/document/linked.ts": {
-      "anti-slop(no-runtime-typeof)": 2
-    },
     "src/editor/clipboard-payload.ts": {
       "anti-slop(no-runtime-typeof)": 3
-    },
-    "src/editor/edit-targets.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "typescript(no-unsafe-argument)": 1
     },
     "src/editor/editor-commands.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
@@ -200,9 +191,6 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "typescript(no-unsafe-type-assertion)": 2
     },
-    "src/editor/public-host.ts": {
-      "anti-slop(no-runtime-typeof)": 3
-    },
     "src/editor/review-panels.test.tsx": {
       "typescript(no-unsafe-call)": 1
     },
@@ -227,9 +215,6 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
-    "src/editor/use-publication.ts": {
-      "anti-slop(no-runtime-typeof)": 2
-    },
     "src/editor/use-session-state.ts": {
       "anti-slop(no-unknown-parameters)": 1
     },
@@ -247,7 +232,6 @@
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/engine/cell-paint.ts": {
-      "anti-slop(no-runtime-typeof)": 6,
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "quality(no-known-value-widening)": 2,
       "typescript(no-unsafe-type-assertion)": 2
@@ -317,7 +301,7 @@
     },
     "src/engine/jspreadsheet-bridge.ts": {
       "@nkzw(no-instanceof)": 1,
-      "anti-slop(no-runtime-typeof)": 8,
+      "anti-slop(no-runtime-typeof)": 5,
       "anti-slop(no-unknown-parameters)": 3,
       "anti-slop(require-safety-comment-for-type-assertion)": 8,
       "quality(no-chained-type-assertions)": 3,
@@ -349,9 +333,6 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 6,
       "quality(no-chained-type-assertions)": 3,
       "typescript(no-unsafe-type-assertion)": 3
-    },
-    "src/engine/native-fill.ts": {
-      "anti-slop(no-runtime-typeof)": 3
     },
     "src/engine/native-formula.test.tsx": {
       "anti-slop(require-safety-comment-for-type-assertion)": 4,
@@ -388,7 +369,6 @@
     },
     "src/engine/worksheet-data.ts": {
       "@nkzw(no-instanceof)": 1,
-      "anti-slop(no-runtime-typeof)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
@@ -400,7 +380,6 @@
       "typescript(no-unsafe-type-assertion)": 2
     },
     "src/excel/capabilities.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
       "anti-slop(no-unknown-parameters)": 2,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-argument)": 2,
@@ -414,77 +393,38 @@
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/excel/conversion-fidelity.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "typescript(no-unsafe-type-assertion)": 4
-    },
-    "src/excel/convert.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/excel/excel.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 12,
-      "typescript(no-unsafe-type-assertion)": 10
+      "anti-slop(require-safety-comment-for-type-assertion)": 3,
+      "typescript(no-unsafe-type-assertion)": 1
     },
     "src/excel/export-values.ts": {
-      "anti-slop(no-runtime-typeof)": 3,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/excel/import-cell.ts": {
-      "@nkzw(no-instanceof)": 1,
-      "anti-slop(no-runtime-typeof)": 5
-    },
-    "src/excel/inline-operands.ts": {
-      "anti-slop(no-runtime-typeof)": 3
-    },
-    "src/excel/interoperability.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "typescript(no-unsafe-type-assertion)": 4
-    },
-    "src/excel/package-fidelity.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "typescript(no-unsafe-type-assertion)": 3
+      "@nkzw(no-instanceof)": 1
     },
     "src/excel/process.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/excel/protocol.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "quality(no-unsafe-dictionary-type)": 1,
       "typescript(no-unsafe-type-assertion)": 2
     },
-    "src/excel/round-trip.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 5,
-      "typescript(no-unsafe-type-assertion)": 5
-    },
-    "src/excel/styles.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "typescript(no-unsafe-type-assertion)": 2
-    },
     "src/excel/workbook-fidelity.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "typescript(no-unsafe-return)": 1,
-      "typescript(no-unsafe-type-assertion)": 2
+      "typescript(no-unsafe-return)": 1
     },
     "src/excel/worker.ts": {
       "anti-slop(no-unknown-parameters)": 1,
       "typescript(no-unsafe-argument)": 2,
       "typescript(no-unsafe-assignment)": 1
     },
-    "src/excel/write-archive.ts": {
-      "anti-slop(no-runtime-typeof)": 2
-    },
-    "src/excel/write-formula.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "typescript(no-unsafe-type-assertion)": 3
-    },
-    "src/excel/write-formula.ts": {
-      "anti-slop(no-runtime-typeof)": 3
-    },
     "src/excel/write.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
       "anti-slop(no-unknown-parameters)": 2
     },
     "src/host/memory-presence.ts": {

@@ -2,6 +2,7 @@ import {
   assertExternalCalculationSnapshot,
   type ExternalCalculationSnapshot,
 } from '../calculation/publication.js';
+import { isString } from '../model/decoding.js';
 import { equal } from '../model/operation-delta.js';
 import type { Workbook } from '../model/workbook.js';
 import type { InsertionOptions } from './insertion.js';
@@ -31,7 +32,7 @@ export function createLinkedSpreadsheetInsertion(
   options: Omit<InsertionOptions, 'mode'> & { source: SpreadsheetSourceReference },
 ): LinkedSpreadsheetInsertion {
   const { id, revision } = options.source;
-  if (typeof id !== 'string' || !id || typeof revision !== 'string' || !revision)
+  if (!isString(id) || !id || !isString(revision) || !revision)
     throw new TypeError('A linked spreadsheet requires a source identity and revision.');
   assertExternalCalculationSnapshot(publication, workbook);
   if (

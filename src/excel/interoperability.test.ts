@@ -4,6 +4,7 @@ import { expect, it } from 'vitest';
 import { calculateWorkbook } from '../calculation/evaluator.js';
 import { createWorkbook } from '../model/workbook.js';
 import { convertXlsx } from './convert.js';
+import { loadXlsx } from './load-xlsx.js';
 import { exportXlsxWithReport } from './write.js';
 
 it('SE-XLSX-1.1: shared formulas move relative references and keep quoted text and sheet names', async () => {
@@ -37,7 +38,7 @@ it('SE-XLSX-1.1, SE-XLSX-2.1: maps Excel future-function names without rewriting
   expect(result.worksheets[0].values[0][0]).toBe('_xlfn.IFS(');
   const exported = await exportXlsxWithReport(workbook, result);
   const reopened = new ExcelJS.Workbook();
-  await reopened.xlsx.load(exported.bytes as never);
+  await loadXlsx(reopened, exported.bytes);
   expect(reopened.worksheets[0].getCell('A1').formula).toBe(formula);
 });
 
@@ -132,7 +133,7 @@ it('SE-XLSX-2.1: exports editor string delimiters as Excel text and keeps quoted
   expect(result.worksheets[0].values[0][1]).toBe(expected);
   const { bytes, report } = await exportXlsxWithReport(workbook, result);
   const opened = new ExcelJS.Workbook();
-  await opened.xlsx.load(bytes as never);
+  await loadXlsx(opened, bytes);
   expect(opened.worksheets[0].getCell('B1').formula).toBe(
     `'Q''1'!A1&" it's ""ready"""&" 'untouched'" `,
   );
@@ -148,7 +149,7 @@ it('SE-XLSX-2.1: stores captured signed remainders while keeping postfix percent
   const result = calculateWorkbook(workbook);
   const { bytes, report } = await exportXlsxWithReport(workbook, result);
   const reopened = new ExcelJS.Workbook();
-  await reopened.xlsx.load(bytes as never);
+  await loadXlsx(reopened, bytes);
   const sheet = reopened.worksheets[0];
   expect(['A1', 'B1', 'C1', 'F1'].map((address) => sheet.getCell(address).value)).toEqual([
     1, -1, 1, 1.5,
@@ -172,7 +173,7 @@ it('SE-XLSX-2.1: applies the stored-result policy to blank, unrepresentable and 
   result.worksheets[0].values[0] = [null, 'x'.repeat(32768)];
   const { bytes, report } = await exportXlsxWithReport(workbook, result);
   const reopened = new ExcelJS.Workbook();
-  await reopened.xlsx.load(bytes as never);
+  await loadXlsx(reopened, bytes);
   expect(reopened.worksheets[0].getCell('A1').value).toBeNull();
   expect(reopened.worksheets[0].getCell('B1').value).toBe('=7%3');
   expect(report.warnings).toContainEqual(
@@ -190,4 +191,23 @@ it('SE-XLSX-2.1: applies the stored-result policy to blank, unrepresentable and 
   await expect(exportXlsxWithReport(workbook, result)).rejects.toThrow(
     'Result does not match the row.',
   );
+});
+
+it('SE-XLSX-2.1: writes only the alignments Excel defines and leaves other CSS alignments out', async () => {
+  const workbook = createWorkbook([['start', 'right', 'baseline']]);
+  workbook.worksheets[0].style = {
+    A1: 'text-align: start',
+    B1: 'text-align: right; vertical-align: middle',
+    C1: 'vertical-align: baseline',
+  };
+  const { bytes } = await exportXlsxWithReport(workbook, calculateWorkbook(workbook));
+  const styles = strFromU8(unzipSync(bytes)['xl/styles.xml']);
+  expect(styles).not.toContain('"start"');
+  expect(styles).not.toContain('"baseline"');
+  const reopened = new ExcelJS.Workbook();
+  await loadXlsx(reopened, bytes);
+  const row = reopened.worksheets[0].getRow(1);
+  expect(row.getCell(1).alignment).toEqual({ horizontal: 'center' });
+  expect(row.getCell(2).alignment).toEqual({ horizontal: 'right', vertical: 'middle' });
+  expect(row.getCell(3).alignment).toEqual({ horizontal: 'center' });
 });

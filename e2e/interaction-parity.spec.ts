@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import ExcelJS from 'exceljs';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { loadXlsx } from '../src/excel/load-xlsx.js';
 import { requireDefined } from '../src/model/require-defined.js';
 const source = (page: Page) =>
   page.getByRole('region', { name: 'Spreadsheet editor', exact: true });
@@ -193,11 +194,8 @@ test('SE-XLSX-1.1 and SE-XLSX-2.1: import preview ignores caches, cancellation p
   const downloading = page.waitForEvent('download');
   await page.getByRole('link', { name: 'Download workbook.xlsx', exact: true }).click();
   const download = await downloading;
-  const stream = await download.createReadStream();
-  const chunks: Buffer[] = [];
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
   const result = new ExcelJS.Workbook();
-  await result.xlsx.load(Buffer.concat(chunks) as never);
+  await result.xlsx.read(await download.createReadStream());
   expect(result.worksheets[0].getCell('D1').value).toBe(1);
   expect(result.worksheets[0].getCell('B1').formula).toBe('1-A1');
   expect(result.worksheets[0].getCell('B1').result).toBe(1e-25);
@@ -208,7 +206,7 @@ test('SE-XLSX-1.1 and SE-XLSX-2.1: import preview ignores caches, cancellation p
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   );
   const direct = new ExcelJS.Workbook();
-  await direct.xlsx.load((await binary.body()) as never);
+  await loadXlsx(direct, await binary.body());
   expect(direct.worksheets[0].getCell('D1').value).toBe(1);
   await expect(
     page.getByRole('link', { name: 'Download workbook.xlsx', exact: true }),

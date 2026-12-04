@@ -1,4 +1,5 @@
 import type { NumericValue } from '../calculation/values.js';
+import { isString } from '../model/decoding.js';
 import {
   extendWorksheetIdentities,
   gridWorksheetExtent,
@@ -64,7 +65,7 @@ export function captureWorksheetCellChanges(
       y > 1_048_575
     )
       throw new RangeError('Invalid grid cell coordinates.');
-    if (typeof value === 'string' && value.length > DEFAULT_WORKBOOK_LIMITS.maxCellLength)
+    if (isString(value) && value.length > DEFAULT_WORKBOOK_LIMITS.maxCellLength)
       throw new RangeError('Grid input exceeds the cell length limit.');
     const previous = sheet.data[y]?.[x];
     if (change.inputValue || (value !== previous && !(empty(value) && empty(previous)))) {

@@ -1,6 +1,7 @@
 import type ExcelJS from 'exceljs';
 import type { CalculationResult } from '../calculation/evaluator.js';
 import { type CellValue, isError } from '../calculation/values.js';
+import { isString } from '../model/decoding.js';
 import {
   type FormulaNode,
   type FormulaSpan,
@@ -37,7 +38,7 @@ function projectFormulaResult(
   { functions, warn }: FormulaExport,
 ) {
   if (
-    typeof value !== 'string' ||
+    !isString(value) ||
     node.kind !== 'call' ||
     functions.get(node.name)?.capturedText !== 'html-to-text'
   )
@@ -63,7 +64,7 @@ function storedFormulaValue(
   warn: Warn,
 ) {
   const stored = excelValue(value);
-  if (typeof stored === 'string' && excelTextProblem(stored)) {
+  if (isString(stored) && excelTextProblem(stored)) {
     for (const loss of losses) warn({ ...loss, disposition: 'not-exported' });
     warn({
       code: 'formula-stored-result',
@@ -81,7 +82,7 @@ function storedFormulaValue(
 
 function formulaWithCache(formula: string, value: CellValue, warn: Warn): ExcelJS.CellFormulaValue {
   const cache = excelValue(value, true);
-  if (typeof cache === 'string' && excelTextProblem(cache)) {
+  if (isString(cache) && excelTextProblem(cache)) {
     warn({
       code: 'formula-cache',
       message:

@@ -1,3 +1,4 @@
+import { isObject } from '../model/decoding.js';
 import { validateFormulaCapabilities } from './capabilities.js';
 import type { ExcelFormulaCapabilities, XlsxExport } from './contracts.js';
 
@@ -28,7 +29,7 @@ function decodeExcelFrame(frame: Buffer) {
   if (length > HEADER_LIMIT || length + 4 > frame.length)
     throw new RangeError('Invalid Excel metadata header length.');
   const header = JSON.parse(frame.subarray(4, length + 4).toString()) as Record<string, unknown>;
-  if (!header || typeof header !== 'object' || Array.isArray(header))
+  if (!isObject(header) || Array.isArray(header))
     throw new TypeError('Invalid Excel metadata header.');
   return { header, bytes: frame.subarray(length + 4) };
 }

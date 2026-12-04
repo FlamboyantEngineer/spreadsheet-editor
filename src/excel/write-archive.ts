@@ -1,5 +1,6 @@
 import type ExcelJS from 'exceljs';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { isObject, isString } from '../model/decoding.js';
 
 interface ExactFormulaText {
   formula?: string;
@@ -13,10 +14,10 @@ export function recordFormulaText(
   cell: ExcelJS.Cell,
   value: ExcelJS.CellValue,
 ) {
-  if (!value || typeof value !== 'object' || !('formula' in value) || !value.formula) return;
+  if (!isObject(value) || !('formula' in value) || !value.formula) return;
   const formula = /[\r\u007f]/.test(value.formula) ? value.formula : undefined;
   const result =
-    typeof value.result === 'string' && /[\r\u007f]/.test(value.result) ? value.result : undefined;
+    isString(value.result) && /[\r\u007f]/.test(value.result) ? value.result : undefined;
   if (!formula && !result) return;
   const cells = repairs.get(cell.worksheet.id) ?? new Map<string, ExactFormulaText>();
   cells.set(cell.address, { ...(formula && { formula }), ...(result && { result }) });

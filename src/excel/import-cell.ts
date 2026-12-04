@@ -2,6 +2,7 @@ import ExcelJS from 'exceljs';
 import { isFormula, isNumericInputText } from '../calculation/cell-evaluation.js';
 import { formatCellValue } from '../calculation/format.js';
 import type { Arithmetic } from '../calculation/rational.js';
+import { isNumber, isObject, isString } from '../model/decoding.js';
 import { serializeCellStyle } from '../model/editing.js';
 import { DEFAULT_WORKBOOK_LIMITS } from '../model/limits.js';
 import { requireDefined } from '../model/require-defined.js';
@@ -83,12 +84,10 @@ function excelCellValue(
   { location, format, inline }: CellPlace & { inline: boolean },
 ): CellInput {
   const value = cell.value ?? (inline ? '' : null);
-  if (typeof value === 'number' || value instanceof Date)
+  if (isNumber(value) || value instanceof Date)
     throw new TypeError(`${location}: numeric cell has no exact XML value.`);
-  if (typeof value === 'object' && value !== null)
-    return literalText(objectValue(context, value, { cell, location }), format);
-  if (typeof value === 'string')
-    return literalText(inline ? decodeExcelText(value) : value, format);
+  if (isObject(value)) return literalText(objectValue(context, value, { cell, location }), format);
+  if (isString(value)) return literalText(inline ? decodeExcelText(value) : value, format);
   return value;
 }
 
@@ -148,7 +147,7 @@ function cellWarnings(context: ImportContext, cell: ExcelJS.Cell, place: CellPla
 }
 
 function legendWarning(context: ImportContext, value: CellInput, location: string) {
-  if (typeof value === 'string' && /\b(?:ITAR|EAR99|ECCN|EXPORT CONTROLLED)\b/i.test(value))
+  if (isString(value) && /\b(?:ITAR|EAR99|ECCN|EXPORT CONTROLLED)\b/i.test(value))
     context.warn({
       code: 'export-control-legend',
       message: 'Export-control text is retained; set the document marking in the host application.',
@@ -168,7 +167,7 @@ function storeImportedValue(
     location,
   }: { value: Exclude<CellInput, null>; x: number; y: number; address: string; location: string },
 ) {
-  if (typeof value === 'string' && value.length > DEFAULT_WORKBOOK_LIMITS.maxCellLength)
+  if (isString(value) && value.length > DEFAULT_WORKBOOK_LIMITS.maxCellLength)
     throw new RangeError(`${location}: cell exceeds the workbook text limit.`);
   while (sheet.data.length <= y) sheet.data.push([]);
   const values = sheet.data[y];

@@ -1,4 +1,5 @@
 import { SUPPORTED_FUNCTIONS } from '../calculation/evaluator.js';
+import { isString } from '../model/decoding.js';
 import type { ExcelFormulaCapabilities, ExcelHostFunction } from './contracts.js';
 
 const MAX_FUNCTIONS = 128;
@@ -24,7 +25,7 @@ export function validateFormulaCapabilities(value: unknown): ExcelFormulaCapabil
     throw new TypeError('Excel formula capabilities need at most 128 host functions.');
   const names = new Set<string>();
   const name = (input: unknown) => {
-    if (typeof input !== 'string' || !NAME.test(input))
+    if (!isString(input) || !NAME.test(input))
       throw new TypeError('Excel host function names must be bounded formula identifiers.');
     const normalized = input.toUpperCase();
     if (SUPPORTED_FUNCTIONS.includes(normalized))

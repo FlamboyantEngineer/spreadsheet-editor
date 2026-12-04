@@ -4,6 +4,7 @@ import { resolveUnit } from '../calculation/units.js';
 import type { CellStyleProperties } from '../model/cell-styles.js';
 import { ownEntry } from '../model/own-entry.js';
 import type { CellFormat } from '../model/review.js';
+import { exportAlignment } from './alignment.js';
 import { borderStroke, exportBorders, SIDES } from './borders.js';
 import { argb, excelColor, type WorkbookColors } from './colors.js';
 
@@ -300,18 +301,6 @@ function exportFont(properties: CellStyleProperties): Partial<ExcelJS.Font> {
   if (properties['font-size']) font.size = (Number.parseFloat(properties['font-size']) * 3) / 4;
   if (properties.color) font.color = argb(properties.color);
   return font;
-}
-
-function exportAlignment(properties: CellStyleProperties): Partial<ExcelJS.Alignment> {
-  const alignment: Partial<ExcelJS.Alignment> = {
-    horizontal: (properties['text-align'] ?? 'center') as ExcelJS.Alignment['horizontal'],
-  };
-  if (properties['vertical-align'])
-    alignment.vertical = properties['vertical-align'] as ExcelJS.Alignment['vertical'];
-  if (properties['white-space'] === 'pre-wrap') alignment.wrapText = true;
-  const indent = /^(\d+)em$/.exec(properties['text-indent'] ?? '');
-  if (indent) alignment.indent = Number(indent[1]);
-  return alignment;
 }
 
 export function exportCellStyle(properties: CellStyleProperties): Partial<ExcelJS.Style> {

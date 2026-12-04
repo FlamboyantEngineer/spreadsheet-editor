@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { SUPPORTED_FUNCTIONS } from '../calculation/evaluator.js';
 import type { CalculationCellState } from '../calculation/publication.js';
 import type { CellValue } from '../calculation/values.js';
+import { isString } from '../model/decoding.js';
 import type { CellInput, Workbook } from '../model/workbook.js';
 
 export interface FormulaFunctionDescriptor {
@@ -32,10 +33,10 @@ function descriptorNames(descriptor: FormulaFunctionDescriptor, seen: Set<string
 
 function assertDescriptorText({ signature, description, insertText }: FormulaFunctionDescriptor) {
   const validInsert =
-    insertText === undefined || (typeof insertText === 'string' && insertText.length <= 1024);
+    insertText === undefined || (isString(insertText) && insertText.length <= 1024);
   if (
-    typeof signature !== 'string' ||
-    typeof description !== 'string' ||
+    !isString(signature) ||
+    !isString(description) ||
     signature.length > 1024 ||
     description.length > 8192 ||
     !validInsert

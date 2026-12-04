@@ -1,5 +1,6 @@
 import { type CalculationResult, formulaOperandKey } from '../calculation/evaluator.js';
 import { type CellValue, isError, isNumeric } from '../calculation/values.js';
+import { isString } from '../model/decoding.js';
 import type { FormulaNode, FormulaSpan } from '../model/formula-parser.js';
 import { capturedText } from './captured-text.js';
 import type { ExcelHostFunction } from './contracts.js';
@@ -47,7 +48,7 @@ function refusal(node: FormulaNode): [string, string] | undefined {
       'formula-stored-value',
       'Excel has no equivalent for this quantity or numerical extension.',
     ];
-  if (node.kind === 'literal' && typeof node.value === 'string' && node.value.length > 255)
+  if (node.kind === 'literal' && isString(node.value) && node.value.length > 255)
     return ['formula-string-limit', 'A formula string exceeds Excel’s 255-character limit.'];
   return undefined;
 }
@@ -74,7 +75,7 @@ function capturedOperand(inlining: Inlining, node: FormulaNode): CellValue | und
 /** Captured text as the host function declares it, rejected when Excel cannot carry it. */
 function representable(inlining: Inlining, node: FormulaNode, captured: CellValue) {
   let value = captured;
-  if (typeof value === 'string') {
+  if (isString(value)) {
     const policy =
       node.kind === 'call' ? (inlining.functions.get(node.name)?.capturedText ?? 'plain') : 'plain';
     try {
@@ -88,7 +89,7 @@ function representable(inlining: Inlining, node: FormulaNode, captured: CellValu
     }
   }
   if (
-    (typeof value === 'string' && value.length > 255) ||
+    (isString(value) && value.length > 255) ||
     (isError(value) && !EXCEL_ERRORS.includes(value.code))
   )
     return unavailable(

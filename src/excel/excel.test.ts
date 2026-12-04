@@ -10,6 +10,7 @@ import { capturedText } from './captured-text.js';
 import type { ExcelFormulaCapabilities } from './contracts.js';
 import { convertXlsx } from './convert.js';
 import { inspectXlsx } from './guard.js';
+import { loadXlsx } from './load-xlsx.js';
 import { decodeImportRequest, encodeImportRequest } from './protocol.js';
 import { exportNumberFormat, importNumberFormat } from './styles.js';
 import { exportXlsxWithReport } from './write.js';
@@ -81,7 +82,7 @@ describe('SE-XLSX-1.1 and SE-XLSX-2.1: Excel conversion and loss reporting', () 
     expect(strFromU8(files['xl/workbook.xml'])).toContain('calcMode="manual"');
     expect(strFromU8(files['xl/workbook.xml'])).toContain('calcOnSave="0"');
     const opened = new ExcelJS.Workbook();
-    await opened.xlsx.load(bytes as never);
+    await loadXlsx(opened, bytes);
     expect(opened.worksheets[0].getCell('A1').formula).toBe('1/3*3');
     expect(opened.worksheets[0].getCell('A1').result).toBe(1);
     expect(opened.worksheets[0].getCell('B1').value).toBe(1e-25);
@@ -138,7 +139,7 @@ it('SE-XLSX-2.1: exports immutable operands, aliases and exact caches without li
   });
   expect(reads).toBe(before);
   const document = new ExcelJS.Workbook();
-  await document.xlsx.load(bytes as never);
+  await loadXlsx(document, bytes);
   const sheet = document.worksheets[0];
   expect(sheet.getCell('A1').formula).toBe('2+1');
   expect(sheet.getCell('A1').result).toBe(3);
@@ -229,7 +230,7 @@ describe('SE-XLSX-3.1: explicit serializable host capabilities', () => {
     expect(reads).toBe(before);
     expect(output.report.warnings).toEqual([]);
     const document = new ExcelJS.Workbook();
-    await document.xlsx.load(output.bytes as never);
+    await loadXlsx(document, output.bytes);
     expect(document.worksheets[0].getCell('A1').formula).toBe('4+7+3');
     expect(document.worksheets[0].getCell('B1').formula).toBe('4');
   });
@@ -247,8 +248,8 @@ describe('SE-XLSX-3.1: explicit serializable host capabilities', () => {
     });
     const p = new ExcelJS.Workbook(),
       r = new ExcelJS.Workbook();
-    await p.xlsx.load(plain as never);
-    await r.xlsx.load(rich as never);
+    await loadXlsx(p, plain);
+    await loadXlsx(r, rich);
     expect(p.worksheets[0].getCell('A1').formula).toBe('"' + html.replaceAll('"', '""') + '"');
     expect(r.worksheets[0].getCell('A1').formula).toBe('"A & ""B""\nline"');
     expect(r.worksheets[0].getCell('A1').result).toBe('A & "B"\nline');
@@ -270,7 +271,7 @@ describe('SE-XLSX-3.1: explicit serializable host capabilities', () => {
       },
     });
     const document = new ExcelJS.Workbook();
-    await document.xlsx.load(output.bytes as never);
+    await loadXlsx(document, output.bytes);
     expect(document.worksheets[0].getCell('A1').value).toBe(expected);
     expect(output.report.warnings).toContainEqual(
       expect.objectContaining({ code: 'captured-text', disposition: 'stored-value' }),
@@ -303,7 +304,7 @@ describe('SE-XLSX-3.1: explicit serializable host capabilities', () => {
       captured.report.warnings.find((warning) => warning.code === 'captured-text')?.count,
     ).toBe(1);
     const document = new ExcelJS.Workbook();
-    await document.xlsx.load(captured.bytes as never);
+    await loadXlsx(document, captured.bytes);
     expect(document.worksheets[0].getCell('A1').value).toBe('stored');
     expect(document.worksheets[0].getCell('C1').value).toBe('x'.repeat(256));
   });
@@ -398,7 +399,7 @@ it('SE-XLSX-4.1: keeps exact numeric text beyond display precision instead of ro
   };
   const output = await exportXlsx(workbook, result);
   const opened = new ExcelJS.Workbook();
-  await opened.xlsx.load(output as never);
+  await loadXlsx(opened, output);
   expect(opened.worksheets[0].getCell('A1').value).toBe(numerator);
 });
 
@@ -443,7 +444,7 @@ it('SE-XLSX-4.1: projects canonical quantities once, preserves temperature diffe
   const result = calculateWorkbook(workbook);
   const output = await exportXlsxWithReport(workbook, result);
   const opened = new ExcelJS.Workbook();
-  await opened.xlsx.load(output.bytes as never);
+  await loadXlsx(opened, output.bytes);
   expect(opened.worksheets[0].getCell('A1').value).toBe('9 °F');
   expect(opened.worksheets[0].getCell('B1').value).toBe('≈0 °C');
   expect(opened.worksheets[0].getCell('C1').value).toBe('1 rad');

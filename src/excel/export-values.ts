@@ -3,6 +3,7 @@ import { SUPPORTED_FUNCTIONS } from '../calculation/evaluator.js';
 import { formatCellValue } from '../calculation/format.js';
 import { createArithmetic } from '../calculation/rational.js';
 import { type CellValue, isError, isNumeric, type NumericValue } from '../calculation/values.js';
+import { isBoolean, isString } from '../model/decoding.js';
 import type { FormulaNode } from '../model/formula-parser.js';
 import type { ExcelHostFunction } from './contracts.js';
 import { excelFormulaString } from './string-value.js';
@@ -58,7 +59,7 @@ export function excelValue(
 }
 
 export function numericTextWarning(value: CellValue, written: ReturnType<typeof excelValue>) {
-  if (isNumeric(value) && typeof written === 'string')
+  if (isNumeric(value) && isString(written))
     return {
       code: 'numeric-text',
       message: 'An exact value is stored as text because an Excel number would lose data.',
@@ -73,8 +74,8 @@ export function operandText(value: CellValue): string {
     return value.denominator === '1'
       ? value.numerator
       : `(${value.numerator}/${value.denominator})`;
-  if (typeof value === 'string') return excelFormulaString(value);
-  if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
+  if (isString(value)) return excelFormulaString(value);
+  if (isBoolean(value)) return value ? 'TRUE' : 'FALSE';
   return isError(value) ? value.code : '""';
 }
 
