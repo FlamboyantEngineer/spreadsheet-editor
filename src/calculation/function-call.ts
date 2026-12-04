@@ -1,3 +1,4 @@
+import { isBoolean } from '../model/decoding.js';
 import { formatCellValue } from './format.js';
 import type { NumericOptions } from './rational.js';
 import type { createQuantityArithmetic } from './units.js';
@@ -64,7 +65,7 @@ export const text = (value: Value) =>
 /** Truth of an argument; text other than TRUE is false. */
 export function truth(value: Value): boolean {
   const item = checked(scalar(value));
-  if (typeof item === 'boolean') return item;
+  if (isBoolean(item)) return item;
   if (item === null) return false;
   if (isNumeric(item)) return item.numerator !== '0';
   return String(item).toUpperCase() === 'TRUE';

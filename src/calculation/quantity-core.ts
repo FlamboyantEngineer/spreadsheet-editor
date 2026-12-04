@@ -9,6 +9,21 @@ import {
 
 export type Dimension = readonly [number, number, number, number, number, number, number];
 export const none: Dimension = [0, 0, 0, 0, 0, 0, 0];
+/** A dimension whose seven base exponents are `exponent` applied to each of `d`'s in turn. */
+export function mapDimension(
+  d: Dimension,
+  exponent: (power: number, index: number) => number,
+): Dimension {
+  return [
+    exponent(d[0], 0),
+    exponent(d[1], 1),
+    exponent(d[2], 2),
+    exponent(d[3], 3),
+    exponent(d[4], 4),
+    exponent(d[5], 5),
+    exponent(d[6], 6),
+  ];
+}
 export const dimensions = {
   length: [1, 0, 0, 0, 0, 0, 0],
   mass: [0, 1, 0, 0, 0, 0, 0],
@@ -73,6 +88,7 @@ const catalogEntries = Object.entries(UNIT_DEFINITIONS).flatMap(([category, data
     ),
   ),
 );
+// SAFETY: a prototype-free object, so unit names never meet inherited members.
 export const definitions: Record<string, Definition> = Object.create(null) as Record<
   string,
   Definition
@@ -181,7 +197,7 @@ export function canonicalDimension(expression: string): Dimension {
     const base = match && ownEntry(baseDimensions, match[1]);
     if (!match || !base) throw new CalculationError('#VALUE!');
     const exponent = Number(match[2] ?? 1) * sign;
-    result = result.map((n, i) => n + base[i] * exponent) as unknown as Dimension;
+    result = mapDimension(result, (n, i) => n + base[i] * exponent);
   }
   return result;
 }

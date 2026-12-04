@@ -1,3 +1,5 @@
+import { ownEntry } from '../model/own-entry.js';
+import { requireDefined } from '../model/require-defined.js';
 import { type EagerCall, type EagerFunction, requireArity } from './builtin-call.js';
 import { calendarParts, calendarSerial } from './calendar.js';
 import type { Value } from './function-call.js';
@@ -95,7 +97,8 @@ const PARTS = {
 function part(call: EagerCall) {
   requireArity(call, 1);
   const parts = calendarParts(call.evaluation.values.numeric(call.args[0]));
-  return call.evaluation.math.parse(String(parts[PARTS[call.name as keyof typeof PARTS]]));
+  const field = requireDefined(ownEntry(PARTS, call.name), 'a calendar part');
+  return call.evaluation.math.parse(String(parts[field]));
 }
 
 export const CALENDAR_FUNCTIONS = {

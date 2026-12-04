@@ -1,3 +1,4 @@
+import { isString } from '../model/decoding.js';
 import { worksheetCalculationExtent } from '../model/extent.js';
 import { type FormulaNode, parseFormula } from '../model/formula-parser.js';
 import {
@@ -173,8 +174,9 @@ export class WorkbookEvaluation implements CellContext {
     this.tick(depth);
     if (outOfGrid(target)) return errorValue('#REF!');
     const key = keyFor(target);
-    // An empty cell's value is null, so presence is read with has().
-    if (this.cache.has(key)) return this.cache.get(key) as CellValue;
+    // An empty cell's value is null; a cell not yet calculated has no entry.
+    const cached = this.cache.get(key);
+    if (cached !== undefined) return cached;
     this.stack.rejectCycle(key);
     // A value cell reads nothing, so it is calculated in place instead of suspending the reader.
     if (!isFormula(this.cellInput(target))) return this.evaluateCell(target, 0);
@@ -191,6 +193,7 @@ export class WorkbookEvaluation implements CellContext {
     this.stack.push(cell);
     try {
       this.evaluateStack();
+      // SAFETY: evaluateStack calculates and caches every cell on the stack, this one included.
       return this.cache.get(key) as CellValue;
     } finally {
       while (this.stack.current) this.releaseCell(this.stack.current.key);
@@ -225,8 +228,7 @@ export class WorkbookEvaluation implements CellContext {
     try {
       const input = this.cellInput(cell);
       const value = this.inputValue(cell, { input, depth });
-      const literalText =
-        typeof input === 'string' && input.startsWith("'") && typeof value === 'string';
+      const literalText = isString(input) && input.startsWith("'") && isString(value);
       result = literalText ? value : withUnitFormat(this, cell, value);
     } catch (error) {
       if (error instanceof NeedCell) throw error;
@@ -240,6 +242,7 @@ export class WorkbookEvaluation implements CellContext {
 
   evaluate(node: FormulaNode, frame: Frame): Value {
     const memo = memoFor(this.cellMemos, keyFor(frame));
+    // SAFETY: has() just found the node, and a memo stores only evaluated values.
     if (memo.has(node)) return memo.get(node) as Value;
     const value = evaluateNode(this, node, frame);
     memo.set(node, value);

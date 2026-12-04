@@ -1,3 +1,4 @@
+import { isBoolean, isString } from '../model/decoding.js';
 import {
   arity,
   checked,
@@ -45,7 +46,7 @@ function exact(call: FunctionCall) {
 function textOnly(call: FunctionCall) {
   arity(call, 1);
   const value = checked(scalar(call.args[0]));
-  return typeof value === 'string' ? value : '';
+  return isString(value) ? value : '';
 }
 
 function repeat(call: FunctionCall) {
@@ -131,8 +132,8 @@ function information(call: FunctionCall) {
   const { name, args } = call;
   arity(call, 1);
   const value = scalar(args[0]);
-  if (name === 'ISLOGICAL') return typeof value === 'boolean';
-  if (name === 'ISNONTEXT') return typeof value !== 'string';
+  if (name === 'ISLOGICAL') return isBoolean(value);
+  if (name === 'ISNONTEXT') return !isString(value);
   checked(value);
   if (isNumeric(value)) return value;
   return value === true ? oneOf(call) : zeroOf(call);

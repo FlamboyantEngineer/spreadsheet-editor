@@ -1,3 +1,4 @@
+import { isString } from '../model/decoding.js';
 import { ownEntry } from '../model/own-entry.js';
 import { requireDefined } from '../model/require-defined.js';
 import {
@@ -84,14 +85,12 @@ function lookupMode(call: FunctionCall): number {
 
 function lookupMatcher(call: FunctionCall, target: CellValue, mode: number) {
   const pattern =
-    mode === 0 && typeof target === 'string' && hasWildcard(target)
-      ? compileWildcard(target)
-      : null;
+    mode === 0 && isString(target) && hasWildcard(target) ? compileWildcard(target) : null;
   return (entry: CellValue) => {
     if (call.name === 'LOOKUP' && isError(entry)) return false;
     const value = checked(entry);
     if (value === null || typeof value !== typeof target) return false;
-    if (pattern && typeof value === 'string') return pattern(value) >= 0;
+    if (pattern && isString(value)) return pattern(value) >= 0;
     const order = call.compare(value, target);
     if (mode === 0) return order === 0;
     return mode === 1 ? order <= 0 : order >= 0;

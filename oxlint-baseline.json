@@ -41,36 +41,13 @@
     "scripts/check-package.mjs": {
       "anti-slop(no-runtime-typeof)": 4
     },
-    "src/calculation/builtin-functions.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "typescript(no-unsafe-type-assertion)": 2
-    },
     "src/calculation/calculation-cell-key.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
       "anti-slop(no-unknown-parameters)": 1,
       "typescript(no-unsafe-assignment)": 1
-    },
-    "src/calculation/calendar-functions.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
     },
     "src/calculation/catalog.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/calculation/cell-evaluation.ts": {
-      "anti-slop(no-runtime-typeof)": 4,
-      "anti-slop(no-unknown-parameters)": 1
-    },
-    "src/calculation/cell-format.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 7,
-      "quality(no-chained-type-assertions)": 3,
-      "typescript(no-unsafe-type-assertion)": 3
-    },
-    "src/calculation/coercion.ts": {
-      "anti-slop(no-runtime-typeof)": 6
     },
     "src/calculation/core-numeric-corpus.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
@@ -80,31 +57,18 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
-    "src/calculation/evaluator.ts": {
-      "anti-slop(no-runtime-typeof)": 1
-    },
     "src/calculation/extended-lookup.ts": {
-      "anti-slop(no-runtime-typeof)": 4
+      "anti-slop(no-runtime-typeof)": 2
     },
     "src/calculation/extended-math.ts": {
       "quality(no-conditional-empty-object-spread)": 1
-    },
-    "src/calculation/extended-text.ts": {
-      "anti-slop(no-runtime-typeof)": 3
-    },
-    "src/calculation/format.ts": {
-      "anti-slop(no-runtime-typeof)": 1
-    },
-    "src/calculation/function-call.ts": {
-      "anti-slop(no-runtime-typeof)": 1
     },
     "src/calculation/http.test.ts": {
       "anti-slop(no-unknown-parameters)": 2
     },
     "src/calculation/http.ts": {
-      "anti-slop(no-runtime-typeof)": 8,
-      "anti-slop(no-unknown-parameters)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 4,
+      "anti-slop(no-runtime-typeof)": 1,
+      "anti-slop(no-unknown-parameters)": 2,
       "quality(no-unknown-returns)": 1,
       "quality(no-unsafe-dictionary-type)": 2,
       "typescript(no-unsafe-type-assertion)": 3
@@ -115,70 +79,50 @@
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/calculation/publication.ts": {
-      "anti-slop(no-runtime-typeof)": 6,
       "anti-slop(no-unknown-parameters)": 3,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "quality(no-unsafe-dictionary-type)": 2,
       "typescript(no-unsafe-argument)": 3,
-      "typescript(no-unsafe-type-assertion)": 3
+      "typescript(no-unsafe-type-assertion)": 1
     },
     "src/calculation/quantity-arithmetic.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 8,
-      "quality(no-chained-type-assertions)": 4,
-      "typescript(no-unsafe-argument)": 2,
-      "typescript(no-unsafe-type-assertion)": 4
+      "typescript(no-unsafe-argument)": 2
     },
     "src/calculation/quantity-core.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "quality(no-chained-type-assertions)": 1,
       "quality(no-conditional-empty-object-spread)": 5,
       "quality(no-known-value-widening)": 2,
-      "typescript(no-unsafe-type-assertion)": 2
+      "typescript(no-unsafe-type-assertion)": 1
     },
     "src/calculation/quantity-metadata.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/calculation/result-validation.ts": {
-      "anti-slop(no-runtime-typeof)": 7,
+      "anti-slop(no-runtime-typeof)": 1,
       "anti-slop(no-unknown-parameters)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "quality(no-known-value-widening)": 3,
       "quality(no-unsafe-dictionary-type)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/calculation/unit-catalog.ts": {
-      "anti-slop(no-runtime-typeof)": 1
-    },
-    "src/calculation/unit-resolution.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "quality(no-chained-type-assertions)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/calculation/units.ts": {
       "quality(no-conditional-empty-object-spread)": 1
     },
     "src/calculation/values.ts": {
-      "anti-slop(no-runtime-typeof)": 9,
       "anti-slop(no-unknown-parameters)": 1,
-      "anti-slop(require-safety-comment-for-type-assertion)": 5,
+      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "quality(no-chained-type-assertions)": 1,
       "quality(no-conditional-empty-object-spread)": 3,
       "quality(no-known-value-widening)": 1,
       "quality(no-unsafe-dictionary-type)": 1,
       "typescript(no-unsafe-argument)": 1,
       "typescript(no-unsafe-assignment)": 1,
-      "typescript(no-unsafe-type-assertion)": 3
+      "typescript(no-unsafe-type-assertion)": 2
     },
     "src/calculation/wildcard.ts": {
-      "anti-slop(no-runtime-typeof)": 6
+      "anti-slop(no-runtime-typeof)": 2
     },
     "src/calculation/workbook-evaluation.ts": {
       "@nkzw(no-instanceof)": 2,
-      "anti-slop(no-runtime-typeof)": 2,
-      "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "typescript(no-unsafe-type-assertion)": 3
+      "anti-slop(require-safety-comment-for-type-assertion)": 1,
+      "typescript(no-unsafe-type-assertion)": 2
     },
     "src/document/linked.ts": {
       "anti-slop(no-runtime-typeof)": 2

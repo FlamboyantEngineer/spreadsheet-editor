@@ -1,3 +1,4 @@
+import { isNumber, isString } from '../model/decoding.js';
 import { type FormulaNode, FormulaSyntaxError } from '../model/formula-parser.js';
 import type { CellFormat } from '../model/review.js';
 import { formatSpreadsheetAddress } from '../model/spreadsheet-addressing.js';
@@ -59,13 +60,13 @@ const QUANTITY_TEXT = /^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)\s+(.+)$/
 export const isNumericInputText = (text: string) => NUMBER_TEXT.test(text.trim());
 
 /** The error value a failed calculation step yields. */
-export function errorValueOf(error: unknown) {
-  if (error instanceof CalculationError) return errorValue(error.code);
-  return errorValue(error instanceof FormulaSyntaxError ? error.token : '#ERROR!');
+export function errorValueOf(cause: unknown) {
+  if (cause instanceof CalculationError) return errorValue(cause.code);
+  return errorValue(cause instanceof FormulaSyntaxError ? cause.token : '#ERROR!');
 }
 
 export const isFormula = (input: CellInput): input is string =>
-  typeof input === 'string' && input.trimStart().startsWith('=');
+  isString(input) && input.trimStart().startsWith('=');
 
 /** Canonical and host-supplied numbers share the arithmetic budget of authored literals. */
 export function inputNumber(value: NumericValue, maxDigits = DEFAULT_INTEGER_DIGITS): NumericValue {
@@ -85,9 +86,9 @@ export function authoredValue(
   canonical: NumericValue | undefined,
 ): CellValue {
   if (canonical) return inputNumber(canonical, context.options.maxIntegerDigits);
-  if (typeof input === 'number') return context.math.parse(String(input));
-  if (typeof input === 'string' && input.startsWith("'")) return input.slice(1);
-  if (typeof input === 'string' && isNumericInputText(input)) return context.math.parse(input);
+  if (isNumber(input)) return context.math.parse(String(input));
+  if (isString(input) && input.startsWith("'")) return input.slice(1);
+  if (isString(input) && isNumericInputText(input)) return context.math.parse(input);
   return input === '' ? null : input;
 }
 
@@ -161,7 +162,7 @@ export function withUnitFormat(
     canonical: Boolean(sheet.inputValues?.[address]),
   };
   validateUnitDimension(unit.display, format.expectedDimension, context.options);
-  if (typeof value === 'string') return quantityFromText(context, value, unit);
+  if (isString(value)) return quantityFromText(context, value, unit);
   if (isNumeric(value)) return numberInUnit(context, value, unit);
   return value;
 }

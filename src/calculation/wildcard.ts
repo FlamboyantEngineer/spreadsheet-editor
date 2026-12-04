@@ -1,3 +1,4 @@
+import { isString } from '../model/decoding.js';
 import { ownEntry } from '../model/own-entry.js';
 import { requireDefined } from '../model/require-defined.js';
 import { checked, fail, type FunctionCall } from './function-call.js';
@@ -95,21 +96,21 @@ export function compileCriterion(
   condition: CellValue,
 ): (value: CellValue) => boolean {
   checked(condition);
-  if (typeof condition !== 'string')
+  if (!isString(condition))
     return (value) => !isError(value) && call.compare(value, condition) === 0;
   const match = /^(<=|>=|<>|=|<|>)(.*)$/.exec(condition),
     operator = match?.[1] ?? '=',
     target = criterionTarget(call, match?.[2] ?? condition);
   const equality = operator === '=' || operator === '<>';
-  const upper = typeof target === 'string' ? target.toUpperCase() : undefined;
+  const upper = isString(target) ? target.toUpperCase() : undefined;
   if (
     equality &&
-    typeof target === 'string' &&
+    isString(target) &&
     !FORMULA_ERROR_CODES.some((code) => code === upper) &&
     hasWildcard(target)
   ) {
     const match = compileWildcard(target);
-    return (value) => (typeof value === 'string' && match(value) >= 0) === (operator === '=');
+    return (value) => (isString(value) && match(value) >= 0) === (operator === '=');
   }
   const compare = requireDefined(ownEntry(COMPARISONS, operator), 'a criteria operator');
   if (equality) {
