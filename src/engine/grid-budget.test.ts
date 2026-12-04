@@ -53,7 +53,7 @@ function engineGrid(data: CellInput[][], height = 100) {
     options: { data: padded, columns: [], rows: {}, style: {}, freezeColumns: 0 },
     getCellFromCoords: (x: number, y: number) => records[y]?.[x]?.element ?? null,
   };
-  const handle = { getInstance: () => [engine] } as unknown as JSpreadsheetHostHandle;
+  const handle: JSpreadsheetHostHandle = { getInstance: () => [engine] };
   return { engine, handle, records };
 }
 afterEach(() => {

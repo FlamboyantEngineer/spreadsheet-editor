@@ -1,5 +1,6 @@
 import { Decimal } from 'decimal.js';
 import { ownEntry } from '../model/own-entry.js';
+import type { Writable } from '../model/writable.js';
 import { calendarParts, calendarSerial } from './calendar.js';
 import {
   arity,
@@ -71,7 +72,7 @@ function atan2(call: FunctionCall) {
   math.compare(a, b);
   if (a.numerator === '0' && b.numerator === '0') fail('#DIV/0!');
   const provenance = mergeNumericProvenance(a, b);
-  return {
+  const result: Writable<NumericValue> = {
     ...math.parse(
       D.atan2(
         new D(b.numerator).div(b.denominator),
@@ -79,8 +80,9 @@ function atan2(call: FunctionCall) {
       ).toString(),
       true,
     ),
-    ...(provenance ? { provenance } : {}),
   };
+  if (provenance) result.provenance = provenance;
+  return result;
 }
 
 function evenOdd(call: FunctionCall) {

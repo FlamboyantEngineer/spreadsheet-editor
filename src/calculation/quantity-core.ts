@@ -1,4 +1,5 @@
 import { ownEntry } from '../model/own-entry.js';
+import type { Writable } from '../model/writable.js';
 import { UNIT_DEFINITIONS, type UnitConversionDefinition } from './unit-catalog.js';
 import {
   CalculationError,
@@ -106,13 +107,16 @@ for (const [alias, canonical] of [
 export const same = (a: Dimension, b: Dimension) => a.every((v, i) => v === b[i]);
 export const dimensionOf = (v: NumericValue): Dimension => v.dimension ?? none;
 export const scalar = (v: NumericValue) => !dimensionOf(v).some(Boolean) && !v.quantityKind;
-export const raw = (v: NumericValue): NumericValue => ({
-  kind: 'number',
-  numerator: v.numerator,
-  denominator: v.denominator,
-  approximate: v.approximate,
-  ...(v.precision === undefined ? {} : { precision: v.precision }),
-});
+export function raw(v: NumericValue): NumericValue {
+  const plain: Writable<NumericValue> = {
+    kind: 'number',
+    numerator: v.numerator,
+    denominator: v.denominator,
+    approximate: v.approximate,
+  };
+  if (v.precision !== undefined) plain.precision = v.precision;
+  return plain;
+}
 export function nonSIKindPowers(kind?: string): Record<string, number> {
   const powers: Record<string, number> = {};
   if (
@@ -168,13 +172,12 @@ export function attach(
   if (dimension.some((n) => Math.abs(n) > 32)) throw new CalculationError('#LIMIT!');
   if (provenance && Object.keys(provenance).length > 128) throw new CalculationError('#LIMIT!');
   const role = temperature || (same(dimension, dimensions.temperature) ? 'difference' : undefined);
-  return {
-    ...raw(value),
-    ...(dimension.some(Boolean) ? { dimension } : {}),
-    ...(quantityKind ? { quantityKind } : {}),
-    ...(role ? { temperature: role } : {}),
-    ...(provenance ? { provenance } : {}),
-  };
+  const result: Writable<NumericValue> = raw(value);
+  if (dimension.some(Boolean)) result.dimension = dimension;
+  if (quantityKind) result.quantityKind = quantityKind;
+  if (role) result.temperature = role;
+  if (provenance) result.provenance = provenance;
+  return result;
 }
 /** Keeps every source revision that contributed to a numerical result. */
 export function keepProvenance(result: NumericValue, ...sources: NumericValue[]): NumericValue {

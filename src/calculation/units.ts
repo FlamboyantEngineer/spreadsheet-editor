@@ -1,4 +1,5 @@
 import { ownEntry } from '../model/own-entry.js';
+import type { Writable } from '../model/writable.js';
 import {
   attach,
   dimensionOf,
@@ -100,10 +101,11 @@ export function quantityInUnit(
   )
     throw new CalculationError('#VALUE!');
   const offset = normalized.temperature === 'difference' ? math.parse('0') : definition.offset;
-  return {
+  const result: Writable<NumericValue> = {
     ...math.divide(math.subtract(raw(value), offset), definition.factor),
-    ...(value.provenance ? { provenance: { ...value.provenance } } : {}),
   };
+  if (value.provenance) result.provenance = { ...value.provenance };
+  return result;
 }
 export function validateUnitDimension(
   unit: string,

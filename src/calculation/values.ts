@@ -1,4 +1,5 @@
 import { isBoolean, isNumber, isObject, isString } from '../model/decoding.js';
+import type { Writable } from '../model/writable.js';
 import { integerDigitCount } from './integer-digits.js';
 import type { Dimension } from './quantity-core.js';
 /**
@@ -168,13 +169,14 @@ export function isPureTemperature(value: NumericValue): boolean {
 /** Missing temperature tags in version-1 values mean absolute, never a guessed interval. */
 export function normalizeNumericValue(value: NumericValue): NumericValue {
   assertNumericValue(value);
-  return {
+  const result: Writable<NumericValue> = {
     ...value,
     numerator: value.numerator === '-0' ? '0' : value.numerator,
-    ...(value.dimension ? { dimension: [...value.dimension] as NumericValue['dimension'] } : {}),
-    ...(value.provenance ? { provenance: { ...value.provenance } } : {}),
-    ...(isPureTemperature(value) ? { temperature: value.temperature ?? 'absolute' } : {}),
   };
+  if (value.dimension) result.dimension = [...value.dimension];
+  if (value.provenance) result.provenance = { ...value.provenance };
+  if (isPureTemperature(value)) result.temperature = value.temperature ?? 'absolute';
+  return result;
 }
 
 export function mergeNumericProvenance(

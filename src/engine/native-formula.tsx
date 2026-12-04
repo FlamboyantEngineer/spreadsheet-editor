@@ -234,7 +234,7 @@ export function useNativeFormula({
   const completion = useFormulaCompletion(input, { onDraft, setValue, functions, includeBuiltins });
   function start(sheet: JSpreadsheetWorksheetInstance | null) {
     queueMicrotask(() => {
-      const edition = (sheet as { edition?: [HTMLElement] } | null)?.edition;
+      const edition = sheet?.edition;
       const control = edition?.[0]?.firstElementChild;
       if (!formulaControl(control)) return;
       releaseEditor.current?.();

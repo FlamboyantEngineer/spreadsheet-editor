@@ -26,7 +26,7 @@ function startRowWindow(context: Context, sheet: JSpreadsheetWorksheetInstance |
   context.stopRowWindow.current = null;
   if (!sheet?.options) return;
   // The engine's own lazy mode stays off: its scrollbar spans only the rows it holds.
-  (sheet.options as { lazyLoading?: boolean }).lazyLoading = false;
+  sheet.options.lazyLoading = false;
   context.stopRowWindow.current = windowGridRows(sheet, (rows) => {
     presentAttachedRows(sheet, rows);
     if (rows.length) syncFrozenColumnOffsets(sheet, rows);
