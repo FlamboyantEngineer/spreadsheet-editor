@@ -1,4 +1,5 @@
 import { hasAuthoredInput } from '../model/authored-cell.js';
+import { isBoolean, isNumber, isObject, isString } from '../model/decoding.js';
 import { calculationFormats, worksheetCalculationExtent } from '../model/extent.js';
 import { assertWorkbook, type Workbook } from '../model/workbook.js';
 import { calculationCellKey, parseCalculationCellKey } from './calculation-cell-key.js';
@@ -22,12 +23,13 @@ export interface ExternalCalculationSnapshot {
 /** Sorted object fields make equivalent JSON inputs share an identity across transports. */
 export function orderedJson(value: unknown): string {
   if (value === undefined) return 'null';
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (!isObject(value)) return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(orderedJson).join(',')}]`;
-  return `{${Object.keys(value)
-    .sort()
-    .filter((key) => (value as Record<string, unknown>)[key] !== undefined)
-    .map((key) => `${JSON.stringify(key)}:${orderedJson((value as Record<string, unknown>)[key])}`)
+  const fields: [string, unknown][] = Object.entries(value);
+  return `{${fields
+    .filter(([, field]) => field !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([key, field]) => `${JSON.stringify(key)}:${orderedJson(field)}`)
     .join(',')}}`;
 }
 /** Two seeded 53-bit string hashes (cyrb53), as 28 hex digits. Not a cryptographic digest. */
@@ -70,15 +72,9 @@ export function workbookCalculationKey(workbook: Workbook): string {
 const states = new Set(['pending', 'ready', 'unavailable']);
 function assertTransportTree(value: unknown, ancestors = new Set<object>(), depth = 0): void {
   if (depth > 64) throw new TypeError('Calculation publication is nested too deeply.');
-  if (
-    value === undefined ||
-    value === null ||
-    typeof value === 'string' ||
-    typeof value === 'boolean'
-  )
-    return;
-  if (typeof value === 'number' && Number.isFinite(value)) return;
-  if (typeof value !== 'object' || ancestors.has(value))
+  if (value === undefined || value === null || isString(value) || isBoolean(value)) return;
+  if (isNumber(value) && Number.isFinite(value)) return;
+  if (!isObject(value) || ancestors.has(value))
     throw new TypeError('Calculation publication must contain finite acyclic JSON.');
   if (!Array.isArray(value) && ![Object.prototype, null].includes(Object.getPrototypeOf(value)))
     throw new TypeError('Calculation publication must contain plain JSON objects.');
@@ -100,10 +96,7 @@ function assertSnapshotFields(snapshot: ExternalCalculationSnapshot, workbook: W
     !states.has(snapshot.status)
   )
     throw new TypeError('Invalid calculation revision or status.');
-  if (
-    snapshot.error !== undefined &&
-    (typeof snapshot.error !== 'string' || snapshot.error.length > 8192)
-  )
+  if (snapshot.error !== undefined && (!isString(snapshot.error) || snapshot.error.length > 8192))
     throw new TypeError('Invalid external calculation error.');
   if (snapshot.hostContext !== undefined) assertJsonValue(snapshot.hostContext);
 }
@@ -143,13 +136,13 @@ export function assertExternalCalculationSnapshot(
   value: unknown,
   workbook: Workbook,
 ): asserts value is ExternalCalculationSnapshot {
-  if (!value || typeof value !== 'object')
-    throw new TypeError('Invalid external calculation snapshot.');
+  if (!isObject(value)) throw new TypeError('Invalid external calculation snapshot.');
   if (!isPlainObject(value))
     throw new TypeError('External calculation snapshots must be plain objects.');
   assertTransportTree(value);
   if (new TextEncoder().encode(JSON.stringify(value)).length > 16 * 1024 * 1024)
     throw new RangeError('External calculation snapshot exceeds the transport byte limit.');
+  // SAFETY: a plain, acyclic JSON object; the checks below validate each field before use.
   const snapshot = value as ExternalCalculationSnapshot;
   assertSnapshotFields(snapshot, workbook);
   if (snapshot.cellStates !== undefined) assertCellStates(snapshot.cellStates, workbook);

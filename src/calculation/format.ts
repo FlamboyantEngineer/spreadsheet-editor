@@ -1,4 +1,5 @@
 import { Decimal } from 'decimal.js';
+import { isBoolean } from '../model/decoding.js';
 import { dimensionLabel } from './units.js';
 import { type CellValue, isError, isNumeric, type NumericValue } from './values.js';
 
@@ -11,7 +12,7 @@ export interface DisplayOptions {
 function plainText(value: Exclude<CellValue, NumericValue>): string {
   if (isError(value)) return value.code;
   if (value === null || value === undefined) return '';
-  if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
+  if (isBoolean(value)) return value ? 'TRUE' : 'FALSE';
   return value;
 }
 

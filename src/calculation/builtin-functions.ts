@@ -1,3 +1,6 @@
+import { isString } from '../model/decoding.js';
+import { ownEntry } from '../model/own-entry.js';
+import { requireDefined } from '../model/require-defined.js';
 import { AGGREGATE_FUNCTIONS } from './aggregate-functions.js';
 import { type EagerCall, type EagerFunction, requireArity } from './builtin-call.js';
 import { CALENDAR_FUNCTIONS } from './calendar-functions.js';
@@ -26,7 +29,7 @@ const logical: EagerFunction = (call) => {
     const kind = call.node.args[index].kind;
     const fromCells = Array.isArray(argument) || kind === 'reference' || kind === 'lines';
     for (const value of flat(argument)) {
-      if (fromCells && (value === null || typeof value === 'string')) continue;
+      if (fromCells && (value === null || isString(value))) continue;
       count++;
       if (asBoolean(value)) trueCount++;
     }
@@ -46,7 +49,7 @@ const valueKind: EagerFunction = (call) => {
   const { values } = call.evaluation;
   const value = values.scalar(call.args[0]);
   if (call.name === 'ISNUMBER') return isNumeric(value);
-  return call.name === 'ISTEXT' ? typeof value === 'string' : value === null;
+  return call.name === 'ISTEXT' ? isString(value) : value === null;
 };
 
 const concat: EagerFunction = (call) => {
@@ -112,7 +115,7 @@ const round: EagerFunction = (call) => {
   return math.round(
     values.numeric(call.args[0]),
     places,
-    ROUNDING[call.name as keyof typeof ROUNDING],
+    requireDefined(ownEntry(ROUNDING, call.name), 'a rounding mode'),
   );
 };
 
@@ -151,7 +154,7 @@ const binaryMath: EagerFunction = (call) => {
   const quotient = math.round(
     math.divide(a, b),
     0,
-    QUOTIENT_ROUNDING[name as keyof typeof QUOTIENT_ROUNDING],
+    requireDefined(ownEntry(QUOTIENT_ROUNDING, name), 'a quotient rounding mode'),
   );
   if (name === 'MOD') return math.subtract(a, math.multiply(b, quotient));
   if (name === 'QUOTIENT') return quotient;

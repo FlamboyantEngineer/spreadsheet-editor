@@ -1,4 +1,5 @@
 import { Decimal } from 'decimal.js';
+import { isString } from '../model/decoding.js';
 import { requireDefined } from '../model/require-defined.js';
 import type { CellFormat } from '../model/review.js';
 import { formatCalendar } from './calendar.js';
@@ -10,7 +11,7 @@ const currencies = new Set(Intl.supportedValuesOf('currency'));
 export function validateNumberFormat(locale?: string, currency?: string): void {
   if (
     locale !== undefined &&
-    (typeof locale !== 'string' ||
+    (!isString(locale) ||
       !locale ||
       locale.length > 128 ||
       Intl.NumberFormat.supportedLocalesOf([locale]).length !== 1)
@@ -18,7 +19,7 @@ export function validateNumberFormat(locale?: string, currency?: string): void {
     throw new TypeError('Unsupported cell format locale.');
   if (
     currency !== undefined &&
-    (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency) || !currencies.has(currency))
+    (!isString(currency) || !/^[A-Z]{3}$/.test(currency) || !currencies.has(currency))
   )
     throw new TypeError('Unsupported cell format currency code.');
 }
@@ -33,7 +34,7 @@ let exactDecimals: boolean | undefined;
 function formatsExactDecimals(): boolean {
   exactDecimals ??=
     new Intl.NumberFormat('en-US', { useGrouping: false, maximumFractionDigits: 0 }).format(
-      '9007199254740993' as unknown as number,
+      '9007199254740993',
     ) === '9007199254740993';
   return exactDecimals;
 }
@@ -77,10 +78,14 @@ function localDigits(
   }).format(BigInt(match[2]));
   const fraction = (match[3] ?? '').padEnd(options.minimumFractionDigits ?? 0, '0');
   const decimal =
-    new Intl.NumberFormat(locale)
-      .formatToParts('1.1' as unknown as number)
-      .find((p) => p.type === 'decimal')?.value ?? '.';
+    new Intl.NumberFormat(locale).formatToParts('1.1').find((p) => p.type === 'decimal')?.value ??
+    '.';
   return integerText + (fraction ? decimal + local(fraction) : '');
+}
+
+/** Plain decimal digits with an optional sign and fraction, which Intl formats exactly. */
+function isDecimalText(text: string): text is `${number}` {
+  return /^-?\d+(?:\.\d+)?$/.test(text);
 }
 
 /** Exact decimal-string formatting, with an Intl-parts fallback for older ICU runtimes. */
@@ -90,7 +95,8 @@ export function formatExactDecimal(
   { forceFallback = false, ...options }: ExactDecimalOptions = {},
 ): string {
   const formatter = new Intl.NumberFormat(locale, options);
-  if (formatsExactDecimals() && !forceFallback) return formatter.format(text as unknown as number);
+  if (formatsExactDecimals() && !forceFallback && isDecimalText(text))
+    return formatter.format(text);
   const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(roundedDecimal(text, formatter.resolvedOptions()));
   if (!match) throw new TypeError('Invalid exact decimal text.');
   const numeric = localDigits(match, locale, options);
@@ -186,7 +192,7 @@ function formatDecimalCell(value: NumericValue, context: FormatContext): string 
 
 const CALENDAR_KINDS = ['date', 'time', 'datetime'] as const;
 const isCalendarKind = (kind: CellFormat['kind']): kind is (typeof CALENDAR_KINDS)[number] =>
-  (CALENDAR_KINDS as readonly string[]).includes(kind);
+  CALENDAR_KINDS.some((calendar) => calendar === kind);
 
 export function formatWorksheetCell(
   value: CellValue,

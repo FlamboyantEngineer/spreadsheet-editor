@@ -1,3 +1,4 @@
+import { isString } from '../model/decoding.js';
 import { assertWorkbook, type Workbook, type WorkbookLimits } from '../model/workbook.js';
 import { BUILTIN_FUNCTIONS } from './builtin-functions.js';
 import { errorValueOf } from './cell-evaluation.js';
@@ -82,7 +83,7 @@ export function calculateWorkbook(
   if (host.hostContext !== undefined) assertJsonValue(host.hostContext);
   if (
     options.wordSizeBits !== undefined &&
-    (typeof options.wordSizeBits !== 'string' ||
+    (!isString(options.wordSizeBits) ||
       !/^[1-9]\d{0,5}$/.test(options.wordSizeBits) ||
       BigInt(options.wordSizeBits) > 100000n)
   )

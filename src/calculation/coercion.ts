@@ -1,3 +1,4 @@
+import { isBoolean, isString } from '../model/decoding.js';
 import { type Arithmetic, checked, flat, scalar, text, type Value } from './function-call.js';
 import {
   type CellValue,
@@ -21,11 +22,10 @@ export interface Coercion {
 }
 
 /** Text, booleans, then numbers; an empty cell takes the kind of what it is compared with. */
-const rank = (value: CellValue) =>
-  typeof value === 'boolean' ? 2 : typeof value === 'string' ? 1 : 0;
+const rank = (value: CellValue) => (isBoolean(value) ? 2 : isString(value) ? 1 : 0);
 function blankAs(other: CellValue, zero: NumericValue): CellValue {
-  if (typeof other === 'string') return '';
-  return typeof other === 'boolean' ? false : zero;
+  if (isString(other)) return '';
+  return isBoolean(other) ? false : zero;
 }
 
 export function createCoercion(math: Arithmetic): Coercion {
@@ -35,14 +35,14 @@ export function createCoercion(math: Arithmetic): Coercion {
     const item = checked(scalar(value));
     if (isNumeric(item)) return item;
     if (item === null) return zero;
-    if (typeof item === 'boolean') return item ? one : zero;
+    if (isBoolean(item)) return item ? one : zero;
     return math.parse(item);
   }
   function truth(value: Value): boolean {
     const item = checked(scalar(value));
     if (isNumeric(item)) return item.numerator !== '0';
     if (item === null) return false;
-    if (typeof item === 'boolean') return item;
+    if (isBoolean(item)) return item;
     const upper = item.toUpperCase();
     if (upper === 'TRUE' || upper === 'FALSE') return upper === 'TRUE';
     return numeric(item).numerator !== '0';

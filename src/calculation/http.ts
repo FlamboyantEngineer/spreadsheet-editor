@@ -1,3 +1,4 @@
+import { isNumber, isObject, isString } from '../model/decoding.js';
 import { deferred } from '../model/deferred.js';
 import { assertWorkbook, DEFAULT_WORKBOOK_LIMITS, type Workbook } from '../model/workbook.js';
 import { calculateWorkbook, type CalculationOptions, type FormulaHost } from './evaluator.js';
@@ -57,6 +58,7 @@ async function readJson(
       }
       text += decoder.decode(value, { stream: true });
     }
+    // SAFETY: widens JSON.parse's `any`, so callers must decode the body before using it.
     return JSON.parse(text + decoder.decode()) as unknown;
   } catch (error) {
     signal?.throwIfAborted();
@@ -171,14 +173,11 @@ const LIMIT_DEFAULTS: Required<Pick<CalculationOptions, NumericLimit>> = {
 };
 
 function boundedLimit(key: NumericLimit, value: unknown, ceilings: CalculationOptions): number {
-  if (
-    value !== undefined &&
-    (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1)
-  )
+  if (value !== undefined && (!isNumber(value) || !Number.isSafeInteger(value) || value < 1))
     throw new TypeError('Calculation options must be positive integers.');
   // Approximation precision is a requested value, bounded by the server's maximum.
   const ceiling = ceilings[key] ?? (key === 'precision' ? 1000 : LIMIT_DEFAULTS[key]);
-  return Math.min(typeof value === 'number' ? value : LIMIT_DEFAULTS[key], ceiling);
+  return Math.min(isNumber(value) ? value : LIMIT_DEFAULTS[key], ceiling);
 }
 
 function calendarContext(
@@ -186,7 +185,7 @@ function calendarContext(
   ceilings: CalculationOptions,
 ): Pick<CalculationOptions, 'timeZone' | 'wordSizeBits'> {
   const timeZone = ceilings.timeZone ?? options?.timeZone ?? 'UTC';
-  if (typeof timeZone !== 'string' || timeZone.length > 100)
+  if (!isString(timeZone) || timeZone.length > 100)
     throw new TypeError('Invalid calendar time zone.');
   try {
     new Intl.DateTimeFormat('en-US', { timeZone });
@@ -196,7 +195,7 @@ function calendarContext(
   const wordSizeBits = ceilings.wordSizeBits ?? options?.wordSizeBits;
   if (
     wordSizeBits !== undefined &&
-    (typeof wordSizeBits !== 'string' ||
+    (!isString(wordSizeBits) ||
       !/^[1-9]\d{0,5}$/.test(wordSizeBits) ||
       BigInt(wordSizeBits) > 100000n)
   )
@@ -207,13 +206,12 @@ function calendarContext(
 }
 
 function boundedOptions(requested: unknown, ceilings: CalculationOptions = {}): CalculationOptions {
-  if (
-    requested !== undefined &&
-    (!requested || typeof requested !== 'object' || Array.isArray(requested))
-  )
+  if (requested !== undefined && (!isObject(requested) || Array.isArray(requested)))
     throw new TypeError('Invalid calculation options.');
+  // SAFETY: absent or a non-array object; boundedLimit and calendarContext check each field.
   const options = requested as Record<string, unknown> | undefined;
   const result: Record<string, number> = {};
+  // SAFETY: LIMIT_DEFAULTS has exactly one key per numeric limit.
   for (const key of Object.keys(LIMIT_DEFAULTS) as NumericLimit[])
     result[key] = boundedLimit(key, options?.[key], ceilings);
   return { ...result, ...calendarContext(options, ceilings) };
@@ -226,23 +224,25 @@ async function readCalculationRequest(request: Request, configuration: Calculati
     configuration.maxRequestBytes ??
       defaultBodyLimit(configuration.limits?.maxCells, REQUEST_BYTES_PER_CELL),
   );
-  if (!value || typeof value !== 'object') throw new TypeError('Invalid calculation request.');
+  if (!isObject(value)) throw new TypeError('Invalid calculation request.');
+  // SAFETY: an object whose version, id and options are checked below; the workbook is
+  // validated before calculation.
   const body = value as CalculationRequest;
-  if (body.schemaVersion !== 1 || typeof body.requestId !== 'string' || body.requestId.length > 128)
+  if (body.schemaVersion !== 1 || !isString(body.requestId) || body.requestId.length > 128)
     throw new TypeError('Invalid calculation request version or id.');
   const options = boundedOptions(body.options, configuration.limits);
   return { requestId: body.requestId, workbook: body.workbook, options };
 }
 
-function refusal(error: unknown): Response {
-  if (!(error instanceof RangeError))
+function refusal(cause: unknown): Response {
+  if (!(cause instanceof RangeError))
     return Response.json({ error: 'Invalid calculation request.' }, { status: 400 });
   // Say which limit was hit: the request's byte size, or a workbook or calculation limit.
   return Response.json(
     {
       error: 'Calculation request exceeds a configured limit.',
-      limit: error instanceof BodyTooLargeError ? 'requestBytes' : 'workbook',
-      detail: error.message,
+      limit: cause instanceof BodyTooLargeError ? 'requestBytes' : 'workbook',
+      detail: cause.message,
     },
     { status: 413 },
   );

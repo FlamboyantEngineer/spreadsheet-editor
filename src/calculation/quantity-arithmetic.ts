@@ -5,6 +5,7 @@ import {
   dimensionOf,
   keepProvenance,
   kindsFromPowers,
+  mapDimension,
   nonSIKindPowers,
   raw,
   same,
@@ -101,7 +102,7 @@ const product =
   (a: NumericValue, b: NumericValue): NumericValue => {
     const kept = scalar(b) ? a : scalar(a) ? b : undefined;
     return attach(math.multiply(raw(a), raw(b)), {
-      dimension: dimensionOf(a).map((n, i) => n + dimensionOf(b)[i]) as unknown as Dimension,
+      dimension: mapDimension(dimensionOf(a), (n, i) => n + dimensionOf(b)[i]),
       quantityKind: kept ? kept.quantityKind : combineKinds(a, b),
       temperature: kept ? temp(kept) : undefined,
       provenance: mergeNumericProvenance(a, b),
@@ -112,7 +113,7 @@ const quotient =
   (math: Arithmetic) =>
   (a: NumericValue, b: NumericValue): NumericValue =>
     attach(math.divide(raw(a), raw(b)), {
-      dimension: dimensionOf(a).map((n, i) => n - dimensionOf(b)[i]) as unknown as Dimension,
+      dimension: mapDimension(dimensionOf(a), (n, i) => n - dimensionOf(b)[i]),
       quantityKind: scalar(b) ? a.quantityKind : combineKinds(a, b, true),
       temperature: scalar(b) ? temp(a) : undefined,
       provenance: mergeNumericProvenance(a, b),
@@ -129,11 +130,11 @@ const powerOf =
   (math: Arithmetic) =>
   (a: NumericValue, b: NumericValue): NumericValue => {
     dimensionless(b);
-    const dimension = dimensionOf(a).map((n) => {
+    const dimension = mapDimension(dimensionOf(a), (n) => {
       const exponent = scaledPower(n, b);
       if (Math.abs(exponent) > 32) throw new CalculationError('#LIMIT!');
       return exponent;
-    }) as unknown as Dimension;
+    });
     const result = math.power(raw(a), raw(b)),
       unit = b.numerator === b.denominator;
     const kinds = () =>
@@ -159,7 +160,7 @@ const squareRoot =
       return [kind, power / 2];
     });
     return attach(result, {
-      dimension: dimensionOf(a).map((n) => n / 2) as unknown as Dimension,
+      dimension: mapDimension(dimensionOf(a), (n) => n / 2),
       quantityKind: kindsFromPowers(Object.fromEntries(kinds)),
       provenance: mergeNumericProvenance(a),
     });

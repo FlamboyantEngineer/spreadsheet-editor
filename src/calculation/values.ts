@@ -1,3 +1,4 @@
+import { isBoolean, isNumber, isObject, isString } from '../model/decoding.js';
 import { integerDigitCount } from './integer-digits.js';
 import type { Dimension } from './quantity-core.js';
 /**
@@ -39,10 +40,10 @@ export interface ErrorValue {
 export type CellValue = NumericValue | ErrorValue | string | boolean | null;
 
 export function isNumeric(value: CellValue): value is NumericValue {
-  return typeof value === 'object' && value !== null && value.kind === 'number';
+  return isObject(value) && value.kind === 'number';
 }
 export function isError(value: CellValue): value is ErrorValue {
-  return typeof value === 'object' && value !== null && value.kind === 'error';
+  return isObject(value) && value.kind === 'error';
 }
 
 export class CalculationError extends Error {
@@ -67,19 +68,19 @@ export function assertJsonValue(
   let bytes = 0;
   function visit(item: unknown, depth: number) {
     if (depth > 32) throw new TypeError('Host JSON exceeds maximum depth 32.');
-    if (item === null || typeof item === 'boolean') {
+    if (item === null || isBoolean(item)) {
       bytes += 5;
       return;
     }
-    if (typeof item === 'number' && Number.isFinite(item)) {
+    if (isNumber(item) && Number.isFinite(item)) {
       bytes += 24;
       return;
     }
-    if (typeof item === 'string') {
+    if (isString(item)) {
       bytes += new TextEncoder().encode(JSON.stringify(item)).length;
       return;
     }
-    if (!item || typeof item !== 'object' || seen.has(item))
+    if (!isObject(item) || seen.has(item))
       throw new TypeError('Host context must be finite acyclic JSON.');
     const prototype = Object.getPrototypeOf(item);
     if (!Array.isArray(item) && prototype !== Object.prototype && prototype !== null)
@@ -97,17 +98,17 @@ export function assertJsonValue(
   if (bytes > maxBytes) throw new RangeError('Host JSON exceeds the byte limit.');
 }
 
-const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
-  Boolean(value) &&
-  typeof value === 'object' &&
-  !Array.isArray(value) &&
-  [Object.prototype, null].includes(Object.getPrototypeOf(value) as object | null);
+const isPlainRecord = (value: unknown): value is Record<string, unknown> => {
+  if (!isObject(value) || Array.isArray(value)) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+};
 
 function validMagnitude(cell: NumericValue, maxDigits: number): boolean {
   return (
     cell.kind === 'number' &&
-    typeof cell.numerator === 'string' &&
-    typeof cell.denominator === 'string' &&
+    isString(cell.numerator) &&
+    isString(cell.denominator) &&
     integerDigitCount(cell.numerator) <= maxDigits &&
     cell.denominator.length <= maxDigits &&
     /^-?(?:0|[1-9]\d*)$/.test(cell.numerator) &&
@@ -115,7 +116,7 @@ function validMagnitude(cell: NumericValue, maxDigits: number): boolean {
   );
 }
 function validPrecision(cell: NumericValue): boolean {
-  if (typeof cell.approximate !== 'boolean') return false;
+  if (!isBoolean(cell.approximate)) return false;
   if (cell.precision === undefined) return !cell.approximate;
   return Number.isInteger(cell.precision) && cell.precision >= 16 && cell.precision <= 1000;
 }
@@ -126,14 +127,14 @@ const validDimension = ({ dimension }: NumericValue) =>
     Array.from(dimension).every((n) => Number.isInteger(n) && Math.abs(n) <= 32));
 const validKind = ({ quantityKind }: NumericValue) =>
   quantityKind === undefined ||
-  (typeof quantityKind === 'string' && Boolean(quantityKind) && quantityKind.length <= 128);
+  (isString(quantityKind) && Boolean(quantityKind) && quantityKind.length <= 128);
 const validTemperature = (cell: NumericValue) =>
   cell.temperature === undefined ||
   (['absolute', 'difference'].includes(cell.temperature) && isPureTemperature(cell));
 const validRevision = ([key, revision]: [string, unknown]) =>
   Boolean(key) &&
   key.length <= 1024 &&
-  typeof revision === 'string' &&
+  isString(revision) &&
   Boolean(revision) &&
   revision.length <= 1024;
 const validProvenance = ({ provenance }: NumericValue) =>
@@ -147,6 +148,7 @@ export function assertNumericValue(
   maxDigits = 100_000,
 ): asserts value is NumericValue {
   if (!isPlainRecord(value)) throw new TypeError('Invalid numeric value.');
+  // SAFETY: a plain record whose numeric fields the checks below each validate before use.
   const cell = value as unknown as NumericValue;
   if (
     !validMagnitude(cell, maxDigits) ||
@@ -182,6 +184,7 @@ export function mergeNumericProvenance(
   for (const value of values) {
     if (!value.provenance) continue;
     for (const [key, revision] of Object.entries(value.provenance)) {
+      // SAFETY: a prototype-free object, so revision keys never meet inherited members.
       provenance ??= Object.create(null) as Record<string, string>;
       if (Object.hasOwn(provenance, key) && provenance[key] !== revision)
         throw new CalculationError('#VALUE!');

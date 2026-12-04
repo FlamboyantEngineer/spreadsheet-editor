@@ -1,9 +1,11 @@
+import { isString } from '../model/decoding.js';
 import {
   canonicalDimension,
   type Definition,
   definitions,
   type Dimension,
   kindsFromPowers,
+  mapDimension,
   none,
   nonSIKindPowers,
 } from './quantity-core.js';
@@ -65,7 +67,7 @@ function barePrefix(token: string, math: Arithmetic): ResolvedUnit {
 
 function wordSize(options: NumericOptions): string {
   const bits = options.wordSizeBits;
-  if (typeof bits !== 'string' || !/^[1-9]\d{0,5}$/.test(bits) || BigInt(bits) > 100000n)
+  if (!isString(bits) || !/^[1-9]\d{0,5}$/.test(bits) || BigInt(bits) > 100000n)
     throw new CalculationError('#VALUE!');
   return bits;
 }
@@ -121,7 +123,7 @@ const compoundTerms = (unit: string) =>
     .split(/([*/])/);
 
 export function resolveUnit(unit: string, options: NumericOptions = {}): ResolvedUnit {
-  if (typeof unit !== 'string' || !unit || unit.length > 256) throw new CalculationError('#VALUE!');
+  if (!isString(unit) || !unit || unit.length > 256) throw new CalculationError('#VALUE!');
   if (definitions[unit]) return atom(unit, options);
   const single = UNIT_TERM.exec(unit);
   if (single && Number(single[2] ?? 1) === 1)
@@ -134,9 +136,10 @@ export function resolveUnit(unit: string, options: NumericOptions = {}): Resolve
   for (let i = 0; i < tokens.length; i += 2) {
     const term = unitTerm(tokens[i], tokens[i - 1] === '/' ? -1 : 1, options),
       { quantityKind } = term.unit;
-    dimension = dimension.map(
+    dimension = mapDimension(
+      dimension,
       (n, index) => n + term.unit.dimension[index] * term.exponent,
-    ) as unknown as Dimension;
+    );
     if (dimension.some((n) => Math.abs(n) > 32)) throw new CalculationError('#LIMIT!');
     factor = math.multiply(factor, math.power(term.unit.factor, math.parse(String(term.exponent))));
     for (const [kind, power] of Object.entries(nonSIKindPowers(quantityKind)))

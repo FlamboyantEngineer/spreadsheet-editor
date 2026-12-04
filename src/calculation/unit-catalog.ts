@@ -1,5 +1,6 @@
 // Unit catalog derived from platform-sdk at 43f4f64773c9eca230aabc390ea7b03be3c290da.
 // See NOTICE.md for source attribution. Numeric conversion strings are intentionally retained.
+import { isString } from '../model/decoding.js';
 import { requireDefined } from '../model/require-defined.js';
 import { BASE_CATEGORIES } from './unit-categories-base.js';
 import { DERIVED_CATEGORIES } from './unit-categories-derived.js';
@@ -11,7 +12,7 @@ export type { UnitConversionDefinition } from './unit-definition.js';
 /** A prefix whose display symbol is the last of its input spellings. */
 const prefix =
   (base: 2 | 10) => (name: string, symbol: string | readonly string[], exponent: number) => {
-    const input = typeof symbol === 'string' ? [symbol] : symbol;
+    const input = isString(symbol) ? [symbol] : symbol;
     return freezePrefix({
       name,
       input,

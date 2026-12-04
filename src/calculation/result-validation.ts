@@ -1,3 +1,4 @@
+import { isBoolean, isObject, isString } from '../model/decoding.js';
 import type { Workbook } from '../model/workbook.js';
 import { calculationCellKey, parseCalculationCellKey } from './calculation-cell-key.js';
 import { CAPTURE_LIMITS, isFormula } from './cell-evaluation.js';
@@ -17,10 +18,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 function validateCell(value: CellValue): void {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return;
-  if (!value || typeof value !== 'object') throw new TypeError('Invalid calculated cell.');
-  if (value.kind === 'error' && (FORMULA_ERROR_CODES as readonly string[]).includes(value.code))
-    return;
+  if (value === null || isString(value) || isBoolean(value)) return;
+  if (!isObject(value)) throw new TypeError('Invalid calculated cell.');
+  if (value.kind === 'error' && FORMULA_ERROR_CODES.some((code) => code === value.code)) return;
   assertNumericValue(value);
 }
 
@@ -51,9 +51,9 @@ function assertOperand(operand: CalculationContext['operands'][string]): void {
   if (
     !operand ||
     typeof operand !== 'object' ||
-    typeof operand.formula !== 'string' ||
+    !isString(operand.formula) ||
     operand.formula.length > CAPTURE_LIMITS.formulaLength ||
-    typeof operand.name !== 'string' ||
+    !isString(operand.name) ||
     operand.name.length > CAPTURE_LIMITS.nameLength
   )
     throw new TypeError('Invalid captured operand.');
@@ -90,7 +90,7 @@ function assertExtents(
     if (
       !Array.isArray(list) ||
       list.length > 200 ||
-      list.some((sheet) => typeof sheet !== 'string' || !sheets.has(sheet))
+      list.some((sheet) => !isString(sheet) || !sheets.has(sheet))
     )
       throw new TypeError('Invalid extent dependency.');
   }
@@ -138,7 +138,8 @@ export function assertCalculationResult(
   value: unknown,
   workbook: Workbook,
 ): asserts value is CalculationResult {
-  if (!value || typeof value !== 'object') throw new TypeError('Invalid calculation response.');
+  if (!isObject(value)) throw new TypeError('Invalid calculation response.');
+  // SAFETY: an object whose worksheets, context and dependencies the checks below validate.
   const result = value as CalculationResult;
   assertWorksheets(result, workbook);
   if (result.context !== undefined) assertContext(result.context);
