@@ -1,4 +1,4 @@
-import { isString } from '../model/decoding.js';
+import { isObject, isString } from '../model/decoding.js';
 import { worksheetCalculationExtent } from '../model/extent.js';
 import { type FormulaNode, parseFormula } from '../model/formula-parser.js';
 import {
@@ -57,8 +57,15 @@ interface RangeState {
  * Thrown when a formula reads a formula cell that is not calculated yet; `ensureCell` calculates
  * that cell and resumes. Not an `Error`, so throwing it captures no stack.
  */
-class NeedCell {
-  constructor(readonly cell: CellPosition) {}
+/** Thrown to evaluate a dependency first; marked so that no thrown value from elsewhere matches. */
+const NEED_CELL = Symbol('need cell');
+interface NeedCell {
+  readonly [NEED_CELL]: true;
+  readonly cell: CellPosition;
+}
+
+function isNeedCell<T>(value: T): value is T & NeedCell {
+  return isObject(value) && NEED_CELL in value;
 }
 
 const outOfGrid = ({ x, y }: CellPosition) =>
@@ -181,7 +188,7 @@ export class WorkbookEvaluation implements CellContext {
     // A value cell reads nothing, so it is calculated in place instead of suspending the reader.
     if (!isFormula(this.cellInput(target))) return this.evaluateCell(target, 0);
     // eslint-disable-next-line @typescript-eslint/only-throw-error -- a suspension signal, not a failure: an Error would capture a stack on every suspended read
-    throw new NeedCell(target);
+    throw { [NEED_CELL]: true, cell: target } satisfies NeedCell;
   }
 
   /** Calculates a cell, first calculating every formula cell it reads, without recursion. */
@@ -208,7 +215,7 @@ export class WorkbookEvaluation implements CellContext {
         if (current.cyclic) this.cache.set(current.key, errorValue('#CYCLE!'));
         this.releaseCell(current.key);
       } catch (error) {
-        if (!(error instanceof NeedCell)) throw error;
+        if (!isNeedCell(error)) throw error;
         this.stack.push(error.cell);
       }
     }
@@ -231,7 +238,7 @@ export class WorkbookEvaluation implements CellContext {
       const literalText = isString(input) && input.startsWith("'") && isString(value);
       result = literalText ? value : withUnitFormat(this, cell, value);
     } catch (error) {
-      if (error instanceof NeedCell) throw error;
+      if (isNeedCell(error)) throw error;
       result = errorValueOf(error);
     }
     if (this.readBudgets.get(key)?.exhausted || this.operations > this.maxOperations)
@@ -242,8 +249,8 @@ export class WorkbookEvaluation implements CellContext {
 
   evaluate(node: FormulaNode, frame: Frame): Value {
     const memo = memoFor(this.cellMemos, keyFor(frame));
-    // SAFETY: has() just found the node, and a memo stores only evaluated values.
-    if (memo.has(node)) return memo.get(node) as Value;
+    const cached = memo.get(node);
+    if (cached !== undefined) return cached;
     const value = evaluateNode(this, node, frame);
     memo.set(node, value);
     return value;

@@ -120,7 +120,7 @@ function runChild(
     });
     child.on('error', (failure) => finish(failure));
     child.stdin.on('error', (failure) => {
-      if ((failure as NodeJS.ErrnoException).code !== 'EPIPE') finish(failure);
+      if (!('code' in failure) || failure.code !== 'EPIPE') finish(failure);
     });
     child.on('close', (code) => {
       if (settled) return;

@@ -156,8 +156,10 @@ it('SE-XLSX-1.1: resolves theme tints and indexed colors to authored hex styles'
   const document = new ExcelJS.Workbook(),
     sheet = document.addWorksheet('Colors');
   sheet.getCell('A1').value = 1;
+  // SAFETY: ExcelJS writes `indexed` and `tint` colors; its typings name only `argb` and `theme`.
   sheet.getCell('A1').font = { color: { theme: 4, tint: 0.5 } as Partial<ExcelJS.Color> };
   sheet.getCell('A2').value = 2;
+  // SAFETY: ExcelJS writes `indexed` and `tint` colors; its typings name only `argb` and `theme`.
   sheet.getCell('A2').font = { color: { indexed: 10 } as Partial<ExcelJS.Color> };
   const converted = await convertXlsx(new Uint8Array(await document.xlsx.writeBuffer()));
   expect(requireDefined(converted.workbook.worksheets[0].style).A1).toMatch(/color: #[0-9a-f]{6}/);

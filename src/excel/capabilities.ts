@@ -6,21 +6,32 @@ const MAX_FUNCTIONS = 128;
 const MAX_ALIASES = 16;
 const NAME = /^[A-Za-z_][A-Za-z0-9_.]{0,127}$/;
 /** A plain data object: not an array, a class instance or a value from another realm's prototype. */
-function isPlainObject<T>(value: T): value is NonNullable<T> {
+function isPlainObject(value: unknown): value is object {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
   const prototype: unknown = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
+}
+
+function isList(value: unknown): value is readonly unknown[] {
+  return Array.isArray(value);
+}
+
+const CAPTURED_TEXT = ['plain', 'html-to-text'] as const;
+const DESCRIPTOR_KEYS = ['name', 'aliases', 'capturedText'] as const;
+
+function isCapturedText(value: unknown): value is NonNullable<ExcelHostFunction['capturedText']> {
+  return CAPTURED_TEXT.some((known) => known === value);
 }
 
 /** Capabilities cross a process boundary as data; callbacks and implicit host catalogs are forbidden. */
 export function validateFormulaCapabilities(value: unknown): ExcelFormulaCapabilities {
   if (value === undefined) return { hostFunctions: [] };
   if (!isPlainObject(value)) throw new TypeError('Excel formula capabilities must be an object.');
-  const candidate = value as ExcelFormulaCapabilities;
+  const listed = 'hostFunctions' in value ? value.hostFunctions : undefined;
   if (
-    Object.keys(candidate).some((key) => key !== 'hostFunctions') ||
-    !Array.isArray(candidate.hostFunctions) ||
-    candidate.hostFunctions.length > MAX_FUNCTIONS
+    Object.keys(value).some((key) => key !== 'hostFunctions') ||
+    !isList(listed) ||
+    listed.length > MAX_FUNCTIONS
   )
     throw new TypeError('Excel formula capabilities need at most 128 host functions.');
   const names = new Set<string>();
@@ -34,20 +45,24 @@ export function validateFormulaCapabilities(value: unknown): ExcelFormulaCapabil
     names.add(normalized);
     return normalized;
   };
-  const hostFunctions = candidate.hostFunctions.map((entry): ExcelHostFunction => {
+  const hostFunctions = listed.map((entry): ExcelHostFunction => {
     if (
       !isPlainObject(entry) ||
-      Object.keys(entry).some((key) => !['name', 'aliases', 'capturedText'].includes(key)) ||
-      (entry.aliases !== undefined &&
-        (!Array.isArray(entry.aliases) || entry.aliases.length > MAX_ALIASES)) ||
-      (entry.capturedText !== undefined && !['plain', 'html-to-text'].includes(entry.capturedText))
+      Object.keys(entry).some((key) => !DESCRIPTOR_KEYS.some((known) => known === key))
+    )
+      throw new TypeError('Invalid Excel host function descriptor.');
+    const aliases = 'aliases' in entry ? entry.aliases : undefined;
+    const capturedText = 'capturedText' in entry ? entry.capturedText : undefined;
+    if (
+      (aliases !== undefined && (!isList(aliases) || aliases.length > MAX_ALIASES)) ||
+      (capturedText !== undefined && !isCapturedText(capturedText))
     )
       throw new TypeError('Invalid Excel host function descriptor.');
     const hostFunction: ExcelHostFunction = {
-      name: name(entry.name),
-      capturedText: entry.capturedText ?? 'plain',
+      name: name('name' in entry ? entry.name : undefined),
+      capturedText: capturedText ?? 'plain',
     };
-    if (entry.aliases) hostFunction.aliases = entry.aliases.map(name);
+    if (isList(aliases)) hostFunction.aliases = aliases.map(name);
     return hostFunction;
   });
   return { hostFunctions };

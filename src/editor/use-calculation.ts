@@ -57,12 +57,12 @@ export function useCalculation(
         if (!request.trusted) assertCalculationResult(result, request.workbook);
         setSettled({ request, result, error: null });
       })
-      .catch((error: unknown) => {
+      .catch((cause: unknown) => {
         if (!controller.signal.aborted)
           setSettled({
             request,
             result: null,
-            error: error instanceof Error && error.message ? error.message : 'Calculation failed.',
+            error: cause instanceof Error && cause.message ? cause.message : 'Calculation failed.',
           });
       });
     return () => controller.abort();

@@ -221,7 +221,7 @@ const commandShortcuts = {
 
 export function editorCommandMetadata(id: string): CommandMetadata {
   return {
-    icon: commandIcons[id as keyof typeof commandIcons] ?? SidebarGlyph,
+    icon: ownEntry(commandIcons, id) ?? SidebarGlyph,
     shortcut: ownEntry(commandShortcuts, id),
   };
 }

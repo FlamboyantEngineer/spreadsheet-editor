@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
-import type { Workbook } from '../src/model/workbook.js';
+import { isObject } from '../src/model/decoding.js';
+import { assertWorkbook, type Workbook } from '../src/model/workbook.js';
 
 const source = (page: Page) =>
   page.getByRole('region', { name: 'Spreadsheet editor', exact: true });
@@ -54,8 +55,12 @@ async function snapshot(page: Page): Promise<Workbook> {
   if (!(await payload.isVisible()))
     await preview.getByText('Insertion payload', { exact: true }).click();
   if (previous.length) await expect(payload).not.toHaveText(previous[0]);
-  const capture = JSON.parse(await payload.innerText()) as { workbook: Workbook };
-  return capture.workbook;
+  const capture: unknown = JSON.parse(await payload.innerText());
+  if (!isObject(capture) || !('workbook' in capture))
+    throw new Error('The insertion payload carries no workbook.');
+  const { workbook } = capture;
+  assertWorkbook(workbook);
+  return workbook;
 }
 
 const proposals = (workbook: Workbook) =>

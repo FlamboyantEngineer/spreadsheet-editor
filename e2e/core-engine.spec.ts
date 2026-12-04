@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import { requireDefined } from '../src/model/require-defined.js';
 
+declare global {
+  interface Window {
+    /** Counts frozen-style and class writes during selection, installed by the test below. */
+    coreSelectionWrites?: { styles: number; classes: number };
+  }
+}
+
 test('SE-UI-3.1: delayed initial grid adoption does not interrupt a held toolbar press', async ({
   page,
 }) => {
@@ -152,7 +159,7 @@ test('SE-UI-1.1: selection changes write no frozen styles on an unchanged 26 by 
     const styles = new Set(cells.map((cell) => cell.style));
     const classes = new Set(cells.map((cell) => cell.classList));
     const counter = { styles: 0, classes: 0 };
-    (window as unknown as { coreSelectionWrites: typeof counter }).coreSelectionWrites = counter;
+    window.coreSelectionWrites = counter;
     for (const property of ['left', 'position', 'zIndex']) {
       const descriptor =
         Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype, property) ?? {};
@@ -185,11 +192,7 @@ test('SE-UI-1.1: selection changes write no frozen styles on an unchanged 26 by 
         requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
       }),
   );
-  const writes = await page.evaluate(
-    () =>
-      (window as unknown as { coreSelectionWrites: { styles: number; classes: number } })
-        .coreSelectionWrites,
-  );
+  const writes = await page.evaluate(() => window.coreSelectionWrites);
   expect(writes).toEqual({ styles: 0, classes: 0 });
   test.info().annotations.push({
     type: 'diagnostic',

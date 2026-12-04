@@ -23,11 +23,11 @@ function capturing({ latest, suppress }: ConfigContext): boolean {
 }
 
 /** Surface a preflight error that interrupted an engine command. */
-function reportCaptureError(current: WorkbookGridProps, error: unknown) {
-  if (current.onError) current.onError(error);
+function reportCaptureError(current: WorkbookGridProps, cause: unknown) {
+  if (current.onError) current.onError(cause);
   else
     current.onBlockedAction?.(
-      error instanceof Error ? error.message : 'The cell changes could not be applied.',
+      cause instanceof Error ? cause.message : 'The cell changes could not be applied.',
     );
 }
 

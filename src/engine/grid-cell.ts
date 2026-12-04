@@ -26,7 +26,7 @@ export function gridCellAt(
   const cell = engine?.records
     ? engine.records[y]?.[x]?.element
     : engine?.getCellFromCoords?.(x, y);
-  return cell?.tagName === 'TD' ? (cell as HTMLTableCellElement) : null;
+  return cell instanceof HTMLTableCellElement && cell.tagName === 'TD' ? cell : null;
 }
 
 /** The physical cell for an authored coordinate. CE aliases every covered record to its merge anchor. */

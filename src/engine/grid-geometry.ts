@@ -186,7 +186,7 @@ export function gridBodyBounds(engine: JSpreadsheetWorksheetInstance, viewport: 
  * that cell when the selection changes, which reads nothing while its row is detached.
  */
 export function placeGridCorner(engine: JSpreadsheetWorksheetInstance) {
-  const last = engine.highlighted?.at(-1)?.element as HTMLElement | undefined,
+  const last = engine.highlighted?.at(-1)?.element,
     corner = engine.corner,
     content = engine.content;
   if (!last?.isConnected || !corner || !content) return;

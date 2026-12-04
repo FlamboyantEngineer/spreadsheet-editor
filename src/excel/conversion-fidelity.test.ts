@@ -137,6 +137,7 @@ it('SE-XLSX-1.1: applies a workbook’s indexed palette and theme names independ
   const book = new ExcelJS.Workbook();
   const sheet = book.addWorksheet('Palette');
   sheet.getCell('A1').value = 'indexed';
+  // SAFETY: ExcelJS writes `indexed` and `tint` colors; its typings name only `argb` and `theme`.
   sheet.getCell('A1').font = { color: { indexed: 0 } as Partial<ExcelJS.Color> };
   sheet.getCell('B1').value = 'theme';
   sheet.getCell('B1').font = { color: { theme: 4 } };

@@ -7,8 +7,8 @@ export const DEFAULT_DRAFT_DELAY = 300;
 /** Autosaves retry an unavailable store, with backoff, for this long. */
 const RETRY_WINDOW = 30_000;
 
-function failure(error: unknown): HostError {
-  return { kind: 'unavailable', message: error instanceof Error ? error.message : undefined };
+function failure(cause: unknown): HostError {
+  return { kind: 'unavailable', message: cause instanceof Error ? cause.message : undefined };
 }
 
 export class HostRequestError extends Error {

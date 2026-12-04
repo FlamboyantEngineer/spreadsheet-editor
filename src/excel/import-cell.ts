@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import { isFormula, isNumericInputText } from '../calculation/cell-evaluation.js';
 import { formatCellValue } from '../calculation/format.js';
 import type { Arithmetic } from '../calculation/rational.js';
-import { isNumber, isObject, isString } from '../model/decoding.js';
+import { isDate, isNumber, isObject, isString } from '../model/decoding.js';
 import { serializeCellStyle } from '../model/editing.js';
 import { DEFAULT_WORKBOOK_LIMITS } from '../model/limits.js';
 import { requireDefined } from '../model/require-defined.js';
@@ -84,7 +84,7 @@ function excelCellValue(
   { location, format, inline }: CellPlace & { inline: boolean },
 ): CellInput {
   const value = cell.value ?? (inline ? '' : null);
-  if (isNumber(value) || value instanceof Date)
+  if (isNumber(value) || isDate(value))
     throw new TypeError(`${location}: numeric cell has no exact XML value.`);
   if (isObject(value)) return literalText(objectValue(context, value, { cell, location }), format);
   if (isString(value)) return literalText(inline ? decodeExcelText(value) : value, format);

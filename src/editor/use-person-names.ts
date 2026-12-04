@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { EditorPerson, IdentityAdapter } from '../host/adapters.js';
+import { isString } from '../model/decoding.js';
 import type { ReviewActor, SpreadsheetComment } from '../model/review.js';
 
 const NO_NAMES: ReadonlyMap<string, string> = new Map();
@@ -49,7 +50,8 @@ export function usePersonNames(
   useEffect(() => {
     if (!identity || !key) return;
     let current = true;
-    const ids = JSON.parse(key) as string[];
+    const parsed: unknown = JSON.parse(key);
+    const ids = Array.isArray(parsed) ? parsed.filter(isString) : [];
     function accept(people: readonly EditorPerson[]) {
       if (!current || !identity) return;
       const resolved = new Map<string, string>();

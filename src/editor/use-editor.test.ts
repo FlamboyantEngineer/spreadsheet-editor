@@ -97,16 +97,16 @@ const firstRowKey = (x: number) => calculationCellKey('sheet-1', x, 0);
 describe('SE-CHROME-1.1: capability and preview boundaries', () => {
   it('clamps reviewers, previews only their proposals, and blocks structural/save/decision commands', async () => {
     const { session, store } = await openSession([['1E-25']]);
-    const { result, rerender } = renderHook(
-      (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
-      {
-        initialProps: {
-          session,
-          identity,
-          capabilities: reviewer,
-        } as SpreadsheetEditorProps,
+    const { result, rerender } = renderHook<
+      ReturnType<typeof useSpreadsheetEditor>,
+      SpreadsheetEditorProps
+    >((props) => useSpreadsheetEditor(props), {
+      initialProps: {
+        session,
+        identity,
+        capabilities: reviewer,
       },
-    );
+    });
     expect(result.current.mode).toBe('review');
     act(() => {
       result.current.proposeCells([['2E-25']], 0, 0);
@@ -475,17 +475,17 @@ describe('SE-SESSION-1.4: saving through the session', () => {
       ok: false,
       error: { kind: 'unavailable', message: 'Save failed' },
     });
-    const { result, rerender } = renderHook(
-      (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
-      {
-        initialProps: {
-          session,
-          versions,
-          workbookId: 'book',
-          presence: peerLock('peer', 'A1'),
-        } as SpreadsheetEditorProps,
+    const { result, rerender } = renderHook<
+      ReturnType<typeof useSpreadsheetEditor>,
+      SpreadsheetEditorProps
+    >((props) => useSpreadsheetEditor(props), {
+      initialProps: {
+        session,
+        versions,
+        workbookId: 'book',
+        presence: peerLock('peer', 'A1'),
       },
-    );
+    });
     act(() => {
       result.current.setDraftValue('1E-25');
     });
@@ -1002,10 +1002,12 @@ it('SE-CHROME-1.1 toggles only strikethrough on each cell of a mixed selection',
 
 it('SE-REVIEW-1.1 keeps a protected draft and its selection when a comment cannot be reached', () => {
   const workbook = createWorkbook([['A', 'B']]);
-  const { result, rerender } = renderHook(
-    (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
-    { initialProps: { defaultValue: workbook, workbookId: 'book' } as SpreadsheetEditorProps },
-  );
+  const { result, rerender } = renderHook<
+    ReturnType<typeof useSpreadsheetEditor>,
+    SpreadsheetEditorProps
+  >((props) => useSpreadsheetEditor(props), {
+    initialProps: { defaultValue: workbook, workbookId: 'book' },
+  });
   act(() => {
     result.current.select({ x1: 1, x2: 1, y1: 0, y2: 0 });
   });
@@ -1028,10 +1030,12 @@ it('SE-REVIEW-1.1 keeps a protected draft and its selection when a comment canno
 
 it('SE-ADAPTERS-4.3 keeps a suggestion pending while a peer edits its target', () => {
   const base = { defaultValue: createWorkbook([['before']]), workbookId: 'book', identity };
-  const { result, rerender } = renderHook(
-    (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
-    { initialProps: { ...base, capabilities: reviewer } as SpreadsheetEditorProps },
-  );
+  const { result, rerender } = renderHook<
+    ReturnType<typeof useSpreadsheetEditor>,
+    SpreadsheetEditorProps
+  >((props) => useSpreadsheetEditor(props), {
+    initialProps: { ...base, capabilities: reviewer },
+  });
   act(() => void result.current.proposeCells([['after']], 0, 0));
   const id = requireDefined(result.current.workbook.suggestions)[0].id;
   rerender({ ...base, presence: peerLock('peer', 'A1') });
@@ -1122,10 +1126,10 @@ it('SE-CHROME-2.1 discards an out-of-bounds saved selection when the host remove
 it('SE-REVIEW-2.1 preserves the original proposal, draft and untouched bulk cells when reviewers overlap', () => {
   const workbook = createWorkbook([['10', '20']]);
   const base = { defaultValue: workbook, mode: 'review' as const, identity };
-  const { result, rerender } = renderHook(
-    (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
-    { initialProps: base as SpreadsheetEditorProps },
-  );
+  const { result, rerender } = renderHook<
+    ReturnType<typeof useSpreadsheetEditor>,
+    SpreadsheetEditorProps
+  >((props) => useSpreadsheetEditor(props), { initialProps: base });
   act(() => void result.current.proposeCells([['12']], 0, 0));
   const original = requireDefined(result.current.workbook.suggestions)[0];
   const accepted = result.current.workbook;
@@ -1156,10 +1160,10 @@ it('SE-REVIEW-2.1 preserves the original proposal, draft and untouched bulk cell
 
 it('SE-REVIEW-2.1 opens the pending suggestion when a comment-only reader chooses Add comment', () => {
   const base = { defaultValue: createWorkbook([['base']]), mode: 'review' as const, identity };
-  const { result, rerender } = renderHook(
-    (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
-    { initialProps: base as SpreadsheetEditorProps },
-  );
+  const { result, rerender } = renderHook<
+    ReturnType<typeof useSpreadsheetEditor>,
+    SpreadsheetEditorProps
+  >((props) => useSpreadsheetEditor(props), { initialProps: base });
   act(() => void result.current.proposeCells([['proposal']], 0, 0));
   const id = requireDefined(result.current.workbook.suggestions)[0].id;
   rerender({

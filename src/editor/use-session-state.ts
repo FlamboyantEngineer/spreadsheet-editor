@@ -44,8 +44,8 @@ export function sessionErrorMessage(status: WorkbookSessionStatus | null): strin
 }
 
 /** The notice for a failed save or flush. */
-export function saveFailure(error: unknown, session: WorkbookSession): string {
+export function saveFailure(cause: unknown, session: WorkbookSession): string {
   if (session.status().phase === 'conflict')
     return 'Someone else saved this workbook after you opened it.';
-  return error instanceof Error ? error.message : 'Could not save the workbook.';
+  return cause instanceof Error ? cause.message : 'Could not save the workbook.';
 }

@@ -204,17 +204,17 @@ describe('SE-HOST-1.1 and SE-HOST-2.1: accepted transactions and session lifecyc
       status: 'ready' as const,
       result: calculateWorkbook(workbook),
     };
-    const { result, rerender } = renderHook(
-      (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
-      {
-        initialProps: {
-          defaultValue: workbook,
-          defaultMode: 'review',
-          identity: reviewerIdentity,
-          calculation: { mode: 'external', snapshot: accepted },
-        } as SpreadsheetEditorProps,
+    const { result, rerender } = renderHook<
+      ReturnType<typeof useSpreadsheetEditor>,
+      SpreadsheetEditorProps
+    >((props) => useSpreadsheetEditor(props), {
+      initialProps: {
+        defaultValue: workbook,
+        defaultMode: 'review',
+        identity: reviewerIdentity,
+        calculation: { mode: 'external', snapshot: accepted },
       },
-    );
+    });
     act(() => {
       result.current.proposeCells([['7']], 0, 0);
     });
@@ -405,17 +405,17 @@ describe('SE-HOST-1.1 and SE-HOST-2.1: accepted transactions and session lifecyc
     const editorRef = createRef<SpreadsheetEditorHandle>(),
       undo = vi.fn(),
       onChange = vi.fn();
-    const { result, rerender } = renderHook(
-      (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
-      {
-        initialProps: {
-          value: createWorkbook([['a']]),
-          editorRef,
-          undo: { canUndo: true, canRedo: false, undo, redo: vi.fn() },
-          onChange,
-        } as SpreadsheetEditorProps,
+    const { result, rerender } = renderHook<
+      ReturnType<typeof useSpreadsheetEditor>,
+      SpreadsheetEditorProps
+    >((props) => useSpreadsheetEditor(props), {
+      initialProps: {
+        value: createWorkbook([['a']]),
+        editorRef,
+        undo: { canUndo: true, canRedo: false, undo, redo: vi.fn() },
+        onChange,
       },
-    );
+    });
     const remote = copyWorkbook(result.current.workbook);
     remote.worksheets[0].data[0][0] = 'peer';
     rerender({
@@ -526,16 +526,16 @@ describe('SE-HOST-3.1 and SE-HOST-4.1: authoritative values, drafts and result s
       status: 'ready' as const,
       result: calculateWorkbook(workbook, {}, { now: () => new Date('1900-01-01T00:00:00Z') }),
     };
-    const { result, rerender } = renderHook(
-      (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
-      {
-        initialProps: {
-          value: workbook,
-          calculation: { mode: 'external', snapshot },
-          onChange,
-        } as SpreadsheetEditorProps,
+    const { result, rerender } = renderHook<
+      ReturnType<typeof useSpreadsheetEditor>,
+      SpreadsheetEditorProps
+    >((props) => useSpreadsheetEditor(props), {
+      initialProps: {
+        value: workbook,
+        calculation: { mode: 'external', snapshot },
+        onChange,
       },
-    );
+    });
     expect(requireDefined(result.current.output)[0][0]).toMatchObject({ numerator: '1' });
     const next = structuredClone(snapshot);
     next.revision = 4;
@@ -712,16 +712,16 @@ describe('SE-ADAPTERS-4.3: the editor shares presence through the adapter', () =
 
 describe('SE-ADAPTERS-2.3: the editor takes identity and capabilities', () => {
   it('attributes the reader from identity and offers at most what the capabilities allow', () => {
-    const { result, rerender } = renderHook(
-      (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
-      {
-        initialProps: {
-          defaultValue: createWorkbook([['1']]),
-          identity: reviewerIdentity,
-          capabilities: { ...FULL_CAPABILITIES, decide: false },
-        } as SpreadsheetEditorProps,
+    const { result, rerender } = renderHook<
+      ReturnType<typeof useSpreadsheetEditor>,
+      SpreadsheetEditorProps
+    >((props) => useSpreadsheetEditor(props), {
+      initialProps: {
+        defaultValue: createWorkbook([['1']]),
+        identity: reviewerIdentity,
+        capabilities: { ...FULL_CAPABILITIES, decide: false },
       },
-    );
+    });
     expect(result.current.actor).toEqual({ id: 'reviewer', name: 'Reviewer' });
     expect(result.current.mode).toBe('author');
     expect(result.current.canEdit).toBe(true);

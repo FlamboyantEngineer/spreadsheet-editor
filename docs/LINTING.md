@@ -36,6 +36,7 @@ Test checks: `vitest/expect-expect` (helpers named `expect*` and `roundtrip` cou
 ### Adjusted preset rules
 
 - `unicorn/catch-error-name` also accepts `cause`. A promise's rejection callback takes `(cause: unknown)`, because `typescript/use-unknown-in-catch-callback-variable` wants the `unknown` annotation and `anti-slop/no-unknown-parameters` accepts an `unknown` parameter only under that name. Catch clauses still use `error`.
+- `@nkzw/no-instanceof` applies only where data crosses a realm or process: `src/model`, `src/calculation`, `src/excel`, `src/host`, `src/document` and the scripts. Values there arrive from the Excel child process, workers, structured clones and host callbacks, where `instanceof` fails for another realm's objects; use a type predicate instead, such as `isDate` in `src/model/decoding.ts` or a marked value like the calculation's `NeedCell`. The grid engine, editor chrome, labs and browser tests (`src/engine`, `src/editor`, `labs`, `e2e`) ask whether a value is an element, event or error of their own page, which `instanceof` answers correctly, so the rule is off there.
 
 ### Preset rules that stay off
 

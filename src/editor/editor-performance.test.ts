@@ -26,7 +26,7 @@ async function measure(rows: number, columns: number) {
   const { result } = renderHook(
     (props: SpreadsheetEditorProps) => useSpreadsheetEditor(props),
     // A host's inline calculation prop is a new object on every render.
-    { initialProps: { defaultValue: workbookOf(rows, columns) } as SpreadsheetEditorProps },
+    { initialProps: { defaultValue: workbookOf(rows, columns) } },
   );
   const ready = () =>
     waitFor(() => expect(result.current.calculation.status).toBe('ready'), {

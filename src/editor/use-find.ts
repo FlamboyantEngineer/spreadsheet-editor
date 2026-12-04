@@ -154,8 +154,7 @@ export function replaceMatches(
 /** The cells `targets` write, by worksheet id. */
 export function matchTargets(targets: readonly FindMatch[]): CellTargets {
   return targets.reduce<CellTargets>((cells, match) => {
-    const list = (cells.get(match.sheetId) as string[] | undefined) ?? [];
-    list.push(formatSpreadsheetAddress(match.x, match.y));
+    const list = [...(cells.get(match.sheetId) ?? []), formatSpreadsheetAddress(match.x, match.y)];
     return cells.set(match.sheetId, list);
   }, new Map());
 }

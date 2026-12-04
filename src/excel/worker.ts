@@ -41,8 +41,8 @@ process.stdin.on('end', () => {
     }
   };
   task()
-    .catch((error: unknown) => {
-      process.stderr.write(error instanceof Error ? error.message : 'Excel processing failed.');
+    .catch((cause: unknown) => {
+      process.stderr.write(cause instanceof Error ? cause.message : 'Excel processing failed.');
       process.exitCode = 1;
     })
     .finally(() => clearInterval(memory));

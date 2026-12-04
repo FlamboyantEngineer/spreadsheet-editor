@@ -186,7 +186,7 @@ function hostFileItems({ e, item, structureBlocked }: MenuContext): MenuEntry[] 
       : []),
     ...(e.props.onInsert
       ? [
-          { id: 'insert-separator', type: 'separator' } as MenuEntry,
+          { id: 'insert-separator', type: 'separator' } satisfies MenuEntry,
           item('insert-table', 'Insert as document table', {
             action: () => e.insert('table'),
             isDisabled: e.calculation.pending || !!e.calculation.error,

@@ -102,7 +102,8 @@ function action(items: MenuEntry[], id: string) {
 }
 
 function buttonText(button: Element) {
-  const copy = button.cloneNode(true) as Element;
+  const copy = button.cloneNode(true);
+  if (!(copy instanceof Element)) throw new TypeError('A cloned element is an element.');
   copy.querySelectorAll('[hidden]').forEach((description) => description.remove());
   return copy.textContent;
 }

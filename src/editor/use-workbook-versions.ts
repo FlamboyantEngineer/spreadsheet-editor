@@ -46,9 +46,9 @@ export function useWorkbookVersions(
           controller.signal.throwIfAborted();
           return store.list(workbookId, controller.signal);
         })
-        .catch((error: unknown) => ({
+        .catch((cause: unknown) => ({
           ok: false as const,
-          error: { message: error instanceof Error ? error.message : 'Could not list versions.' },
+          error: { message: cause instanceof Error ? cause.message : 'Could not list versions.' },
         }))
         .then((result) => {
           if (controller.signal.aborted) return;
