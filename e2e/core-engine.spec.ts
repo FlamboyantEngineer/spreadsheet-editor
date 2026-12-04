@@ -30,9 +30,9 @@ test('SE-UI-3.1: delayed initial grid adoption does not interrupt a held toolbar
   await expect(editor.locator('[data-jspreadsheet-host]')).toBeAttached();
   await page.evaluate(
     () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
   );
   await expect(add).toBeFocused();
   const mountedBox = requireDefined(await add.boundingBox());
@@ -143,9 +143,9 @@ test('SE-UI-1.1: selection changes write no frozen styles on an unchanged 26 by 
   await editor.locator('td[data-x="0"][data-y="0"]').first().click();
   await page.evaluate(
     () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
   );
   await editor.evaluate((element) => {
     const cells = Array.from(element.querySelectorAll<HTMLElement>('.se-editor__engine td'));
@@ -170,6 +170,7 @@ test('SE-UI-1.1: selection changes write no frozen styles on an unchanged 26 by 
         configurable: true,
         value(this: DOMTokenList, ...tokens: unknown[]) {
           if (classes.has(this) && tokens[0] === 'jss_freezed') counter.classes++;
+          // oxlint-disable-next-line quality/no-reflect-apply -- forwards the browser's call unchanged
           return Reflect.apply(original, this, tokens);
         },
       });
@@ -180,9 +181,9 @@ test('SE-UI-1.1: selection changes write no frozen styles on an unchanged 26 by 
   await page.keyboard.press('Shift+ArrowDown');
   await page.evaluate(
     () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+      }),
   );
   const writes = await page.evaluate(
     () =>

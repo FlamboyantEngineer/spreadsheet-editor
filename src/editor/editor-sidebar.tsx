@@ -13,7 +13,7 @@ import { HistoryPanel, PropertiesPanel } from './review-panels.js';
 import { SuggestionWorkspace } from './suggestion-discussion.js';
 import type { SpreadsheetEditorController } from './use-editor.js';
 
-const BUILT_IN_PANES = ['properties', 'history', 'comments', 'suggestions'];
+const BUILT_IN_PANES = new Set(['properties', 'history', 'comments', 'suggestions']);
 
 /** Open threads that are not suggestion discussions, and pending suggestions. */
 function reviewCounts({ workbook }: SpreadsheetEditorController) {
@@ -73,7 +73,7 @@ export function EditorSidebar({
           <SuggestionWorkspace editor={e} />
         </DockPanelPane>
         {props.panels
-          ?.filter((panel) => !BUILT_IN_PANES.includes(panel.id))
+          ?.filter((panel) => !BUILT_IN_PANES.has(panel.id))
           .map((panel) => (
             <DockPanelPane key={panel.id} id={panel.id} label={panel.label} icon={InfoGlyph}>
               {panel.content}

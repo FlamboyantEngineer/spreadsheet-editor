@@ -11,6 +11,8 @@ export function subscribe<Args extends unknown[]>(
 /** Deliver to the listeners present at the start unless they have already unsubscribed. */
 export function notifyRegistered<T>(listeners: Set<T>, deliver: (listener: T) => void) {
   let firstFailure: { error: unknown } | undefined;
+  // A snapshot: listeners may unsubscribe others while being notified.
+  // oxlint-disable-next-line unicorn/no-useless-spread -- the copy is the snapshot
   for (const listener of [...listeners]) {
     if (!listeners.has(listener)) continue;
     try {

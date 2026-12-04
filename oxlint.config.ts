@@ -187,6 +187,9 @@ export default defineConfig({
     // Type predicates are where external values are narrowed, so `typeof` stays legal there.
     'anti-slop/no-runtime-typeof': ['error', { allowInTypeGuards: true }],
     'anti-slop/require-safety-comment-for-type-assertion': 'error',
+    // A promise's rejection callback takes `cause: unknown`, the one name no-unknown-parameters
+    // accepts; catch clauses keep `error`.
+    'unicorn/catch-error-name': ['error', { name: 'error', ignore: ['^cause$'] }],
   },
   overrides: [
     {

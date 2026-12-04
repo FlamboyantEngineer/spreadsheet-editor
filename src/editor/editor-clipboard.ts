@@ -200,7 +200,7 @@ function pasteData(core: EditorCore, data: SpreadsheetClipboardData, drafts: Cel
   if (
     !cached ||
     cached.origin !== data.origin ||
-    cached.copy.text.replace(/\r\n/g, '\n') !== data.text.replace(/\r\n/g, '\n')
+    cached.copy.text.replaceAll('\r\n', '\n') !== data.text.replaceAll('\r\n', '\n')
   ) {
     pasteValues(core, parseDelimited(data.text), { ...at, drafts });
     return;

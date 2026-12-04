@@ -251,12 +251,17 @@ it('SE-CALC-3.1: cancels a pending response-body read and rejects with the calle
     fetch: async () => new Response(body),
   });
   const pending = provider.calculate(createWorkbook(), {}, control.signal);
-  const rejection = expect(pending).rejects.toBe(reason);
+  const outcome = pending.then(
+    () => 'resolved',
+    (cause: unknown) => cause,
+  );
   await reading;
   control.abort(reason);
-  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
   if (!cancelled) finish();
-  await rejection;
+  expect(await outcome).toBe(reason);
   expect(cancelled).toBe(true);
 });
 
@@ -290,7 +295,9 @@ it('SE-CALC-3.1: aborts before headers and releases a response that arrives late
       rejected = error;
     });
   control.abort(reason);
-  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
   const beforeHeaders = rejected;
   let cancelled = false;
   const body = new ReadableStream<Uint8Array>({
@@ -303,7 +310,9 @@ it('SE-CALC-3.1: aborts before headers and releases a response that arrives late
   });
   respond(new Response(body));
   await request;
-  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
   expect(beforeHeaders).toBe(reason);
   expect(cancelled).toBe(true);
 });

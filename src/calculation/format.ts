@@ -10,7 +10,7 @@ export interface DisplayOptions {
 
 function plainText(value: Exclude<CellValue, NumericValue>): string {
   if (isError(value)) return value.code;
-  if (value == null) return '';
+  if (value === null || value === undefined) return '';
   if (typeof value === 'boolean') return value ? 'TRUE' : 'FALSE';
   return value;
 }

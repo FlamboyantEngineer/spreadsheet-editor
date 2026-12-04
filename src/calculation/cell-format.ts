@@ -70,7 +70,7 @@ function localDigits(
   const digits = Array.from({ length: 10 }, (_, n) =>
     new Intl.NumberFormat(locale, { useGrouping: false }).format(n),
   );
-  const local = (value: string) => [...value].map((d) => digits[Number(d)]).join('');
+  const local = (value: string) => Array.from(value, (d) => digits[Number(d)]).join('');
   const integerText = new Intl.NumberFormat(locale, {
     useGrouping: options.useGrouping,
     maximumFractionDigits: 0,

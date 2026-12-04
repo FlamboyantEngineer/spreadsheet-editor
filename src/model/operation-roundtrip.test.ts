@@ -290,8 +290,10 @@ describe('SE-HOST-5.1: transaction conflicts and bulk structure', () => {
 
   it('rejects worksheet deletions that miss newer references and preserves unrelated edits', () => {
     const baseline = createWorkbook([['old', 'old']]);
-    baseline.worksheets.push({ id: 'data', name: 'Sales Data', data: [['7']] });
-    baseline.worksheets.push({ id: 'notes', name: 'Notes', data: [['3']] });
+    baseline.worksheets.push(
+      { id: 'data', name: 'Sales Data', data: [['7']] },
+      { id: 'notes', name: 'Notes', data: [['3']] },
+    );
     const deleted = deleteWorksheet(baseline, 'data');
     const transaction = {
       baseline,
@@ -424,6 +426,7 @@ it.each(['row', 'column'] as const)(
       { proposed, operation: { sheetId, change }, summary: 'Append' },
       stamp('s'),
     );
+    // oxlint-disable-next-line unicorn/prefer-structured-clone -- a JSON round trip, as storage and transport do
     const saved = JSON.parse(JSON.stringify(review));
     const decision = decideSuggestionWithOperations(
       saved,

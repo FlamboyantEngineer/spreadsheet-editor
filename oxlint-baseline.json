@@ -3,9 +3,7 @@
   "findings": {
     "e2e/core-engine.spec.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(no-promise-executor-return)": 3,
       "quality(no-chained-type-assertions)": 2,
-      "quality(no-reflect-apply)": 1,
       "typescript(no-unsafe-return)": 1,
       "typescript(no-unsafe-type-assertion)": 2
     },
@@ -31,12 +29,8 @@
     },
     "e2e/selection-rendering.spec.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(no-promise-executor-return)": 2,
       "quality(no-chained-type-assertions)": 2,
       "typescript(no-unsafe-type-assertion)": 2
-    },
-    "e2e/visual-upgrade.spec.ts": {
-      "unicorn(prefer-number-properties)": 1
     },
     "labs/src/editor-demos.tsx": {
       "typescript(unbound-method)": 1
@@ -49,13 +43,6 @@
       "typescript(no-unsafe-assignment)": 1,
       "typescript(no-unsafe-member-access)": 3,
       "typescript(no-unsafe-type-assertion)": 2
-    },
-    "labs/src/host-lab.tsx": {
-      "unicorn(catch-error-name)": 1,
-      "unicorn(prefer-single-call)": 1
-    },
-    "scripts/build-labs.mjs": {
-      "unicorn(prefer-import-meta-properties)": 1
     },
     "scripts/check-package.mjs": {
       "anti-slop(no-runtime-typeof)": 4
@@ -76,8 +63,7 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "quality(no-known-value-widening)": 1,
       "typescript(no-unsafe-type-assertion)": 2,
-      "typescript(unbound-method)": 2,
-      "unicorn(prefer-string-replace-all)": 2
+      "typescript(unbound-method)": 2
     },
     "src/calculation/calculation-cell-key.ts": {
       "anti-slop(no-runtime-typeof)": 2,
@@ -105,7 +91,6 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 7,
       "quality(no-chained-type-assertions)": 3,
       "quality(no-conditional-empty-object-spread)": 2,
-      "typescript(no-misused-spread)": 1,
       "typescript(no-unsafe-type-assertion)": 3
     },
     "src/calculation/coercion.ts": {
@@ -117,8 +102,7 @@
     },
     "src/calculation/core-numeric-corpus.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1,
-      "unicorn(prefer-string-replace-all)": 1
+      "typescript(no-unsafe-type-assertion)": 1
     },
     "src/calculation/evaluator.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
@@ -134,13 +118,11 @@
     },
     "src/calculation/extended-lookup.ts": {
       "anti-slop(no-runtime-typeof)": 4,
-      "quality(no-known-value-widening)": 2,
-      "unicorn(prefer-at)": 1
+      "quality(no-known-value-widening)": 2
     },
     "src/calculation/extended-math.ts": {
       "quality(no-conditional-empty-object-spread)": 1,
-      "quality(no-known-value-widening)": 2,
-      "unicorn(prefer-set-has)": 1
+      "quality(no-known-value-widening)": 2
     },
     "src/calculation/extended-statistics.ts": {
       "anti-slop(no-shape-in-symbol-names)": 3,
@@ -148,13 +130,10 @@
     },
     "src/calculation/extended-text.ts": {
       "anti-slop(no-runtime-typeof)": 3,
-      "quality(no-known-value-widening)": 1,
-      "typescript(no-misused-spread)": 1,
-      "unicorn(prefer-string-replace-all)": 1
+      "quality(no-known-value-widening)": 1
     },
     "src/calculation/format.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "eslint(eqeqeq)": 1
+      "anti-slop(no-runtime-typeof)": 1
     },
     "src/calculation/function-call.ts": {
       "anti-slop(no-runtime-typeof)": 1
@@ -162,10 +141,8 @@
     "src/calculation/http.test.ts": {
       "anti-slop(no-unknown-parameters)": 2,
       "anti-slop(require-safety-comment-for-type-assertion)": 7,
-      "eslint(no-promise-executor-return)": 3,
       "typescript(no-unnecessary-type-assertion)": 7,
-      "unicorn(consistent-function-scoping)": 3,
-      "vitest(valid-expect)": 1
+      "unicorn(consistent-function-scoping)": 3
     },
     "src/calculation/http.ts": {
       "anti-slop(no-runtime-typeof)": 8,
@@ -186,14 +163,12 @@
       "quality(no-known-value-widening)": 4,
       "quality(no-unsafe-dictionary-type)": 1,
       "typescript(no-unsafe-type-assertion)": 1,
-      "unicorn(consistent-function-scoping)": 3,
-      "unicorn(prefer-structured-clone)": 1
+      "unicorn(consistent-function-scoping)": 3
     },
     "src/calculation/publication.ts": {
       "anti-slop(no-runtime-typeof)": 6,
       "anti-slop(no-unknown-parameters)": 3,
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "eslint(eqeqeq)": 1,
       "quality(no-unsafe-dictionary-type)": 2,
       "typescript(no-unsafe-argument)": 3,
       "typescript(no-unsafe-type-assertion)": 3
@@ -206,7 +181,6 @@
     },
     "src/calculation/quantity-core.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "quality(no-array-filter-map)": 1,
       "quality(no-chained-type-assertions)": 1,
       "quality(no-conditional-empty-object-spread)": 5,
       "quality(no-known-value-widening)": 5,
@@ -238,23 +212,19 @@
       "unicorn(consistent-function-scoping)": 1
     },
     "src/calculation/text-format.ts": {
-      "quality(no-known-value-widening)": 1,
-      "unicorn(prefer-string-replace-all)": 1
+      "quality(no-known-value-widening)": 1
     },
     "src/calculation/unit-catalog.ts": {
-      "anti-slop(no-runtime-typeof)": 1,
-      "unicorn(prefer-at)": 1
+      "anti-slop(no-runtime-typeof)": 1
     },
     "src/calculation/unit-resolution.ts": {
       "anti-slop(no-runtime-typeof)": 2,
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "quality(no-chained-type-assertions)": 1,
-      "typescript(no-unsafe-type-assertion)": 1,
-      "unicorn(prefer-string-replace-all)": 3
+      "typescript(no-unsafe-type-assertion)": 1
     },
     "src/calculation/units.ts": {
-      "quality(no-conditional-empty-object-spread)": 1,
-      "unicorn(prefer-string-replace-all)": 1
+      "quality(no-conditional-empty-object-spread)": 1
     },
     "src/calculation/values.ts": {
       "anti-slop(no-runtime-typeof)": 9,
@@ -283,13 +253,11 @@
       "anti-slop(no-runtime-typeof)": 2
     },
     "src/document/table-capture.ts": {
-      "quality(no-known-value-widening)": 1,
-      "unicorn(prefer-string-replace-all)": 1
+      "quality(no-known-value-widening)": 1
     },
     "src/editor/clipboard-payload.ts": {
       "anti-slop(no-runtime-typeof)": 3,
-      "quality(no-known-value-widening)": 1,
-      "unicorn(prefer-string-replace-all)": 1
+      "quality(no-known-value-widening)": 1
     },
     "src/editor/comment-thread-card.tsx": {
       "typescript(unbound-method)": 1
@@ -307,9 +275,6 @@
     "src/editor/editor-clipboard.test.tsx": {
       "unicorn(consistent-function-scoping)": 1
     },
-    "src/editor/editor-clipboard.ts": {
-      "unicorn(prefer-string-replace-all)": 2
-    },
     "src/editor/editor-commands.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "quality(no-known-value-widening)": 1,
@@ -325,10 +290,7 @@
     },
     "src/editor/editor-formula-bar.test.tsx": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "eslint(no-promise-executor-return)": 1,
-      "typescript(no-unnecessary-type-assertion)": 2,
-      "unicorn(prefer-string-raw)": 1,
-      "unicorn(prefer-string-replace-all)": 1
+      "typescript(no-unnecessary-type-assertion)": 2
     },
     "src/editor/editor-formula-bar.tsx": {
       "@nkzw(no-instanceof)": 2,
@@ -355,9 +317,6 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
-    "src/editor/editor-sidebar.tsx": {
-      "unicorn(prefer-set-has)": 1
-    },
     "src/editor/editor-toolbar-controls.tsx": {
       "typescript(unbound-method)": 1
     },
@@ -375,8 +334,7 @@
       "@nkzw(no-instanceof)": 1,
       "anti-slop(no-runtime-typeof)": 1,
       "quality(no-conditional-empty-object-spread)": 1,
-      "quality(no-unknown-returns)": 1,
-      "typescript(use-unknown-in-catch-callback-variable)": 1
+      "quality(no-unknown-returns)": 1
     },
     "src/editor/editor-workspace.tsx": {
       "@nkzw(no-instanceof)": 1,
@@ -405,7 +363,6 @@
     },
     "src/editor/review-panels.test.tsx": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "react(button-has-type)": 3,
       "typescript(no-unnecessary-type-assertion)": 2,
       "typescript(no-unsafe-call)": 1
     },
@@ -419,9 +376,6 @@
     "src/editor/text-format-controls.tsx": {
       "typescript(unbound-method)": 2
     },
-    "src/editor/use-calculation.test.ts": {
-      "eslint(no-promise-executor-return)": 2
-    },
     "src/editor/use-calculation.ts": {
       "anti-slop(no-unknown-parameters)": 1
     },
@@ -434,7 +388,6 @@
     "src/editor/use-editor.test.ts": {
       "anti-slop(no-shape-in-symbol-names)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 6,
-      "eslint(no-promise-executor-return)": 2,
       "unicorn(consistent-function-scoping)": 1
     },
     "src/editor/use-editor.ts": {
@@ -442,26 +395,21 @@
     },
     "src/editor/use-find.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1,
-      "unicorn(prefer-string-raw)": 1,
-      "unicorn(prefer-string-replace-all)": 1
+      "typescript(no-unsafe-type-assertion)": 1
     },
     "src/editor/use-person-names.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/editor/use-publication.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "unicorn(catch-error-name)": 1,
-      "unicorn(prefer-set-has)": 1
+      "anti-slop(no-runtime-typeof)": 2
     },
     "src/editor/use-session-state.ts": {
       "anti-slop(no-unknown-parameters)": 1,
       "typescript(unbound-method)": 2
     },
     "src/editor/use-workbook-versions.ts": {
-      "anti-slop(no-unknown-parameters)": 1,
-      "unicorn(catch-error-name)": 1
+      "anti-slop(no-unknown-parameters)": 1
     },
     "src/engine/cell-markers.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
@@ -471,8 +419,7 @@
     "src/engine/cell-markers.ts": {
       "@nkzw(no-instanceof)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1,
-      "unicorn(prefer-at)": 1
+      "typescript(no-unsafe-type-assertion)": 1
     },
     "src/engine/cell-paint.ts": {
       "anti-slop(no-runtime-typeof)": 6,
@@ -526,7 +473,6 @@
       "anti-slop(no-runtime-typeof)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
       "quality(no-chained-type-assertions)": 1,
-      "quality(no-reflect-get)": 1,
       "typescript(no-unsafe-return)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
@@ -555,7 +501,6 @@
       "anti-slop(no-runtime-typeof)": 9,
       "anti-slop(no-unknown-parameters)": 3,
       "anti-slop(require-safety-comment-for-type-assertion)": 12,
-      "eslint(no-console)": 1,
       "quality(no-chained-type-assertions)": 3,
       "quality(no-known-value-widening)": 1,
       "quality(no-unknown-returns)": 2,
@@ -572,7 +517,6 @@
     "src/engine/jspreadsheet-measures.ts": {
       "@nkzw(no-instanceof)": 4,
       "anti-slop(require-safety-comment-for-type-assertion)": 4,
-      "eslint(eqeqeq)": 1,
       "quality(no-chained-type-assertions)": 2,
       "typescript(no-unsafe-type-assertion)": 2
     },
@@ -612,8 +556,7 @@
     "src/engine/row-window.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 4,
       "typescript(no-unnecessary-type-assertion)": 3,
-      "typescript(no-unsafe-type-assertion)": 1,
-      "unicorn(prefer-at)": 1
+      "typescript(no-unsafe-type-assertion)": 1
     },
     "src/engine/selection-publication.test.ts": {
       "unicorn(consistent-function-scoping)": 2
@@ -634,14 +577,12 @@
     "src/engine/worksheet-data.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 4,
       "quality(no-chained-type-assertions)": 2,
-      "typescript(no-unsafe-type-assertion)": 2,
-      "unicorn(no-array-fill-with-reference-type)": 2
+      "typescript(no-unsafe-type-assertion)": 2
     },
     "src/engine/worksheet-data.ts": {
       "@nkzw(no-instanceof)": 1,
       "anti-slop(no-runtime-typeof)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(eqeqeq)": 1,
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/engine/worksheet-presentation.ts": {
@@ -652,12 +593,11 @@
       "typescript(no-unsafe-type-assertion)": 2
     },
     "src/excel/capabilities.ts": {
-      "anti-slop(no-runtime-typeof)": 3,
+      "anti-slop(no-runtime-typeof)": 1,
       "anti-slop(no-unknown-parameters)": 2,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "quality(no-conditional-empty-object-spread)": 1,
-      "quality(no-object-parameters)": 1,
-      "typescript(no-unsafe-argument)": 4,
+      "typescript(no-unsafe-argument)": 2,
       "typescript(no-unsafe-assignment)": 2,
       "typescript(no-unsafe-call)": 1,
       "typescript(no-unsafe-member-access)": 9,
@@ -666,10 +606,6 @@
     "src/excel/captured-text.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/excel/colors.ts": {
-      "unicorn(prefer-number-properties)": 1,
-      "unicorn(prefer-string-replace-all)": 1
     },
     "src/excel/conversion-fidelity.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 4,
@@ -682,8 +618,7 @@
     },
     "src/excel/excel.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 12,
-      "typescript(no-unsafe-type-assertion)": 10,
-      "unicorn(no-array-fill-with-reference-type)": 1
+      "typescript(no-unsafe-type-assertion)": 10
     },
     "src/excel/export-values.ts": {
       "anti-slop(no-runtime-typeof)": 3,
@@ -715,25 +650,19 @@
     "src/excel/protocol.ts": {
       "anti-slop(no-runtime-typeof)": 1,
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
-      "quality(no-object-parameters)": 1,
       "quality(no-unsafe-dictionary-type)": 1,
       "typescript(no-unsafe-type-assertion)": 2
     },
     "src/excel/round-trip.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 5,
-      "typescript(no-unsafe-type-assertion)": 5,
-      "unicorn(prefer-string-replace-all)": 1
-    },
-    "src/excel/string-value.ts": {
-      "unicorn(prefer-string-replace-all)": 2
+      "typescript(no-unsafe-type-assertion)": 5
     },
     "src/excel/styles.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "quality(no-conditional-empty-object-spread)": 1,
       "quality(no-known-value-widening)": 5,
       "typescript(no-unnecessary-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 2,
-      "unicorn(prefer-string-replace-all)": 2
+      "typescript(no-unsafe-type-assertion)": 2
     },
     "src/excel/workbook-fidelity.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 2,
@@ -749,8 +678,7 @@
       "typescript(no-unsafe-assignment)": 1
     },
     "src/excel/write-archive.ts": {
-      "anti-slop(no-runtime-typeof)": 2,
-      "unicorn(prefer-string-replace-all)": 2
+      "anti-slop(no-runtime-typeof)": 2
     },
     "src/excel/write-formula.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
@@ -762,17 +690,10 @@
     "src/excel/write.ts": {
       "anti-slop(no-runtime-typeof)": 2,
       "anti-slop(no-unknown-parameters)": 2,
-      "eslint(eqeqeq)": 2,
       "typescript(unbound-method)": 1
-    },
-    "src/excel/xlsx-xml.ts": {
-      "unicorn(prefer-string-replace-all)": 1
     },
     "src/host/memory-host.test.ts": {
       "unicorn(consistent-function-scoping)": 1
-    },
-    "src/host/memory-host.ts": {
-      "quality(no-array-filter-map)": 2
     },
     "src/host/memory-presence.ts": {
       "quality(no-conditional-empty-object-spread)": 2
@@ -790,15 +711,10 @@
     "src/host/stored-workbook-session.ts": {
       "unicorn(consistent-function-scoping)": 1
     },
-    "src/host/subscriptions.ts": {
-      "unicorn(no-useless-spread)": 1
-    },
     "src/host/workbook-session.test.ts": {
       "anti-slop(no-unknown-parameters)": 1,
-      "eslint(no-promise-executor-return)": 8,
       "quality(no-conditional-empty-object-spread)": 1,
-      "unicorn(consistent-function-scoping)": 14,
-      "vitest(valid-expect)": 1
+      "unicorn(consistent-function-scoping)": 14
     },
     "src/model/apply-operations.ts": {
       "anti-slop(no-runtime-typeof)": 1,
@@ -807,7 +723,6 @@
     },
     "src/model/authored-cell.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "eslint(eqeqeq)": 1,
       "quality(no-unsafe-dictionary-type)": 1
     },
     "src/model/cell-format.ts": {
@@ -830,10 +745,6 @@
     "src/model/clipboard.ts": {
       "anti-slop(no-runtime-typeof)": 1
     },
-    "src/model/delimited.ts": {
-      "eslint(eqeqeq)": 1,
-      "unicorn(prefer-string-replace-all)": 1
-    },
     "src/model/extent.ts": {
       "anti-slop(no-runtime-typeof)": 1
     },
@@ -842,8 +753,7 @@
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/model/host-model.test.ts": {
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(prefer-structured-clone)": 1
+      "unicorn(consistent-function-scoping)": 1
     },
     "src/model/operation-apply.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 6,
@@ -864,8 +774,7 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "quality(no-unknown-returns)": 2,
       "quality(no-unsafe-dictionary-type)": 2,
-      "typescript(no-unsafe-type-assertion)": 1,
-      "typescript(require-array-sort-compare)": 1
+      "typescript(no-unsafe-type-assertion)": 1
     },
     "src/model/operation-inverse.ts": {
       "anti-slop(no-runtime-typeof)": 2,
@@ -874,9 +783,7 @@
       "typescript(no-unsafe-type-assertion)": 2
     },
     "src/model/operation-roundtrip.test.ts": {
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(prefer-single-call)": 1,
-      "unicorn(prefer-structured-clone)": 1
+      "unicorn(consistent-function-scoping)": 1
     },
     "src/model/operations.ts": {
       "anti-slop(no-shape-in-symbol-names)": 4
@@ -887,9 +794,6 @@
     },
     "src/model/proposal-undo.ts": {
       "unicorn(consistent-function-scoping)": 1
-    },
-    "src/model/proposal-withdrawal.test.ts": {
-      "unicorn(prefer-structured-clone)": 2
     },
     "src/model/review-reference-move.ts": {
       "anti-slop(no-runtime-typeof)": 1
@@ -908,34 +812,26 @@
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
       "quality(no-chained-type-assertions)": 1,
       "quality(no-unsafe-dictionary-type)": 1,
-      "typescript(no-unsafe-type-assertion)": 2,
-      "unicorn(prefer-structured-clone)": 2
+      "typescript(no-unsafe-type-assertion)": 2
     },
     "src/model/sheet-delete-conflicts.ts": {
       "anti-slop(no-runtime-typeof)": 1
     },
     "src/model/spreadsheet-addressing.ts": {
-      "anti-slop(no-unknown-parameters)": 4,
-      "unicorn(prefer-string-replace-all)": 2
+      "anti-slop(no-unknown-parameters)": 4
     },
     "src/model/structure-inverse.test.ts": {
-      "unicorn(consistent-function-scoping)": 1,
-      "unicorn(prefer-structured-clone)": 2
+      "unicorn(consistent-function-scoping)": 1
     },
     "src/model/structure-operations.ts": {
       "anti-slop(no-runtime-typeof)": 2,
       "quality(no-conditional-empty-object-spread)": 2,
       "unicorn(consistent-function-scoping)": 1
     },
-    "src/model/structure.test.ts": {
-      "typescript(no-misused-spread)": 1,
-      "unicorn(prefer-string-raw)": 1
-    },
     "src/model/structure.ts": {
       "anti-slop(no-runtime-typeof)": 4,
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unnecessary-type-assertion)": 1,
-      "unicorn(prefer-string-replace-all)": 2
+      "typescript(no-unnecessary-type-assertion)": 1
     },
     "src/model/workbook-validation.ts": {
       "anti-slop(no-runtime-typeof)": 15,
@@ -944,15 +840,10 @@
       "quality(no-known-value-widening)": 1,
       "typescript(no-unsafe-type-assertion)": 2
     },
-    "src/model/worksheet-name.ts": {
-      "unicorn(prefer-string-replace-all)": 1
-    },
     "src/tooling/labs-server.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3,
-      "eslint(no-promise-executor-return)": 1,
       "quality(no-chained-type-assertions)": 1,
-      "typescript(no-unsafe-type-assertion)": 2,
-      "unicorn(prefer-number-properties)": 1
+      "typescript(no-unsafe-type-assertion)": 2
     },
     "src/tooling/labs-startup.test.ts": {
       "anti-slop(no-unknown-parameters)": 1,

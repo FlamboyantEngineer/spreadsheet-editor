@@ -69,7 +69,7 @@ function identityAdapter(
 ): IdentityAdapter {
   const people = [
     reader,
-    ...directory.filter((person) => person.id !== reader.id).map((person) => ({ ...person })),
+    ...directory.flatMap((person) => (person.id === reader.id ? [] : [{ ...person }])),
   ];
   const byId = new Map<string, EditorPerson>();
   for (const person of people) if (!byId.has(person.id)) byId.set(person.id, person);
@@ -77,9 +77,9 @@ function identityAdapter(
     currentPerson: () => ({ ...reader }),
     async findPeople(query) {
       const needle = query.trim().toLowerCase();
-      return people
-        .filter((person) => person.name.toLowerCase().includes(needle))
-        .map((person) => ({ ...person }));
+      return people.flatMap((person) =>
+        person.name.toLowerCase().includes(needle) ? [{ ...person }] : [],
+      );
     },
     async resolvePeople(ids) {
       return ids.flatMap((id) => {

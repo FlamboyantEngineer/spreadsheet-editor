@@ -305,8 +305,8 @@ export function replaceWorkbookChange(
 /** Runs a chrome command, showing a thrown or rejected failure as a notice. */
 export function attemptAction(core: EditorCore, action: () => unknown) {
   try {
-    void Promise.resolve(action()).catch((error) =>
-      core.setNotice(error instanceof Error ? error.message : 'The action failed.'),
+    void Promise.resolve(action()).catch((cause: unknown) =>
+      core.setNotice(cause instanceof Error ? cause.message : 'The action failed.'),
     );
   } catch (error) {
     core.setNotice(error instanceof Error ? error.message : 'The action failed.');

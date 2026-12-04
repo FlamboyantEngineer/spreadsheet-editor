@@ -4,14 +4,17 @@ import type { ExcelFormulaCapabilities, ExcelHostFunction } from './contracts.js
 const MAX_FUNCTIONS = 128;
 const MAX_ALIASES = 16;
 const NAME = /^[A-Za-z_][A-Za-z0-9_.]{0,127}$/;
-const plainObject = (value: object) =>
-  [Object.prototype, null].includes(Object.getPrototypeOf(value));
+/** A plain data object: not an array, a class instance or a value from another realm's prototype. */
+function isPlainObject<T>(value: T): value is NonNullable<T> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
 
 /** Capabilities cross a process boundary as data; callbacks and implicit host catalogs are forbidden. */
 export function validateFormulaCapabilities(value: unknown): ExcelFormulaCapabilities {
   if (value === undefined) return { hostFunctions: [] };
-  if (!value || typeof value !== 'object' || Array.isArray(value) || !plainObject(value))
-    throw new TypeError('Excel formula capabilities must be an object.');
+  if (!isPlainObject(value)) throw new TypeError('Excel formula capabilities must be an object.');
   const candidate = value as ExcelFormulaCapabilities;
   if (
     Object.keys(candidate).some((key) => key !== 'hostFunctions') ||
@@ -32,10 +35,7 @@ export function validateFormulaCapabilities(value: unknown): ExcelFormulaCapabil
   };
   const hostFunctions = candidate.hostFunctions.map((entry): ExcelHostFunction => {
     if (
-      !entry ||
-      typeof entry !== 'object' ||
-      Array.isArray(entry) ||
-      !plainObject(entry) ||
+      !isPlainObject(entry) ||
       Object.keys(entry).some((key) => !['name', 'aliases', 'capturedText'].includes(key)) ||
       (entry.aliases !== undefined &&
         (!Array.isArray(entry.aliases) || entry.aliases.length > MAX_ALIASES)) ||

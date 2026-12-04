@@ -1,3 +1,4 @@
+import { requireDefined } from '../model/require-defined.js';
 import {
   arity,
   checked,
@@ -69,7 +70,7 @@ function lookupEntries(call: FunctionCall, rows: CellValue[][]): CellValue[] {
 function lookupVectors(call: FunctionCall, rows: CellValue[][]): [CellValue[], CellValue[]] {
   if (call.args[2] !== undefined) return [flat(call.args[1]), flat(call.args[2])];
   const width = rows[0]?.length ?? 0;
-  if (width > rows.length) return [rows[0], rows[rows.length - 1]];
+  if (width > rows.length) return [rows[0], requireDefined(rows.at(-1), 'the last row')];
   return [rows.map((row) => row[0] ?? null), rows.map((row) => row[width - 1] ?? null)];
 }
 

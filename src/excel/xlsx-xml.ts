@@ -11,7 +11,7 @@ interface XmlEvents {
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
 function xmlAttribute(value: string): string {
-  return value.replace(/[&<"\t\n\r]/g, (ch) => '&#' + ch.charCodeAt(0) + ';');
+  return value.replaceAll(/[&<"\t\n\r]/g, (ch) => '&#' + ch.charCodeAt(0) + ';');
 }
 
 function openingTag(name: string, attrs: Attributes, empty: boolean) {

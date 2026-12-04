@@ -16,7 +16,7 @@ function evaluate(formula: string, data: (string | boolean | null)[][] = []): Ce
     data: [[formula.startsWith('=') ? formula : '=' + formula]],
   });
   // Unqualified fixture references belong to the fixture sheet.
-  workbook.worksheets[1].data[0][0] = String(workbook.worksheets[1].data[0][0]).replace(
+  workbook.worksheets[1].data[0][0] = String(workbook.worksheets[1].data[0][0]).replaceAll(
     /(?<![A-Za-z0-9_!])([A-Z]+\d+(?::[A-Z]+\d+)?)(?![A-Za-z0-9_(])/g,
     'Sheet1!$1',
   );

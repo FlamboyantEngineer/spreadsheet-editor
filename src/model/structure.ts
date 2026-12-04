@@ -189,7 +189,7 @@ export function changeWorkbookStructure(
 
 /** Return the normalized name accepted by worksheet renaming, or throw without changing the workbook. */
 export function validateWorksheetName(workbook: Workbook, sheetId: string, name: string): string {
-  const normalized = name.trim().replace(/\s+/g, ' ');
+  const normalized = name.trim().replaceAll(/\s+/g, ' ');
   if (
     !workbook.worksheets.some((sheet) => sheet.id === sheetId) ||
     !normalized ||
@@ -213,7 +213,7 @@ export function renameWorksheet(workbook: Workbook, sheetId: string, name: strin
   const rename = (formula: string) =>
     mapReferences(formula, (reference, target, prefix) =>
       target !== null && worksheetNameKey(target) === previous
-        ? `'${normalized.replace(/'/g, "''")}'!${prefix.slice(prefix.lastIndexOf('!') + 1)}${reference}`
+        ? `'${normalized.replaceAll("'", "''")}'!${prefix.slice(prefix.lastIndexOf('!') + 1)}${reference}`
         : prefix + reference,
     );
   rewriteFormulas(next, rename);

@@ -119,7 +119,7 @@ function formatSection(code: string): FormatSection {
 
 /** Excel reads m and mm as minutes directly after hours or before seconds, and as months elsewhere. */
 function calendarFormat(body: string): CellFormat | undefined {
-  const fields = body.replace(/am\/pm|a\/p/gi, 'h').replace(/(s)\.0+/gi, '$1');
+  const fields = body.replaceAll(/am\/pm|a\/p/gi, 'h').replaceAll(/(s)\.0+/gi, '$1');
   if (!/^[ymdhs/:.,\s-]+$/i.test(fields) || !/[ymdhs]/i.test(fields)) return undefined;
   const tokens = fields.toLowerCase().match(/y+|m+|d+|h+|s+/g) ?? [];
   const time = /[hs]/i.test(fields);

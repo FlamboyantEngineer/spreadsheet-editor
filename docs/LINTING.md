@@ -33,6 +33,10 @@ Oxlint lints hand-written source, tests, labs and scripts. It skips generated ou
 
 Test checks: `vitest/expect-expect` (helpers named `expect*` and `roundtrip` count as assertions), `vitest/valid-expect` (Vitest's optional message argument allowed), `vitest/no-focused-tests` and `vitest/no-identical-title` apply to `src/**/*.test.ts(x)`; `playwright/expect-expect`, `valid-expect`, `no-focused-test`, `missing-playwright-await` and `no-standalone-expect` (from `eslint-plugin-playwright`) apply to `e2e/`. The preset's `no-only-tests` and its Vitest rule on `*.spec.*` files are off, so each finding has one owner.
 
+### Adjusted preset rules
+
+- `unicorn/catch-error-name` also accepts `cause`. A promise's rejection callback takes `(cause: unknown)`, because `typescript/use-unknown-in-catch-callback-variable` wants the `unknown` annotation and `anti-slop/no-unknown-parameters` accepts an `unknown` parameter only under that name. Catch clauses still use `error`.
+
 ### Preset rules that stay off
 
 - **Rules ESLint already enforces** (`ESLINT_OWNED` in `oxlint.config.ts`): the core correctness rules, the TypeScript rules in the shared configuration and the React Compiler rules. Oxlint also ignores `eslint-disable` comments; ESLint reports its own unused ones.

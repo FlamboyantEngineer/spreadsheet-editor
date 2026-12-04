@@ -1,5 +1,6 @@
 // Unit catalog derived from platform-sdk at 43f4f64773c9eca230aabc390ea7b03be3c290da.
 // See NOTICE.md for source attribution. Numeric conversion strings are intentionally retained.
+import { requireDefined } from '../model/require-defined.js';
 import { BASE_CATEGORIES } from './unit-categories-base.js';
 import { DERIVED_CATEGORIES } from './unit-categories-derived.js';
 import { OTHER_CATEGORIES } from './unit-categories-other.js';
@@ -14,7 +15,7 @@ const prefix =
     return freezePrefix({
       name,
       input,
-      display: input[input.length - 1],
+      display: requireDefined(input.at(-1), 'a prefix symbol'),
       base,
       exponent,
       factorText: `${base}^${exponent}`,

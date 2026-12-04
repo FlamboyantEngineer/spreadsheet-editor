@@ -52,10 +52,10 @@ function externalPublication(
       valid: true,
       accepted: { revision: snapshot.revision, payload },
     };
-  } catch (cause) {
+  } catch (error) {
     return {
       result: null,
-      error: cause instanceof Error ? cause.message : 'Invalid calculation publication.',
+      error: error instanceof Error ? error.message : 'Invalid calculation publication.',
       pending: false,
       revision: undefined,
       valid: false,
@@ -126,7 +126,7 @@ export function usePublication(
 }
 
 const PRESENTATION_TEXT_FIELDS = ['text', 'tooltip', 'ariaDescription', 'defaultUnit'] as const;
-const PRESENTATION_STATUSES = ['resolved', 'stale', 'missing', 'error'];
+const PRESENTATION_STATUSES = new Set(['resolved', 'stale', 'missing', 'error']);
 
 function assertPresentationEntry(entry: CellPresentationSnapshot['cells'][string]) {
   for (const field of PRESENTATION_TEXT_FIELDS) {
@@ -134,7 +134,7 @@ function assertPresentationEntry(entry: CellPresentationSnapshot['cells'][string
     if (text !== undefined && (typeof text !== 'string' || text.length > 32_768))
       throw new TypeError('Invalid cell presentation text.');
   }
-  if (entry.status !== undefined && !PRESENTATION_STATUSES.includes(entry.status))
+  if (entry.status !== undefined && !PRESENTATION_STATUSES.has(entry.status))
     throw new TypeError('Invalid cell presentation status.');
   if (entry.decoration !== undefined && !/^[a-z][a-z0-9-]{0,63}$/.test(entry.decoration))
     throw new TypeError('Invalid cell presentation decoration.');

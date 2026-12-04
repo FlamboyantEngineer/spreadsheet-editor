@@ -4,14 +4,14 @@ import { worksheetNameKey } from '../model/worksheet-name.js';
 /** Protect literal _xHHHH_ sequences before escaping characters ExcelJS normalizes or drops. */
 export function encodeSharedText(text: string): string {
   return text
-    .replace(/_(?=x[\da-f]{4}_)/gi, '_x005F_')
+    .replaceAll(/_(?=x[\da-f]{4}_)/gi, '_x005F_')
     .replaceAll('\r', '_x000D_')
     .replaceAll('\u007f', '_x007F_');
 }
 
 /** XLSX text escapes decode once. An escaped underscore can introduce a literal escape spelling. */
 export function decodeExcelText(text: string): string {
-  return text.replace(/_x([\da-fA-F]{4})_/g, (_, hex: string) =>
+  return text.replaceAll(/_x([\da-fA-F]{4})_/g, (_, hex: string) =>
     String.fromCharCode(Number.parseInt(hex, 16)),
   );
 }

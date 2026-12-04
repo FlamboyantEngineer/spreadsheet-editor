@@ -173,6 +173,7 @@ describe('SE-CHROME-5.1: grid-only zoom keeps authored geometry and pixel stroke
       value: new Proxy(records, {
         get(target, key, receiver) {
           if (typeof key === 'string' && /^\d+$/.test(key)) readRow();
+          // oxlint-disable-next-line quality/no-reflect-get -- a transparent Proxy trap forwards the read.
           return Reflect.get(target, key, receiver);
         },
       }),

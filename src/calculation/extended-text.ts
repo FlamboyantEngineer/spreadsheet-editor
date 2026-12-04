@@ -26,11 +26,13 @@ const unaryText =
   };
 
 const clean = (value: string) =>
-  [...value].filter((character) => character.charCodeAt(0) >= 32).join('');
+  Array.from(value)
+    .filter((character) => character.charCodeAt(0) >= 32)
+    .join('');
 const proper = (value: string) =>
   value
     .toLowerCase()
-    .replace(
+    .replaceAll(
       /(^|[^\p{L}])(\p{L})/gu,
       (_, separator: string, letter: string) => separator + letter.toUpperCase(),
     );

@@ -34,7 +34,7 @@ const noMatches: FindMatch[] = [];
 
 /** A literal substring matcher using Unicode simple case folding for both find and replace. */
 function literalQuery(query: string, all = false): RegExp {
-  return new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), all ? 'giu' : 'iu');
+  return new RegExp(query.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`), all ? 'giu' : 'iu');
 }
 
 /** The text the grid shows for a cell, or nothing while its value is not ready. */

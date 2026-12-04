@@ -30,7 +30,8 @@ function copyCellStorage(sheet: Worksheet): Worksheet {
   };
 }
 
-const empty = (input: CellInput | undefined) => input == null || input === '';
+const empty = (input: CellInput | undefined) =>
+  input === null || input === undefined || input === '';
 
 function matchesCapturedCell(sheet: Worksheet, change: GridCellChange, address: string): boolean {
   const previous = sheet.data[change.y]?.[change.x];

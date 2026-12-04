@@ -89,7 +89,7 @@ export function parseSpreadsheetAddress(value: unknown): SpreadsheetAddress | nu
   const match = /^([A-Z]+)([1-9]\d*)$/.exec(
     String(value || '')
       .trim()
-      .replace(/\$/g, '')
+      .replaceAll('$', '')
       .toUpperCase(),
   );
   if (!match) return null;
@@ -107,7 +107,7 @@ export function parseSpreadsheetAddress(value: unknown): SpreadsheetAddress | nu
 export function parseSpreadsheetRange(value: unknown): SpreadsheetRange | null {
   const normalized = String(value || '')
     .trim()
-    .replace(/\$/g, '')
+    .replaceAll('$', '')
     .toUpperCase();
   if (!normalized || !/^[A-Z]+[1-9]\d*(?::[A-Z]+[1-9]\d*)?$/.test(normalized)) return null;
   const [startValue, endValue = startValue] = normalized.split(':');

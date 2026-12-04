@@ -110,7 +110,7 @@ function sizeSpacers(engine: JSpreadsheetWorksheetInstance, state: RowWindowStat
   const tbody = requireDefined(engine.tbody);
   const offsets = rowOffsets(engine, state);
   const above = offsets[state.start],
-    below = offsets[offsets.length - 1] - offsets[state.end];
+    below = requireDefined(offsets.at(-1), 'the last row offset') - offsets[state.end];
   // With no rows detached on a side, the first or last row keeps its :first-child or
   // :last-child edge in the stylesheet.
   const columns = (engine.cols?.length ?? 0) + 1;

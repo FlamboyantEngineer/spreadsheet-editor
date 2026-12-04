@@ -67,7 +67,9 @@ describe('SE-UI-2.1: calculation lifecycle', () => {
     const pending: { resolve(value: CalculationResult): void; signal?: AbortSignal }[] = [];
     const provider: CalculationProvider = {
       calculate: (_workbook, _options, signal) =>
-        new Promise((resolve) => pending.push({ resolve, signal })),
+        new Promise((resolve) => {
+          pending.push({ resolve, signal });
+        }),
     };
     const { result, rerender, unmount } = renderHook(
       ({ workbook }) => useCalculation(workbook, provider),
@@ -90,7 +92,10 @@ describe('SE-UI-2.1: calculation lifecycle', () => {
     const workbook = createWorkbook([['=NOW()']]);
     const replies: ((value: CalculationResult) => void)[] = [];
     const provider: CalculationProvider = {
-      calculate: () => new Promise((resolve) => replies.push(resolve)),
+      calculate: () =>
+        new Promise((resolve) => {
+          replies.push(resolve);
+        }),
     };
     const { result, rerender } = renderHook(
       ({ enabled }) => useCalculation(workbook, provider, { enabled }),

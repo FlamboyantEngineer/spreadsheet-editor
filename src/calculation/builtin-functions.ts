@@ -211,7 +211,7 @@ export const BUILTIN_FUNCTIONS: Readonly<Record<string, EagerFunction>> = {
   LEN: textOf((call, source) => call.evaluation.math.parse(String(source.length))),
   LOWER: textOf((_, source) => source.toLowerCase()),
   UPPER: textOf((_, source) => source.toUpperCase()),
-  TRIM: textOf((_, source) => source.replace(/ +/g, ' ').replace(/^ | $/g, '')),
+  TRIM: textOf((_, source) => source.replaceAll(/ +/g, ' ').replaceAll(/^ | $/g, '')),
   LEFT: edge,
   RIGHT: edge,
   MID: mid,

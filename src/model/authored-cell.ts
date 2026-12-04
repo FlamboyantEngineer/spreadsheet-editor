@@ -14,7 +14,7 @@ const metadataFields = [
 export function hasAuthoredInput(sheet: Worksheet, x: number, y: number): boolean {
   const input = sheet.data[y]?.[x];
   return (
-    (input != null && input !== '') ||
+    (input !== null && input !== undefined && input !== '') ||
     sheet.inputValues?.[formatSpreadsheetAddress(x, y)] !== undefined
   );
 }

@@ -30,7 +30,10 @@ afterEach(async () => {
     servers.splice(0).map(
       (instance) =>
         new Promise<void>((resolve, reject) => {
-          if (!instance.listening) return resolve();
+          if (!instance.listening) {
+            resolve();
+            return;
+          }
           instance.closeAllConnections();
           instance.close((error) => (error ? reject(error) : resolve()));
         }),
@@ -128,11 +131,16 @@ describe('SE-LABS-1.1: shared lab port policy with custom API handlers', () => {
     expect(instance.listenerCount('error')).toBe(0);
   });
 
-  it.each([-1, 65536, 1.5, NaN])('rejects invalid port %s before listening', async (port) => {
-    const instance = server();
-    await expect(listenLabsServer(instance, { host, port })).rejects.toThrow('Invalid labs port.');
-    expect(instance.listening).toBe(false);
-  });
+  it.each([-1, 65536, 1.5, Number.NaN])(
+    'rejects invalid port %s before listening',
+    async (port) => {
+      const instance = server();
+      await expect(listenLabsServer(instance, { host, port })).rejects.toThrow(
+        'Invalid labs port.',
+      );
+      expect(instance.listening).toBe(false);
+    },
+  );
 
   it('cleans up when listen throws synchronously', async () => {
     const instance = server();

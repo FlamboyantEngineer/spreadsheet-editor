@@ -120,6 +120,7 @@ describe('SE-REVIEW-7.1: undo of a posted cell proposal', () => {
         'other',
       );
       expect(thread(deleted).entries).toHaveLength(1);
+      // oxlint-disable-next-line unicorn/prefer-structured-clone -- a JSON round trip, as storage and transport do
       expect(() => withdraw(JSON.parse(JSON.stringify(deleted)), first)).toThrow(
         'Reply in its discussion',
       );
@@ -148,6 +149,7 @@ describe('SE-REVIEW-7.1: undo of a posted cell proposal', () => {
       const undo = invertWorkbookOperations([annotationOperation(first, decision)]);
       const restored = live(decision, decision, undo);
       expect(suggestion(restored)).toMatchObject({ status: 'pending', withdrawalLocked: true });
+      // oxlint-disable-next-line unicorn/prefer-structured-clone -- a JSON round trip, as storage and transport do
       expect(() => withdraw(JSON.parse(JSON.stringify(restored)), first)).toThrow(
         'Reply in its discussion',
       );

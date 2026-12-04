@@ -65,12 +65,11 @@ function categoryKind(category: string): { quantityKind?: string } {
 /** Every spelling of a catalog unit; bare C and F stay coulomb and farad, not temperatures. */
 const catalogEntries = Object.entries(UNIT_DEFINITIONS).flatMap(([category, data]) =>
   data.units.flatMap((unit) =>
-    [...new Set([...unit.input, unit.display])]
-      .filter((alias) => category !== 'temperature' || !['C', 'F'].includes(alias))
-      .map((alias): [string, Definition] => [
-        alias,
-        { conversion: unit.conversion, ...categoryKind(category) },
-      ]),
+    [...new Set([...unit.input, unit.display])].flatMap((alias): [string, Definition][] =>
+      category === 'temperature' && ['C', 'F'].includes(alias)
+        ? []
+        : [[alias, { conversion: unit.conversion, ...categoryKind(category) }]],
+    ),
   ),
 );
 export const definitions: Record<string, Definition> = Object.create(null) as Record<

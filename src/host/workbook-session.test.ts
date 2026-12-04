@@ -79,13 +79,20 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
         else {
           await session.ready;
           if (source === 'notification') notify({ revision: 'r2', sequence: 2 });
-          else observing = expect(session.takeStored()).rejects.toThrow('changed');
+          else
+            observing = session.takeStored().then(
+              () => expect.unreachable('a changed stored workbook rejects'),
+              (cause: unknown) =>
+                expect(cause).toMatchObject({ message: expect.stringContaining('changed') }),
+            );
           await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(2));
         }
         change(session, 'local');
         release();
         await observing;
-        await new Promise((resolve) => setTimeout(resolve, 0));
+        await new Promise((resolve) => {
+          setTimeout(resolve, 0);
+        });
         await expect(session.takeStored()).rejects.toThrow('older');
         expect(session.workbook()?.worksheets[0].data).toEqual([['local']]);
         expect(session.status().dirty).toBe(true);
@@ -164,7 +171,9 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
       await session.takeStored();
       expect(observers).toHaveLength(2);
       observers[0]({ revision: 'r9', sequence: 9 });
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
       expect(load).toHaveBeenCalledTimes(2);
       change(session, 'local');
       await session.takeStored();
@@ -191,7 +200,9 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
         baseRevision: 'r1',
         content: createWorkbook([['remote']]),
       });
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
       expect(session.status().revision).toBe('r2');
       expect(load).toHaveBeenCalledTimes(3);
     } finally {
@@ -253,11 +264,15 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
         baseRevision: 'r1',
         content: createWorkbook([['remote']]),
       });
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
       expect(session.status().revision).toBe('r2');
       change(session, 'mine');
       memory.memory.emitLifecycle('hidden');
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
       expect(session.status()).toMatchObject({ phase: 'saved', revision: 'r3' });
     } finally {
       session.close();
@@ -296,7 +311,9 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
       await expect(
         Promise.race([
           session.ready,
-          new Promise((resolve) => setTimeout(() => resolve('pending'), 0)),
+          new Promise((resolve) => {
+            setTimeout(() => resolve('pending'), 0);
+          }),
         ]),
       ).resolves.toBe(false);
     } finally {
@@ -357,7 +374,9 @@ describe('SE-SESSION-1.1: opening a stored workbook', () => {
         content: createWorkbook([['newer']]),
       });
       const taking = session.takeStored();
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
       release();
       await Promise.all([taking, session.ready]);
       expect(session.status().revision).toBe('r2');
@@ -662,7 +681,9 @@ describe('SE-SESSION-1.2: causal save coverage', () => {
     try {
       const result = await Promise.race([
         callers,
-        new Promise((resolve) => setTimeout(() => resolve('pending'), 0)),
+        new Promise((resolve) => {
+          setTimeout(() => resolve('pending'), 0);
+        }),
       ]);
       expect(result).toEqual(
         Array.from({ length: 2 }, () => ({

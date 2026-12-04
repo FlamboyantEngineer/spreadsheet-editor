@@ -13,7 +13,10 @@ describe('SE-UI-1.1: logical vendor worksheet dimensions', () => {
       captureWorksheetCellChanges(sheet, [{ x: 0, y: 1_048_575, value: 'new' }]),
     ).toThrow('cell limit');
     expect(() =>
-      captureWorksheetCellChanges(sheet, Array(250_001).fill({ x: 0, y: 0, value: '' })),
+      captureWorksheetCellChanges(
+        sheet,
+        Array.from({ length: 250_001 }, () => ({ x: 0, y: 0, value: '' })),
+      ),
     ).toThrow('cell limit');
     sheet.minDimensions = [100, 1000];
     expect(() => captureWorksheetCellChanges(sheet, [{ x: 250, y: 0, value: 'new' }])).toThrow(
@@ -117,7 +120,7 @@ describe('SE-UI-1.1: logical vendor worksheet dimensions', () => {
   it('shrinks trailing blank columns and rows on delete, undo and controlled replacement', () => {
     const sheet = createWorkbook([[]]).worksheets[0];
     sheet.minDimensions = [25, 99];
-    const options = { columns: Array(27).fill({}), minDimensions: [27, 101] };
+    const options = { columns: Array.from({ length: 27 }, () => ({})), minDimensions: [27, 101] };
     const deleteColumn = vi.fn();
     const setData = vi.fn();
     const engine = {
