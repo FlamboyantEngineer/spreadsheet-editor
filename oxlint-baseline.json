@@ -22,14 +22,6 @@
       "anti-slop(no-unknown-parameters)": 1,
       "typescript(no-unsafe-assignment)": 1
     },
-    "src/calculation/catalog.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
-    "src/calculation/core-numeric-corpus.test.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
-    },
     "src/calculation/evaluator.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "typescript(no-unsafe-type-assertion)": 1
@@ -91,7 +83,7 @@
       "typescript(no-unsafe-type-assertion)": 1
     },
     "src/editor/clipboard-payload.ts": {
-      "anti-slop(no-runtime-typeof)": 3
+      "anti-slop(no-runtime-typeof)": 1
     },
     "src/editor/editor-menu-items.ts": {
       "quality(no-unknown-returns)": 1
@@ -123,9 +115,9 @@
       "anti-slop(no-shape-in-symbol-names)": 1
     },
     "src/engine/cell-paint.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 2,
+      "anti-slop(require-safety-comment-for-type-assertion)": 1,
       "quality(no-known-value-widening)": 2,
-      "typescript(no-unsafe-type-assertion)": 2
+      "typescript(no-unsafe-type-assertion)": 1
     },
     "src/engine/cell-renderer.ts": {
       "quality(no-known-value-widening)": 1
@@ -145,10 +137,6 @@
     "src/engine/grid-geometry.test.ts": {
       "anti-slop(no-runtime-typeof)": 1,
       "typescript(no-unsafe-return)": 1
-    },
-    "src/engine/grid-selection.ts": {
-      "anti-slop(require-safety-comment-for-type-assertion)": 1,
-      "typescript(no-unsafe-type-assertion)": 1
     },
     "src/engine/header-resize.test.ts": {
       "anti-slop(require-safety-comment-for-type-assertion)": 3,

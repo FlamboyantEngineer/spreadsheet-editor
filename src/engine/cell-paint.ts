@@ -123,11 +123,12 @@ export function paintDraftCell(cell: HTMLElement, text: string) {
 function sameCellValue(a: CellValue, b: CellValue): boolean {
   if (a === b) return true;
   if (!isObject(a) || !isObject(b)) return false;
-  const keys = Object.keys(a) as (keyof typeof a)[];
-  if (keys.length !== Object.keys(b).length) return false;
-  return keys.every((key) => {
-    const left: unknown = a[key],
-      right: unknown = b[key];
+  const entries = Object.entries(a),
+    others = new Map<string, unknown>(Object.entries(b));
+  if (entries.length !== others.size) return false;
+  return entries.every(([key, value]) => {
+    const left: unknown = value,
+      right = others.get(key);
     return (
       left === right ||
       (isObject(left) && isObject(right) && JSON.stringify(left) === JSON.stringify(right))

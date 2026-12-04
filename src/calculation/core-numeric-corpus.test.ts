@@ -1,12 +1,23 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { isObject, isString } from '../model/decoding.js';
 import { createWorkbook } from '../model/workbook.js';
 import { calculateWorkbook, type FormulaHost } from './evaluator.js';
 import { createArithmetic } from './rational.js';
 import { type CellValue, isNumeric } from './values.js';
-const corpus = JSON.parse(
+const parsed: unknown = JSON.parse(
   readFileSync(new URL('../../specs/NUMERIC-CORPUS.json', import.meta.url), 'utf8'),
-) as { cases: Record<string, [string, string][]> };
+);
+const table = isObject(parsed) && 'cases' in parsed && isObject(parsed.cases) ? parsed.cases : {};
+const isPair = (row: unknown): row is [string, string] =>
+  Array.isArray(row) && row.length === 2 && row.every(isString);
+/** The corpus's formula and expected-result pairs of one family; a missing family fails the run. */
+function cases(family: string): [string, string][] {
+  const rows = Object.entries(table).find(([name]) => name === family)?.[1];
+  if (!Array.isArray(rows) || !rows.every(isPair) || !rows.length)
+    throw new TypeError(`The numeric corpus has no ${family} cases.`);
+  return rows;
+}
 const arithmetic = createArithmetic();
 function evaluate(formula: string, data: (string | boolean | null)[][] = []): CellValue {
   const workbook = createWorkbook(data.length ? data : [[null]]);
@@ -33,10 +44,10 @@ function expectDecimal(value: CellValue, expected: string) {
 }
 describe('SE-CALC-5.1: portable pinned behavior corpus', () => {
   for (const family of ['basic', 'calendar', 'dateOverflow', 'quantities'])
-    it.each(corpus.cases[family])(`${family} %s`, (formula, expected) =>
+    it.each(cases(family))(`${family} %s`, (formula, expected) =>
       expectDecimal(evaluate(formula), expected),
     );
-  it.each(corpus.cases.text)('text %s', (formula, expected) => {
+  it.each(cases('text'))('text %s', (formula, expected) => {
     const value = evaluate(formula);
     if (
       ['CODE', 'UNICODE', 'FIND', 'SEARCH', 'COUNTIF'].some((name) =>
@@ -46,7 +57,7 @@ describe('SE-CALC-5.1: portable pinned behavior corpus', () => {
       expectDecimal(value, expected);
     else expect(value).toBe(expected);
   });
-  it.each(corpus.cases.restored)('aggregate/lookup %s', (formula, expected) =>
+  it.each(cases('restored'))('aggregate/lookup %s', (formula, expected) =>
     expectDecimal(
       evaluate(formula, [
         ['.1', 'yes', '=4 mm'],
@@ -56,7 +67,7 @@ describe('SE-CALC-5.1: portable pinned behavior corpus', () => {
       expected,
     ),
   );
-  it.each(corpus.cases.index)('INDEX shape %s', (formula, expected) =>
+  it.each(cases('index'))('INDEX shape %s', (formula, expected) =>
     expectDecimal(
       evaluate(formula, [
         ['10', '20', '30', '40', '50'],
