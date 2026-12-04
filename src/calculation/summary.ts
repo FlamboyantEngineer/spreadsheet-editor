@@ -13,7 +13,7 @@ const available = (calculate: () => NumericValue) => {
 };
 
 /** The count of non-empty cells and the exact sum and average of the numeric ones. */
-export interface SelectionSummary {
+interface SelectionSummary {
   count: number;
   sum: NumericValue | null;
   average: NumericValue | null;
