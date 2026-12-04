@@ -47,6 +47,13 @@ Test checks: `vitest/expect-expect` (helpers named `expect*` and `roundtrip` cou
 
 Oxlint found 1,299 problems in existing code when it was adopted, mostly missing `SAFETY:` comments, `typeof` outside type predicates, unsafe assertions and `shape` in names. Rather than a mass autofix, `oxlint-baseline.json` records them per file and rule, and `scripts/oxlint.mjs` fails on any finding beyond those counts, so new code meets every rule from the start. When a change fixes baselined findings, `npm run lint:oxlint -- --prune` lowers the counts; the check fails until it does, so the baseline only shrinks. Never add entries by hand or rerun `--write-baseline` to absorb new findings.
 
+The cleanup of 2026-12-04 lowered the baseline from 1,299 to 272 without a mass autofix. What remains is mostly of four kinds, each needing a design change rather than a local fix:
+
+- **Parsers whose input is the value they parse**: `parseSpreadsheetAddress`, `validateFormulaCapabilities`, the calculation request and result validators and similar functions take `unknown` because that is their contract; `no-unknown-parameters` accepts only type predicates and `cause`.
+- **Gaps in the grid vendor's typings**: members the vendor sets but does not declare (`edition`, `current`, `options.lazyLoading`) and test fakes of the grid handle, which would need the editor's own narrower interfaces.
+- **Feature detection** (`typeof clipboard.read === 'function'`) and readonly numeric values built with conditional spreads.
+- **Format contracts**: the transported `shape` property of cell operations keeps its name.
+
 A count per file and rule cannot tell a moved finding from a new one: fixing one finding and adding another of the same rule in the same file passes. Review covers that case.
 
 ### Probes
