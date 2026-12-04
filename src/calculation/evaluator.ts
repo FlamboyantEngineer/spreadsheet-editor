@@ -104,10 +104,10 @@ export function calculateWorkbook(
   };
   result.dependencies = evaluation.dependencies();
   const { operands } = evaluation;
-  if (Object.keys(operands).length || host.hostContext !== undefined)
-    result.context = {
-      operands,
-      ...(host.hostContext === undefined ? {} : { hostContext: structuredClone(host.hostContext) }),
-    };
+  if (Object.keys(operands).length || host.hostContext !== undefined) {
+    result.context = { operands };
+    if (host.hostContext !== undefined)
+      result.context.hostContext = structuredClone(host.hostContext);
+  }
   return result;
 }

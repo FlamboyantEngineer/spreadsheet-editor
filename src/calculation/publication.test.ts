@@ -10,7 +10,7 @@ import {
   pendingCalculationCells,
   workbookCalculationKey,
 } from './publication.js';
-import type { NumericValue } from './values.js';
+import type { JsonValue, NumericValue } from './values.js';
 
 const exact = (numerator = '1'): NumericValue => ({
   kind: 'number',
@@ -464,7 +464,7 @@ describe('SE-HOST-3.1: external snapshot ingress', () => {
       snapshot = publication(workbook);
     const cycle: Record<string, unknown> = {};
     cycle.self = cycle;
-    let deep: unknown = null;
+    let deep: JsonValue = null;
     for (let i = 0; i < 33; i++) deep = { nested: deep };
     for (const hostContext of [
       Number.NaN,
@@ -480,7 +480,7 @@ describe('SE-HOST-3.1: external snapshot ingress', () => {
       expect(() =>
         assertExternalCalculationSnapshot({ ...snapshot, hostContext }, workbook),
       ).toThrow();
-    let atLimit: unknown = null;
+    let atLimit: JsonValue = null;
     for (let i = 0; i < 32; i++) atLimit = { nested: atLimit };
     expect(() =>
       assertExternalCalculationSnapshot({ ...snapshot, hostContext: atLimit }, workbook),

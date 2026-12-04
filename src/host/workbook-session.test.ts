@@ -562,11 +562,8 @@ describe('SE-SESSION-1.2: causal save coverage', () => {
       const memory = host();
       const older = await memory.workbooks.load('book');
       const load = vi.fn<WorkbookStoreAdapter['load']>().mockResolvedValue(older);
-      const workbooks: WorkbookStoreAdapter = {
-        load,
-        save: memory.workbooks.save,
-        ...(known === 'announcement' ? { subscribe: memory.workbooks.subscribe } : {}),
-      };
+      const workbooks: WorkbookStoreAdapter = { load, save: memory.workbooks.save };
+      if (known === 'announcement') workbooks.subscribe = memory.workbooks.subscribe;
       const session = createWorkbookSession({
         workbooks,
         workbookId: 'book',

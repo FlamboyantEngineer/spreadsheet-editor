@@ -161,7 +161,7 @@ function createWorksheetCallback(config: JSpreadsheetConfig) {
  * to the vendor `<Spreadsheet>` wrapper as props — it is the host's single
  * engine-config builder.
  */
-export function createBridgedConfig(options: JspreadsheetBridgeOptions): Record<string, unknown> {
+export function createBridgedConfig(options: JspreadsheetBridgeOptions): JSpreadsheetConfig {
   const { config } = options;
   // Vendor arguments: (worksheet, cell, x, y, ...) for cell callbacks; (instance, x1, y1, x2, y2).
   const change = callerCallback(config, 'onchange', 6),

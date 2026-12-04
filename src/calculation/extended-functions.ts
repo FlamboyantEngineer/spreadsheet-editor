@@ -20,9 +20,9 @@ export const FUNCTION_ALIASES: Readonly<Record<string, string>> = Object.freeze(
   'RANK.EQ': 'RANKEQ',
 });
 /** The functions beyond the original catalog, by name; each takes its evaluated arguments. */
-export const EXTENDED_FUNCTION_TABLE: Readonly<Record<string, FunctionImpl>> = {
+export const EXTENDED_FUNCTION_TABLE = {
   ...STATISTICS_FUNCTIONS,
   ...LOOKUP_FUNCTIONS,
   ...TEXT_FUNCTIONS,
   ...MATH_FUNCTIONS,
-};
+} satisfies Readonly<Record<string, FunctionImpl>>;

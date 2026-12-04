@@ -12,11 +12,18 @@ const available = (calculate: () => NumericValue) => {
   }
 };
 
+/** The count of non-empty cells and the exact sum and average of the numeric ones. */
+interface SelectionSummary {
+  count: number;
+  sum: NumericValue | null;
+  average: NumericValue | null;
+}
+
 /** Selection statistics use the same physical-kind and exact-value rules as formulas. */
 export function summarizeCellValues(
   values: readonly CellValue[],
   options: NumericOptions = {},
-): { count: number; sum: NumericValue | null; average: NumericValue | null } {
+): SelectionSummary {
   const numeric = values.filter(isNumeric),
     arithmetic = createQuantityArithmetic(options);
   return {

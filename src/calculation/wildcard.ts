@@ -1,3 +1,5 @@
+import { ownEntry } from '../model/own-entry.js';
+import { requireDefined } from '../model/require-defined.js';
 import { checked, fail, type FunctionCall } from './function-call.js';
 import {
   CalculationError,
@@ -68,14 +70,14 @@ export function compileWildcard(pattern: string, full = true): (text: string) =>
 
 export const hasWildcard = (text: string) => /[*?]|~[~*?]/.test(text);
 
-const COMPARISONS: Readonly<Record<string, (order: number) => boolean>> = {
+const COMPARISONS = {
   '=': (order) => order === 0,
   '<>': (order) => order !== 0,
   '<': (order) => order < 0,
   '>': (order) => order > 0,
   '<=': (order) => order <= 0,
   '>=': (order) => order >= 0,
-};
+} satisfies Readonly<Record<string, (order: number) => boolean>>;
 
 function criterionTarget(call: FunctionCall, operand: string): CellValue {
   try {
@@ -109,7 +111,7 @@ export function compileCriterion(
     const match = compileWildcard(target);
     return (value) => (typeof value === 'string' && match(value) >= 0) === (operator === '=');
   }
-  const compare = COMPARISONS[operator];
+  const compare = requireDefined(ownEntry(COMPARISONS, operator), 'a criteria operator');
   if (equality) {
     return (value) =>
       isError(value)

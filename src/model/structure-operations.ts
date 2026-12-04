@@ -201,7 +201,7 @@ function recordLineChange(
 ): LinesOperation {
   const { axis, kind, index, count } = change;
   const preparation = linePreparation(original, sheet);
-  return {
+  const operation: LinesOperation = {
     kind: 'lines',
     sheetId: sheet.id,
     axis,
@@ -220,8 +220,9 @@ function recordLineChange(
     afterGeometry: geometryOf(nextSheet),
     beforeMerges: structuredClone(sheet.mergeCells),
     afterMerges: structuredClone(nextSheet.mergeCells),
-    ...(kind === 'delete' ? { deletedCells: deletedCells(sheet, change, count) } : {}),
   };
+  if (kind === 'delete') operation.deletedCells = deletedCells(sheet, change, count);
+  return operation;
 }
 
 /** An already-outdated target can stay in place on deletion but shift on the inverse insertion. */
@@ -255,7 +256,8 @@ export function changeWorkbookStructureWithOperations(
   if (!count) return { workbook: copyWorkbook(workbook), operations: [] };
   identifyLines(sheet, extent, idFactory);
   const { ids, oldIds } = changedLineIds(sheet, { change, count, extentSize }, idFactory);
-  const actual = { ...change, count, ...(change.kind === 'insert' ? { ids } : {}) };
+  const actual: StructureChange = { ...change, count };
+  if (change.kind === 'insert') actual.ids = ids;
   const next = changeWorkbookStructure(materialized, sheetId, actual);
   const nextSheet = requireDefined(next.worksheets.find((candidate) => candidate.id === sheetId));
   const operation = recordLineChange(

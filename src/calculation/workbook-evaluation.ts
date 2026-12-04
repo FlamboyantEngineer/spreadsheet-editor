@@ -26,6 +26,7 @@ import type {
   CalculationOptions,
   FormulaCellContext,
   FormulaHost,
+  ResolvedFormulaOperand,
 } from './evaluator.js';
 import { evaluateNode } from './formula-evaluation.js';
 import { FormulaStack } from './formula-stack.js';
@@ -261,14 +262,14 @@ export class WorkbookEvaluation implements CellContext {
       (fresh && this.capturedCount >= CAPTURE_LIMITS.operands)
     )
       throw new CalculationError('#LIMIT!');
-    this.operands[key] = {
+    const captured: ResolvedFormulaOperand = {
       formula,
       name: operand.name,
       value: structuredClone(operand.value),
-      ...(this.host.hostContext === undefined
-        ? {}
-        : { hostContext: structuredClone(this.host.hostContext) }),
     };
+    if (this.host.hostContext !== undefined)
+      captured.hostContext = structuredClone(this.host.hostContext);
+    this.operands[key] = captured;
     if (fresh) this.capturedCount++;
   }
 
@@ -278,22 +279,20 @@ export class WorkbookEvaluation implements CellContext {
       return calculationCellKey(this.workbook.worksheets[sheet].id, x, y);
     };
     const extents = [...this.extentDependencies];
-    return {
+    const dependencies: CalculationDependencies = {
       cells: Object.fromEntries(
         [...this.cellDependencies].map(([key, reads]) => [
           publicKey(key),
           [...reads].map(publicKey),
         ]),
       ),
-      ...(extents.length
-        ? {
-            extents: Object.fromEntries(
-              extents.map(([key, sheets]) => [publicKey(key), [...sheets]]),
-            ),
-          }
-        : {}),
-      ...(this.operations <= this.maxOperations ? { scope: 'formulas' as const } : {}),
     };
+    if (extents.length)
+      dependencies.extents = Object.fromEntries(
+        extents.map(([key, sheets]) => [publicKey(key), [...sheets]]),
+      );
+    if (this.operations <= this.maxOperations) dependencies.scope = 'formulas';
+    return dependencies;
   }
 
   private inputValue(

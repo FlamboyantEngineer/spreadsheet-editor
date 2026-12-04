@@ -1,3 +1,4 @@
+import { ownEntry } from '../model/own-entry.js';
 import { requireDefined } from '../model/require-defined.js';
 import {
   arity,
@@ -52,12 +53,12 @@ function index(call: FunctionCall) {
   return rows[row - 1][column - 1] ?? null;
 }
 
-const LOOKUP_ARITY: Readonly<Record<string, readonly [number, number]>> = {
+const LOOKUP_ARITY = {
   MATCH: [2, 3],
   LOOKUP: [2, 3],
   VLOOKUP: [3, 4],
   HLOOKUP: [3, 4],
-};
+} satisfies Readonly<Record<string, readonly [number, number]>>;
 
 function lookupEntries(call: FunctionCall, rows: CellValue[][]): CellValue[] {
   if (call.name === 'VLOOKUP') return rows.map((row) => row[0] ?? null);
@@ -108,7 +109,7 @@ function lookupOutput(call: FunctionCall, rows: CellValue[][], found: number): C
 
 function lookup(call: FunctionCall) {
   const { name, args } = call;
-  arity(call, ...LOOKUP_ARITY[name]);
+  arity(call, ...requireDefined(ownEntry(LOOKUP_ARITY, name), 'the arity of a lookup function'));
   const target = checked(scalar(args[0])) ?? zeroOf(call),
     rows = matrix(args[1]);
   const [entries, results] =
@@ -129,11 +130,11 @@ function lookup(call: FunctionCall) {
   return lookupOutput(call, rows, found);
 }
 
-export const LOOKUP_FUNCTIONS: Readonly<Record<string, FunctionImpl>> = {
+export const LOOKUP_FUNCTIONS = {
   TRANSPOSE: transpose,
   INDEX: index,
   MATCH: lookup,
   LOOKUP: lookup,
   VLOOKUP: lookup,
   HLOOKUP: lookup,
-};
+} satisfies Readonly<Record<string, FunctionImpl>>;

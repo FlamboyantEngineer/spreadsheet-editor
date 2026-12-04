@@ -192,7 +192,7 @@ const UNARY_MATH = [
 ];
 
 /** The original catalog's functions that take evaluated arguments, by canonical name. */
-export const BUILTIN_FUNCTIONS: Readonly<Record<string, EagerFunction>> = {
+export const BUILTIN_FUNCTIONS = {
   ...CALENDAR_FUNCTIONS,
   ...AGGREGATE_FUNCTIONS,
   TRUE: constant(true),
@@ -228,4 +228,4 @@ export const BUILTIN_FUNCTIONS: Readonly<Record<string, EagerFunction>> = {
   FLOOR: binaryMath,
   LOG: binaryMath,
   ...Object.fromEntries(UNARY_MATH.map((name) => [name, unaryMath])),
-};
+} satisfies Readonly<Record<string, EagerFunction>>;

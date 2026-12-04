@@ -138,7 +138,7 @@ function information(call: FunctionCall) {
   return value === true ? oneOf(call) : zeroOf(call);
 }
 
-export const TEXT_FUNCTIONS: Readonly<Record<string, FunctionImpl>> = {
+export const TEXT_FUNCTIONS = {
   CLEAN: unaryText(clean),
   PROPER: unaryText(proper),
   EXACT: exact,
@@ -157,4 +157,4 @@ export const TEXT_FUNCTIONS: Readonly<Record<string, FunctionImpl>> = {
   ISLOGICAL: information,
   ISNONTEXT: information,
   N: information,
-};
+} satisfies Readonly<Record<string, FunctionImpl>>;

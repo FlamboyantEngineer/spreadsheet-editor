@@ -1,6 +1,7 @@
 import { formatWorksheetCell } from '../calculation/cell-format.js';
 import type { CalculationResult } from '../calculation/evaluator.js';
 import type { DisplayOptions } from '../calculation/format.js';
+import { ownEntry } from '../model/own-entry.js';
 import { requireDefined } from '../model/require-defined.js';
 import {
   formatSpreadsheetAddress,
@@ -45,17 +46,20 @@ interface MergeCell {
 const maxColumns = 16_384;
 const maxRows = 1_048_576;
 const maxTableCells = 50_000;
-const htmlEntities: Readonly<Record<string, string>> = {
+const htmlEntities = {
   '&': '&amp;',
   '<': '&lt;',
   '>': '&gt;',
   '"': '&quot;',
   '\r': '&#13;',
   "'": '&#39;',
-};
+} satisfies Readonly<Record<string, string>>;
 
 function escapeHtml(value: string): string {
-  return value.replaceAll(/[&<>"'\r]/g, (character) => htmlEntities[character]);
+  return value.replaceAll(
+    /[&<>"'\r]/g,
+    (character) => ownEntry(htmlEntities, character) ?? character,
+  );
 }
 
 function dataRange(sheet: Worksheet): string {

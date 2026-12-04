@@ -201,7 +201,9 @@ function calendarContext(
       BigInt(wordSizeBits) > 100000n)
   )
     throw new TypeError('Invalid wordSizeBits context.');
-  return { timeZone, ...(wordSizeBits === undefined ? {} : { wordSizeBits }) };
+  const calendar: Pick<CalculationOptions, 'timeZone' | 'wordSizeBits'> = { timeZone };
+  if (wordSizeBits !== undefined) calendar.wordSizeBits = wordSizeBits;
+  return calendar;
 }
 
 function boundedOptions(requested: unknown, ceilings: CalculationOptions = {}): CalculationOptions {

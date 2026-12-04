@@ -74,12 +74,18 @@ function readRange(
   return state.rows;
 }
 
+/** The sheet index and cell bounds a reference covers. */
+interface ReferenceArea {
+  sheet: number;
+  bounds: Bounds;
+}
+
 /** Resolves physical bounds without reading or allocating the cells they contain. */
 export function referenceBounds(
   evaluation: WorkbookEvaluation,
   node: ReferenceNode,
   frame: Frame,
-): { sheet: number; bounds: Bounds } {
+): ReferenceArea {
   const sheet = evaluation.resolveSheet(node.sheetName, frame.sheet);
   let bounds: Bounds;
   if (node.kind === 'lines') {

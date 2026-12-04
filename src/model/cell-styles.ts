@@ -3,8 +3,11 @@ import type { CellFormat } from './review.js';
 import { copyWorkbook, type Workbook } from './workbook.js';
 import { finishWorksheetEdit } from './workbook-validation.js';
 
-export function parseCellStyle(style: string | undefined): Record<string, string> {
-  const properties: Record<string, string> = {};
+/** A cell's style declarations, by CSS property name. */
+export type CellStyleProperties = Record<string, string>;
+
+export function parseCellStyle(style: string | undefined): CellStyleProperties {
+  const properties: CellStyleProperties = {};
   for (const declaration of style?.split(';') ?? []) {
     const colon = declaration.indexOf(':');
     if (colon >= 0) {
@@ -17,7 +20,7 @@ export function parseCellStyle(style: string | undefined): Record<string, string
   return properties;
 }
 /** The one spelling of a cell style: `key: value` pairs joined by `; `. */
-export function serializeCellStyle(properties: Record<string, string>): string {
+export function serializeCellStyle(properties: CellStyleProperties): string {
   return Object.entries(properties)
     .map(([key, value]) => `${key}: ${value}`)
     .join('; ');
@@ -72,16 +75,13 @@ export function formatSelectedCells(
       else style[property] = value;
     writeCellStyle(sheet.style, address, style);
     if (format === null) delete sheet.formats[address];
-    else if (format)
-      sheet.formats[address] = {
-        ...format,
-        ...(format.kind === 'unit'
-          ? {
-              inputUnit:
-                sheet.formats[address]?.inputUnit ?? sheet.formats[address]?.unit ?? format.unit,
-            }
-          : {}),
-      };
+    else if (format) {
+      const stored = { ...format };
+      if (format.kind === 'unit')
+        stored.inputUnit =
+          sheet.formats[address]?.inputUnit ?? sheet.formats[address]?.unit ?? format.unit;
+      sheet.formats[address] = stored;
+    }
   }
   return finishWorksheetEdit(next, sheet, idFactory);
 }

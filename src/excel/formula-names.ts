@@ -1,3 +1,5 @@
+import { ownEntry } from '../model/own-entry.js';
+
 /** Catalog functions stored with Excel's future-function prefix (MS-XLSX, 2.2.3). */
 const FUTURE = new Set([
   'CEILING.MATH',
@@ -23,7 +25,7 @@ const FUTURE = new Set([
   'XOR',
 ]);
 
-const ALIASES: Readonly<Record<string, string>> = {
+const ALIASES = {
   AVG: 'AVERAGE',
   CEILINGMATH: 'CEILING.MATH',
   CEILINGPRECISE: 'CEILING.PRECISE',
@@ -33,7 +35,7 @@ const ALIASES: Readonly<Record<string, string>> = {
   RANKEQ: 'RANK.EQ',
   STDEVS: 'STDEV.S',
   VARS: 'VAR.S',
-};
+} satisfies Readonly<Record<string, string>>;
 
 export function importedFunctionName(name: string): string {
   const bare = name.startsWith('_XLFN.') ? name.slice(6) : name;
@@ -41,6 +43,6 @@ export function importedFunctionName(name: string): string {
 }
 
 export function exportedFunctionName(name: string): string {
-  const ordinary = Object.hasOwn(ALIASES, name) ? ALIASES[name] : name;
+  const ordinary = ownEntry(ALIASES, name) ?? name;
   return FUTURE.has(ordinary) ? '_xlfn.' + ordinary : ordinary;
 }

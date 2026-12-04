@@ -1,3 +1,4 @@
+import { ownEntry } from '../model/own-entry.js';
 import {
   arity,
   checked,
@@ -139,7 +140,7 @@ function rank(call: FunctionCall) {
   return keepProvenance(result, target, order, ...values);
 }
 
-export const STATISTICS_FUNCTIONS: Readonly<Record<string, FunctionImpl>> = {
+export const STATISTICS_FUNCTIONS = {
   COUNTIF: conditional,
   SUMIF: conditional,
   AVERAGEIF: conditional,
@@ -154,7 +155,8 @@ export const STATISTICS_FUNCTIONS: Readonly<Record<string, FunctionImpl>> = {
   RANK: rank,
   RANKAVG: rank,
   RANKEQ: rank,
-};
+} satisfies Readonly<Record<string, FunctionImpl>>;
 
 /** Conditional aggregates inspect error cells as data before deciding which outputs to include. */
-export const isConditionalAggregate = (name: string) => STATISTICS_FUNCTIONS[name] === conditional;
+export const isConditionalAggregate = (name: string) =>
+  ownEntry(STATISTICS_FUNCTIONS, name) === conditional;

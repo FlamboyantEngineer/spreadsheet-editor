@@ -131,7 +131,7 @@ function formatUnitCell(value: NumericValue, context: FormatContext): string {
             {
               kind: 'number',
               decimals: format.decimals,
-              ...(format.locale ? { locale: format.locale } : {}),
+              locale: format.locale || undefined,
             },
             options,
           );
@@ -175,7 +175,7 @@ function formatDecimalCell(value: NumericValue, context: FormatContext): string 
           locale,
           {
             style,
-            ...(style === 'currency' ? { currency } : {}),
+            currency: style === 'currency' ? currency : undefined,
             minimumFractionDigits: decimals,
             maximumFractionDigits: decimals,
             useGrouping: format.kind === 'currency',

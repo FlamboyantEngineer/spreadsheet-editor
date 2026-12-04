@@ -173,10 +173,11 @@ function fragment(
     top: top - origin.top,
     width: right - left,
     height: bottom - top,
-    ...(left > box.left + 0.1 || joined[0] ? { borderLeftWidth: 0 } : {}),
-    ...(right < box.right - 0.1 || joined[1] ? { borderRightWidth: 0 } : {}),
-    ...(top > box.top + 0.1 ? { borderTopWidth: 0 } : {}),
-    ...(bottom < box.bottom - 0.1 ? { borderBottomWidth: 0 } : {}),
+    // React leaves an undefined style property unset: those edges keep their stroke.
+    borderLeftWidth: left > box.left + 0.1 || joined[0] ? 0 : undefined,
+    borderRightWidth: right < box.right - 0.1 || joined[1] ? 0 : undefined,
+    borderTopWidth: top > box.top + 0.1 ? 0 : undefined,
+    borderBottomWidth: bottom < box.bottom - 0.1 ? 0 : undefined,
   };
 }
 

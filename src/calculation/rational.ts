@@ -1,4 +1,5 @@
 import { Decimal } from 'decimal.js';
+import { ownEntry } from '../model/own-entry.js';
 import { DEFAULT_INTEGER_DIGITS, integerDigitCount } from './integer-digits.js';
 import { CalculationError, mergeNumericProvenance, type NumericValue } from './values.js';
 
@@ -73,9 +74,7 @@ interface UnitDistance {
 
 /** acos(1 - t) = 2 asin(sqrt(t / 2)). */
 const angleFromOne = (delta: DecimalType) => delta.neg().div(2).sqrt().asin().mul(2);
-const nearUnitFunctions: Readonly<
-  Record<string, (value: UnitDistance) => DecimalType | undefined>
-> = {
+const nearUnitFunctions = {
   LOG1P: ({ n, delta }) => (n < 0n ? delta.neg().ln() : undefined),
   ATANH: ({ n, d, D }) =>
     new D(d + n)
@@ -96,11 +95,11 @@ const nearUnitFunctions: Readonly<
     const angle = D.acos(0).minus(angleFromOne(delta));
     return n < 0n ? angle.neg() : angle;
   },
-};
+} satisfies Readonly<Record<string, (value: UnitDistance) => DecimalType | undefined>>;
 
 /** Preserve a rational's exact distance from ±1 at a zero, pole or domain boundary. */
 function nearUnit(name: string, a: NumericValue, D: typeof Decimal): DecimalType | undefined {
-  const operation = nearUnitFunctions[name];
+  const operation = ownEntry(nearUnitFunctions, name);
   if (!operation) return undefined;
   const n = BigInt(a.numerator),
     d = BigInt(a.denominator),
@@ -108,7 +107,7 @@ function nearUnit(name: string, a: NumericValue, D: typeof Decimal): DecimalType
   if (abs(offset) * 10n >= d) return undefined;
   return operation({ n, d, D, delta: new D(offset).div(d) });
 }
-const DECIMAL_FUNCTIONS: Readonly<Record<string, (x: DecimalType) => DecimalType>> = {
+const DECIMAL_FUNCTIONS = {
   SIN: (x) => x.sin(),
   COS: (x) => x.cos(),
   TAN: (x) => x.tan(),
@@ -126,7 +125,7 @@ const DECIMAL_FUNCTIONS: Readonly<Record<string, (x: DecimalType) => DecimalType
   EXP: (x) => x.exp(),
   LN: (x) => x.ln(),
   LOG10: (x) => x.log(10),
-};
+} satisfies Readonly<Record<string, (x: DecimalType) => DecimalType>>;
 
 /** Whether rounding moves the truncated quotient one step away from zero. */
 function stepsAway(
@@ -278,7 +277,7 @@ function createApproximations(
       : core.value(quotient * scale, 1n, a.approximate);
   }
   function unary(name: string, a: NumericValue): NumericValue {
-    const operation = DECIMAL_FUNCTIONS[name];
+    const operation = ownEntry(DECIMAL_FUNCTIONS, name);
     if (!operation) throw new CalculationError('#NAME?');
     return approximate(nearUnit(name, a, D) ?? operation(decimal(a)));
   }

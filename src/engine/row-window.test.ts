@@ -25,7 +25,7 @@ function engineRows(count: number, mergeCells: Record<string, [number, number]> 
       element.dataset.y = String(y);
       element.style.height = '24px';
       element.insertCell().textContent = String(y + 1);
-      return { element };
+      return { element, y };
     });
   const engine = {
     content,
@@ -39,7 +39,7 @@ function engineRows(count: number, mergeCells: Record<string, [number, number]> 
     engine,
     rebuild() {
       tbody.replaceChildren();
-      (engine as { rows: unknown }).rows = build();
+      engine.rows = build();
     },
   };
 }
