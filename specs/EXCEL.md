@@ -52,7 +52,7 @@ The child receives capability data inside the bounded request. Import requests a
 
 Implementation: `src/excel/capabilities.ts`, `src/excel/captured-text.ts`, `src/excel/inline-operands.ts`, `src/excel/write-formula.ts`.
 
-Verification: `src/excel/workbook-fidelity.test.ts`, `src/excel/excel.test.ts` (generic FOO, aliases, repeated/dynamic/nested calls, explicitly supplied example descriptors, default absence, HTML/entities/BR/unsafe markup, projected caches and long stored-text fallback, missing context, limits and request validation), `src/excel/write-formula.test.ts` (unrepresentable rich projection and stored-result loss).
+Verification: `src/excel/excel.test.ts` (generic FOO, aliases, repeated/dynamic/nested calls, explicitly supplied example descriptors, default absence, HTML/entities/BR/unsafe markup, projected caches and long stored-text fallback, missing context, limits and request validation), `src/excel/write-formula.test.ts` (unrepresentable rich projection and stored-result loss).
 
 ## SE-XLSX-4 - Exact projection, format metadata and conversion reports
 

@@ -286,7 +286,7 @@ describe('SE-LABS-2.1: self-bootstrapping portable startup', () => {
     expect(result.stderr).not.toContain('Wrong-platform binary');
   });
   it.each(['reference.css', 'shadcn.css', 'labs.js'])(
-    'repairs missing prepared UI asset %s even if package versions match',
+    'SE-LABS-4.1: repairs missing prepared UI asset %s even if package versions match',
     (asset) => {
       const directory = checkout(true),
         lock = lockFor(directory);

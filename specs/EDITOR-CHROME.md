@@ -42,7 +42,7 @@ Grid clipboard shortcuts use the browser's copy, cut and paste events unless a h
 
 Implementation: `src/editor/use-editor.ts`, `src/engine/workbook-grid.tsx`, `src/model/editing.ts`.
 
-Verification: `e2e/full-editor.spec.ts` (SE-CHROME-3.1, SE-REVIEW-2.1), `e2e/host-integration.spec.ts`, `e2e/grid-input.spec.ts`, `src/editor/editor-clipboard.test.tsx`, `src/editor/editor-search.test.tsx`, `src/editor/review-panels.test.tsx`, `src/model/structure.test.ts`.
+Verification: `e2e/full-editor.spec.ts` (SE-CHROME-3.1, SE-REVIEW-2.1), `e2e/host-integration.spec.ts`, `e2e/grid-input.spec.ts`, `src/editor/editor-clipboard.test.tsx`, `src/editor/editor-search.test.tsx`, `src/model/structure.test.ts`.
 
 ## SE-CHROME-4 - Interaction parity
 

@@ -223,7 +223,7 @@ describe('SE-CALC-4.1: complete quantity metadata and registry', () => {
       ),
     ).toThrow('provenance');
   });
-  it('records only actually-read cell and extent dependencies under lazy evaluation', () => {
+  it('SE-CALC-5.1: records only actually-read cell and extent dependencies under lazy evaluation', () => {
     const workbook = createWorkbook([
       ['=IF(TRUE,B1,C1)', '=SUM(A2:A3)', '=SUM(A:A)'],
       ['1'],

@@ -59,7 +59,9 @@ test('SE-UI-1.1: exact examples render in the real grid without browser errors',
   expect(errors).toEqual([]);
 });
 
-test('SE-UI-2.1: server mode posts edits and preserves exact values', async ({ page }) => {
+test('SE-UI-2.1, SE-CALC-3.1, SE-LABS-1.1: server mode posts edits and preserves exact values', async ({
+  page,
+}) => {
   await page.goto('/full.html');
   await page.getByRole('button', { name: 'Calculate on server', exact: true }).click();
   const editor = page.getByRole('region', { name: 'Spreadsheet editor', exact: true });
@@ -134,7 +136,7 @@ test('SE-UI-1.1: toolbar edits support undo, redo, and new worksheets', async ({
   await expect(editor.getByLabel('Calculated cell value')).toHaveText('3e-25');
 });
 
-test('SE-DOC-2.1, SE-UI-3.1: inserts ordinary tables and isolated live spreadsheets', async ({
+test('SE-DOC-2.1, SE-UI-3.1, SE-LABS-1.1: inserts ordinary tables and isolated live spreadsheets', async ({
   page,
 }) => {
   await page.goto('/full.html');

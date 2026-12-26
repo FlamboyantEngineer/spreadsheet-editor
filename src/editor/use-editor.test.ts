@@ -95,7 +95,7 @@ async function openSession(
 const firstRowKey = (x: number) => calculationCellKey('sheet-1', x, 0);
 
 describe('SE-CHROME-1.1: capability and preview boundaries', () => {
-  it('clamps reviewers, previews only their proposals, and blocks structural/save/decision commands', async () => {
+  it('SE-ADAPTERS-2.3: clamps reviewers, previews only their proposals, and blocks structural/save/decision commands', async () => {
     const { session, store } = await openSession([['1E-25']]);
     const { result, rerender } = renderHook<
       ReturnType<typeof useSpreadsheetEditor>,
@@ -210,7 +210,7 @@ describe('SE-SESSION-1.4: saving through the session', () => {
     session.close();
   });
 
-  it('SE-SESSION-1.4: exposes background session failures through the imperative state', async () => {
+  it('SE-SESSION-1.4, SE-HOST-2.1: exposes background session failures through the imperative state', async () => {
     vi.useFakeTimers();
     const { session, store } = await openSession([['before']], { autosaveDelay: 10 });
     store.save.mockResolvedValueOnce({
@@ -284,7 +284,7 @@ describe('SE-SESSION-1.4: saving through the session', () => {
     session.close();
   });
 
-  it('joins a save in flight and keeps changes made during it dirty', async () => {
+  it('SE-SESSION-1.2: joins a save in flight and keeps changes made during it dirty', async () => {
     const { session, store, held } = await openSession([['1']], { hold: true });
     const { result } = renderHook(() => useSpreadsheetEditor({ session }));
     act(() => {
@@ -444,7 +444,7 @@ describe('SE-SESSION-1.4: saving through the session', () => {
     expect(result.current.viewedVersion).toBeNull();
     expect(result.current.notice).toBe('Save failed');
   });
-  it('saves a pending formula before opening history even when the workbook was clean', async () => {
+  it('SE-ADAPTERS-5.1: saves a pending formula before opening history even when the workbook was clean', async () => {
     const { session, store, held } = await openSession([['1']], { hold: true });
     const versions = versionStore();
     const { result } = renderHook(() =>
@@ -1123,7 +1123,7 @@ it('SE-CHROME-2.1 discards an out-of-bounds saved selection when the host remove
   expect(result.current.selection).toEqual({ x1: 0, x2: 0, y1: 0, y2: 0 });
 });
 
-it('SE-REVIEW-2.1 preserves the original proposal, draft and untouched bulk cells when reviewers overlap', () => {
+it('SE-REVIEW-2.1, SE-REVIEW-7.1: preserves the original proposal, draft and untouched bulk cells when reviewers overlap', () => {
   const workbook = createWorkbook([['10', '20']]);
   const base = { defaultValue: workbook, mode: 'review' as const, identity };
   const { result, rerender } = renderHook<

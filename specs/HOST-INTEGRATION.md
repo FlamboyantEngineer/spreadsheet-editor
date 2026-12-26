@@ -48,7 +48,7 @@ Previous starts at the last result when none is active. Query changes reset the 
 
 Implementation: `src/editor/public-host.ts`, `src/editor/editor-formula-bar.tsx`, `src/engine/native-formula.tsx`, `src/engine/workbook-grid.tsx`.
 
-Verification: `src/engine/native-formula.test.tsx`, `src/editor/host-integration.test.tsx`, `src/editor/editor-search.test.tsx`, `e2e/core-engine.spec.ts`, `e2e/host-integration.spec.ts`.
+Verification: `src/engine/native-formula.test.tsx`, `src/editor/host-integration.test.tsx`, `src/editor/editor-search.test.tsx`, `e2e/host-integration.spec.ts`.
 
 See [the implementation plan](../docs/CORE-EDITOR-PLAN.md) for compatibility and acceptance requirements. Host application storage, authorization, transport, immutable history and rich-content sanitation remain outside the package.
 

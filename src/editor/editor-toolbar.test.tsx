@@ -321,7 +321,7 @@ describe('SE-CHROME-4.1: embedded icon toolbar', () => {
     expect(editor.format).toHaveBeenCalledWith({}, { kind: 'scientific' });
   });
 
-  it('keeps full editor actions in one icon toolbar and runs the moved workbook commands', async () => {
+  it('SE-CHROME-6.1: keeps full editor actions in one icon toolbar and runs the moved workbook commands', async () => {
     const user = userEvent.setup();
     const { editor, mutateWithDraft } = fixture({ chrome: 'full', onRefresh: vi.fn() });
     render(<EditorToolbar editor={editor} />);

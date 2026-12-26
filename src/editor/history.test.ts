@@ -15,7 +15,7 @@ import { useSpreadsheetEditor } from './use-editor.js';
 
 const identity = createMemoryHost({ reader: { id: 'alex', name: 'Alex' } }).identity;
 
-describe('SE-9: undo keeps operations, not workbook copies', () => {
+describe('SE-PERF-2.1: undo keeps operations, not workbook copies', () => {
   it('SE-REVIEW-2.1 keeps canonical history out of Reviewing and respects the actor who made each step', () => {
     const workbook = createWorkbook([['before']]);
     const props: SpreadsheetEditorProps = { defaultValue: workbook, identity };

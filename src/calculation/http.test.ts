@@ -43,7 +43,7 @@ describe('SE-CALC-3.1: interchangeable server calculation', () => {
     requireDefined(result.dependencies).cells['["sheet-1",1,0]'] = ['["sheet-1", 0, 0]'];
     expect(() => assertCalculationResult(result, workbook)).toThrow('Invalid dependency cell key');
   });
-  it('forwards authentication headers and cancellation without local fallback', async () => {
+  it('SE-UI-2.1: forwards authentication headers and cancellation without local fallback', async () => {
     const controller = new AbortController();
     const provider = createHttpCalculator('http://localhost/calculate', {
       headers: { authorization: 'Bearer example' },

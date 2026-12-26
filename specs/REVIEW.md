@@ -61,7 +61,7 @@ Built-in comment entries are plain text. Host organizational mentions, group exp
 
 Implementation: `src/model/review.ts`, `src/editor/review-panels.tsx`, `src/editor/use-comments.ts`.
 
-Verification: `src/model/review.test.ts`, `src/model/proposal-withdrawal.test.ts`, `src/model/apply-operations.test.ts`, `src/editor/review-panels.test.tsx`, `src/editor/use-editor.test.ts`, `src/editor/editor-lifecycle.test.tsx`, `src/editor/history.test.ts`, `e2e/review-threads.spec.ts`, `e2e/full-editor.spec.ts`.
+Verification: `src/model/review.test.ts`, `src/model/proposal-withdrawal.test.ts`, `src/model/apply-operations.test.ts`, `src/editor/review-panels.test.tsx`, `src/editor/use-editor.test.ts`, `src/editor/history.test.ts`, `e2e/review-threads.spec.ts`, `e2e/full-editor.spec.ts`.
 
 ### SE-REVIEW-7.2 - Deleting a suggestion
 

@@ -222,7 +222,7 @@ test('SE-CHROME-4.1: formula cancellation and reference picking preserve authore
   ).toHaveValue('A2');
 });
 
-test('SE-LABS-3.1: dark grid uses the active theme and compact controls show their values', async ({
+test('SE-LABS-3.1, SE-CHROME-7.1: dark grid uses the active theme and compact controls show their values', async ({
   page,
 }) => {
   await page.goto('/full.html?theme=dark');

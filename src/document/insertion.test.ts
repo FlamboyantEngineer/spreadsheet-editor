@@ -25,7 +25,7 @@ describe('SE-DOC-1.1: document insertion modes', () => {
     expect(insertion.html).not.toContain('<img');
     expect(JSON.stringify(insertion.rows)).not.toContain('=1-');
   });
-  it('keeps cross-sheet dependencies and isolates the live insertion snapshot', () => {
+  it('SE-UI-3.1: keeps cross-sheet dependencies and isolates the live insertion snapshot', () => {
     const workbook = createWorkbook([['=Inputs!A1/3']]);
     workbook.worksheets.push({ id: 'inputs', name: 'Inputs', data: [['1']] });
     const insertion = createDocumentInsertion(workbook, null, { mode: 'spreadsheet', range: 'A1' });

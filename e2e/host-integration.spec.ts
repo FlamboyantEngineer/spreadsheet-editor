@@ -61,7 +61,7 @@ test('SE-HOST-1.1: native drafts preserve accepted inputs, support cancellation 
   await expect(page.getByLabel('Host transaction count')).toHaveText('1');
 });
 
-test('SE-HOST-1.1: both formula surfaces advertise host functions, bare equals and IME completion priority', async ({
+test('SE-HOST-1.1, SE-HOST-4.1: both formula surfaces advertise host functions, bare equals and IME completion priority', async ({
   page,
 }) => {
   const root = editor(page);
@@ -102,7 +102,7 @@ test('SE-HOST-1.1: both formula surfaces advertise host functions, bare equals a
   await expect(page.getByLabel('Host transaction count')).toHaveText('0');
 });
 
-test('SE-HOST-1.1: external results update without edits, rich content and pins clear when pending, and result-only replacement preserves formulas', async ({
+test('SE-HOST-1.1, SE-HOST-4.1, SE-CHROME-3.1: external results update without edits, rich content and pins clear when pending, and result-only replacement preserves formulas', async ({
   page,
 }) => {
   const root = editor(page);
