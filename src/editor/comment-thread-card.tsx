@@ -185,7 +185,7 @@ export function ThreadCard(props: ThreadProps & { threadId: string; showProposal
         quote={threadQuote(props, sheet?.name)}
         isResolved={thread.state === 'resolved'}
         isReadOnly={!e.canComment}
-        menu={
+        menuItems={
           proposal && props.showProposal !== false && e.canDeleteSuggestion(proposal)
             ? suggestionMenu(e, proposal)
             : undefined

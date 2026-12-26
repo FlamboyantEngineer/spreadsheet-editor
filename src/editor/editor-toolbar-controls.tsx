@@ -93,7 +93,6 @@ export function FormatSelector({
   return (
     <SelectField
       tracksChanges={false}
-      menu={[]}
       density="compact"
       labelLayout="control-only"
       size="sm"

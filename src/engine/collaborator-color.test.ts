@@ -1,4 +1,4 @@
-import { getColorIndex } from '@flamboyantengineer/ui-components/core';
+import { getColorIndex } from '@flamboyantengineer/ui-components/utils';
 import { describe, expect, it } from 'vitest';
 import { collaboratorColorIndex } from './collaborator-color.js';
 
