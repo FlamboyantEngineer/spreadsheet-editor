@@ -8,7 +8,7 @@ The editor renders the full reusable editor chrome using the base component libr
 
 Implementation: `src/editor/spreadsheet-editor.tsx`, `src/editor/editor-toolbar.tsx`, `src/editor/use-editor.ts`, `src/engine/workbook-grid.tsx`, `src/engine/jspreadsheet-host.tsx`.
 
-Verification: `e2e/editor.spec.ts` (SE-UI-1.1, SE-UI-3.1), `e2e/full-editor.spec.ts`, `src/model/workbook.test.ts`, `src/editor/editor-lifecycle.test.tsx`.
+Verification: `e2e/editor.spec.ts` (SE-UI-1.1, SE-UI-3.1), `e2e/full-editor.spec.ts`, `src/editor/editor-lifecycle.test.tsx`, `src/engine/shared-grid-borders.test.ts`.
 
 ## SE-UI-2 - Interchangeable calculation location
 

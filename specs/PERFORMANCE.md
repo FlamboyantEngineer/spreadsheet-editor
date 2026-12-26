@@ -20,7 +20,7 @@ A worksheet of 10,000 cells stays smooth to type into and edit, and one of 50,00
 
 Implementation: `src/engine/cell-renderer.ts`, `src/engine/row-window.ts`, `src/engine/worksheet-presentation.ts`, `src/engine/shared-grid-borders.ts`, `src/engine/worksheet-data.ts`, `src/engine/grid-geometry.ts`, `src/engine/header-resize.ts`, `src/engine/workbook-grid.tsx`, `labs/src/large-lab.tsx`.
 
-Verification: `e2e/grid-budget.spec.ts` (mutation and time budgets on the large worksheet), `e2e/row-window.spec.ts` (scrolling, keyboard moves, zoom, editing, find and selection on 50,000 cells), `src/engine/row-window.test.ts`, `src/engine/grid-budget.test.ts`, `src/engine/cell-renderer.test.ts`, `src/engine/shared-grid-borders.test.ts`, `src/engine/worksheet-data.test.ts`, `src/engine/grid-geometry.test.ts`, `src/engine/header-resize.test.ts`.
+Verification: `e2e/grid-budget.spec.ts` (mutation and time budgets on the large worksheet), `e2e/row-window.spec.ts` (scrolling, keyboard moves, zoom, editing, find and selection on 50,000 cells), `src/engine/row-window.test.ts`, `src/engine/grid-budget.test.ts`, `src/engine/cell-renderer.test.ts`, `src/engine/worksheet-data.test.ts`, `src/engine/grid-geometry.test.ts`, `src/engine/header-resize.test.ts`.
 
 ## SE-PERF-2 - Work per edit and per keystroke
 

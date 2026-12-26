@@ -36,7 +36,6 @@ function ModeControl({ e, menus, embedded }: ToolbarSectionProps) {
   return (
     <SelectField
       tracksChanges={false}
-      menu={[]}
       density="compact"
       labelLayout="control-only"
       size="sm"
@@ -97,7 +96,7 @@ function Collaborators({ e }: ToolbarSectionProps) {
         colorIndex: collaboratorColorIndex(person.id),
         description: PRESENCE_STATUS_LABELS[person.status],
       }))}
-      onAction={e.followCollaborator}
+      onPersonAction={e.followCollaborator}
     />
   );
 }

@@ -70,7 +70,7 @@ const proposals = (workbook: Workbook) =>
     ),
   );
 
-test('SE-REVIEW-2.1: a cell keeps its first proposal and discussion until the author decides', async ({
+test('SE-REVIEW-2.1, SE-REVIEW-7.1: a cell keeps its first proposal and discussion until the author decides', async ({
   page,
 }) => {
   const errors: string[] = [];

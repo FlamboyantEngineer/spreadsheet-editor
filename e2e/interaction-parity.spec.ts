@@ -114,7 +114,7 @@ test('SE-CHROME-4.1: native formula completion and reference picking', async ({ 
   await expect(cell).toHaveText('1e-25');
 });
 
-test('SE-CHROME-4.1 and collaboration: reviewer controls and advisory peer locks', async ({
+test('SE-CHROME-4.1 and SE-ADAPTERS-4.3: reviewer controls and advisory peer locks', async ({
   page,
 }) => {
   await open(page);

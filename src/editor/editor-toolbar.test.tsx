@@ -236,7 +236,7 @@ describe('SE-CHROME-4.1: embedded icon toolbar', () => {
     const { editor } = fixture({ chrome: 'embedded' });
     render(
       <UiProvider
-        icons={{
+        glyphs={{
           'table-border-top': () => <svg data-testid="provided-border-top" aria-hidden="true" />,
           'merge-cells': () => <svg data-testid="provided-merge" aria-hidden="true" />,
         }}
@@ -321,7 +321,7 @@ describe('SE-CHROME-4.1: embedded icon toolbar', () => {
     expect(editor.format).toHaveBeenCalledWith({}, { kind: 'scientific' });
   });
 
-  it('keeps full editor actions in one icon toolbar and runs the moved workbook commands', async () => {
+  it('SE-CHROME-6.1: keeps full editor actions in one icon toolbar and runs the moved workbook commands', async () => {
     const user = userEvent.setup();
     const { editor, mutateWithDraft } = fixture({ chrome: 'full', onRefresh: vi.fn() });
     render(<EditorToolbar editor={editor} />);
@@ -374,7 +374,7 @@ describe('SE-CHROME-7.1: public text formatting controls', () => {
     const { editor } = fixture({ chrome: 'full' }, { style: { 'font-size': '13px' } });
     render(
       <UiProvider
-        icons={{
+        glyphs={{
           'increase-font-size': () => <svg data-testid="provided-size-up" aria-hidden="true" />,
           'decrease-font-size': () => <svg data-testid="provided-size-down" aria-hidden="true" />,
         }}
@@ -439,7 +439,7 @@ describe('SE-CHROME-7.1: public text formatting controls', () => {
       }
       render(
         <UiProvider
-          icons={{
+          glyphs={{
             'font-color': () => <svg data-testid="provided-text-color" aria-hidden="true" />,
             'background-color': () => <svg data-testid="provided-fill-color" aria-hidden="true" />,
           }}

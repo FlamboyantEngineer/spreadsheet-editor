@@ -270,7 +270,7 @@ function ProposalReview(props: SpreadsheetEditorProps) {
 }
 
 it.each(['linked', 'legacy'])(
-  'SE-REVIEW-2.1 replies in the original %s proposal discussion',
+  'SE-REVIEW-2.1, SE-REVIEW-7.1: replies in the original %s proposal discussion',
   async (kind) => {
     const source = createWorkbook([['first']]);
     const identity = createMemoryHost({

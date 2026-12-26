@@ -171,7 +171,7 @@ for (const lab of ['full', 'embedded']) {
   }
 }
 
-test('SE-CHROME-6.1: the full toolbar has one row and icon actions, with readable field controls', async ({
+test('SE-CHROME-6.1, SE-CHROME-7.1: the full toolbar has one row and icon actions, with readable field controls', async ({
   page,
 }) => {
   const editor = await open(page);

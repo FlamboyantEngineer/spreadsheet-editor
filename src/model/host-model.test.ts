@@ -179,7 +179,7 @@ describe('SE-HOST-MODEL-1.1: structure commands on a tall, narrow sheet', () => 
   });
 });
 
-describe('SE-HOST-MODEL-2.1: semantic transactions', () => {
+describe('SE-HOST-MODEL-2.1 and SE-HOST-1.1: semantic transactions', () => {
   it('SE-PERF-2.1: compares cells in place and reports only those that differ', () => {
     const before = createWorkbook([
       ['1', '2', '3'],

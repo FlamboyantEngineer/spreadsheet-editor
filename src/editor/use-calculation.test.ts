@@ -30,7 +30,7 @@ describe('SE-UI-2.1: calculation lifecycle', () => {
     expect(result.current.result).toBeNull();
   });
 
-  it('retains pending and ready calculations through changes that do not affect authored calculation inputs', async () => {
+  it('SE-HOST-3.1: retains pending and ready calculations through changes that do not affect authored calculation inputs', async () => {
     const workbook = createWorkbook([['=1/3']]);
     let finish!: (result: CalculationResult) => void;
     const calculate = vi.fn<CalculationProvider['calculate']>(

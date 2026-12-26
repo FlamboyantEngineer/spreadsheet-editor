@@ -1,4 +1,4 @@
-import { getColorIndex } from '@flamboyantengineer/ui-components/core';
+import { getColorIndex } from '@flamboyantengineer/ui-components/utils';
 
 /** How many colour slots a collaborator is given one of. */
 const COLLABORATOR_COLOR_SLOTS = 8;

@@ -32,7 +32,7 @@ describe('SE-HOST-1.1: current presentation and protected draft painting', () =>
     expect(cells[1].textContent).toBe('unrelated');
   });
 
-  it('paints a protected draft without changing raw inputs or unrelated calculated cells', () => {
+  it('SE-PERF-1.1: paints a protected draft without changing raw inputs or unrelated calculated cells', () => {
     const { handle, cells } = grid();
     const raw = [['=1/3', '=1+1']];
     renderCalculatedCells(handle, [[value, 'unrelated']], {

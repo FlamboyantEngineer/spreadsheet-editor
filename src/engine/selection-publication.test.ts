@@ -5,7 +5,7 @@ import { createSelectionPublication } from './selection-publication.js';
 /** Columns A to `x` of the first 100 rows. */
 const columnsTo = (x: number) => ({ x1: 0, y1: 0, x2: x, y2: 99 });
 
-describe('SE-UI-1.1: bounded selection publication', () => {
+describe('SE-UI-1.1 and SE-CHROME-5.1: bounded selection publication', () => {
   it('coalesces pointer bursts once per frame and publishes final selection', () => {
     const frames = new Map<number, FrameRequestCallback>();
     let id = 0;

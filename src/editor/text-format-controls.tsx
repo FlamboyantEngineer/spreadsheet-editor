@@ -42,7 +42,6 @@ export function EditorFontSize({
       density="compact"
       size="sm"
       tracksChanges={false}
-      menu={[]}
       value={Number.isFinite(parsed) ? parsed : 12}
       minValue={1}
       maxValue={400}
@@ -126,7 +125,6 @@ export function EditorColorControl({
               allowsTyping
               formats={['hex', 'rgb', 'hsl']}
               tracksChanges={false}
-              menu={[]}
               density="compact"
               size="sm"
             />

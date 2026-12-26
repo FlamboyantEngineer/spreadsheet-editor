@@ -120,7 +120,7 @@ describe('SE-CHROME-2.1: structure and exact formula text', () => {
     expect(next.comments?.[0].range).toBe('A3');
     expect(source.comments?.[0].range).toBe('A2');
   });
-  it('marks deleted comment anchors and suggestions instead of silently attaching them elsewhere', () => {
+  it('SE-REVIEW-2.1: marks deleted comment anchors and suggestions instead of silently attaching them elsewhere', () => {
     let source = createWorkbook([['1'], ['2'], ['3']]);
     source = addComment(
       source,
@@ -193,7 +193,7 @@ describe('SE-CHROME-2.1: structure and exact formula text', () => {
     expect(() => validateWorksheetName(workbook, 'missing', 'New name')).toThrow(TypeError);
     expect(() => renameWorksheet(workbook, 'missing', 'New name')).toThrow(TypeError);
   });
-  it('round-trips multiline CSV and clipboard text without converting numeric strings', () => {
+  it('SE-CHROME-3.1: round-trips multiline CSV and clipboard text without converting numeric strings', () => {
     const rows = [['1E-25', '0.9999999999999999999999999', 'line\none', 'a,b', '"quoted"']];
     expect(parseDelimited(serializeDelimited(rows, ','), ',')).toEqual(rows);
     for (const delimiter of [',', '\t']) {

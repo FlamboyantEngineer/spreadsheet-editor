@@ -27,7 +27,7 @@ describe('SE-UI-1.1: logical vendor worksheet dimensions', () => {
     expect(sheet.data).toEqual(original.data);
     expect(captureWorksheetCellChanges(sheet, [{ x: 0, y: 0, value: '2' }]).data).toEqual([['2']]);
   });
-  it('captures a native batch without authoring viewport padding or stale canonical values', () => {
+  it('SE-UI-3.1: captures a native batch without authoring viewport padding or stale canonical values', () => {
     const sheet = createWorkbook([['1', '2', '3']]).worksheets[0];
     sheet.inputValues = {
       A1: { kind: 'number', numerator: '1', denominator: '1', approximate: false },

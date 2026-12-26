@@ -129,8 +129,8 @@ export function EditorNotices({ editor: e }: EditorProps) {
           tone={e.noticeTone}
           key={e.noticeRevision}
           description={e.notice}
-          onDismiss={() => e.setNotice(null)}
-          dismissLabel="Dismiss"
+          onClose={() => e.setNotice(null)}
+          closeLabel="Dismiss"
         />
       )}
     </>

@@ -31,7 +31,7 @@ async function contextOn(page: Page, x: number, y: number) {
   return menu;
 }
 
-test('SE-CHROME-1.1: full chrome formats cells without rounding canonical calculations', async ({
+test('SE-CHROME-1.1, SE-UI-1.1: full chrome formats cells without rounding canonical calculations', async ({
   page,
 }) => {
   await openLab(page);
@@ -81,7 +81,7 @@ test('SE-CHROME-8.1: mouse and keyboard menus use React and rewrite row referenc
   ).not.toBeVisible();
 });
 
-test('SE-REVIEW-1.1: comments support replies, resolve/reopen, and host persistence', async ({
+test('SE-REVIEW-1.1, SE-SESSION-1.4: comments support replies, resolve/reopen, and host persistence', async ({
   page,
 }) => {
   await openLab(page);
@@ -200,7 +200,7 @@ test('SE-REVIEW-5.1: host read-only mode locks edits, comments, decisions and co
   ).toBeDisabled();
 });
 
-test('SE-CHROME-3.1: search fields receive keyboard input without editing the selected grid cell', async ({
+test('SE-CHROME-3.1, SE-CHROME-4.1: search fields receive keyboard input without editing the selected grid cell', async ({
   page,
 }) => {
   await openLab(page);
@@ -291,7 +291,7 @@ test('SE-REVIEW-7.1: server calculations retain comments and accepted exact sugg
   await expect(editor.locator('td[data-x="1"][data-y="3"]').first()).toHaveText('2e-25');
 });
 
-test('SE-CHROME-1.1: the history pane saves a named version and opens it read-only', async ({
+test('SE-CHROME-1.1, SE-ADAPTERS-5.1: the history pane saves a named version and opens it read-only', async ({
   page,
 }) => {
   await openLab(page);
