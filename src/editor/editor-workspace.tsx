@@ -7,6 +7,7 @@ import type {
   JSpreadsheetAnchorRect,
   JSpreadsheetCellCoords,
 } from '../engine/jspreadsheet-types.js';
+import { useLatest } from '../engine/use-latest.js';
 import { worksheetExtent } from '../model/extent.js';
 import type { FormulaReferenceHighlight } from '../model/formula-reference-parser.js';
 import { PendingSuggestionConflict } from '../model/pending-suggestions.js';
@@ -101,11 +102,16 @@ function EditorGrid({ editor: e, picking, onContextMenu, onViewportChange }: Gri
 /** The worksheet tabs around the active worksheet's grid, with the sheet bar and zoom. */
 export function EditorWorkspace(props: GridProps) {
   const { editor: e } = props;
+  // The tabs may report through the callback of the render that last changed them, not the latest
+  // one, so it reads the selection and drafts to keep from the committed editor.
+  const latest = useLatest(e);
+  const showWorksheet = (id: string) =>
+    latest.current.attempt(() => latest.current.activateSheet(id));
   return (
     <Tabs
       className="se-editor__main se-editor__worksheet-tabs"
       selectedKey={e.sheet.id}
-      onSelectionChange={(id) => e.attempt(() => e.activateSheet(String(id)))}
+      onSelectionChange={(id) => showWorksheet(String(id))}
       keyboardActivation="manual"
     >
       <TabsContent id={e.sheet.id} className="se-editor__worksheet-panel">

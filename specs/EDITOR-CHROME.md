@@ -24,7 +24,7 @@ Worksheet actions shall add, duplicate, rename, reorder and delete sheets, retai
 
 Implementation: `src/model/structure.ts`, `src/model/editing.ts`, `src/editor/editor-menus.ts`.
 
-Verification: `src/model/structure.test.ts`, `src/model/editing.test.ts`, `e2e/full-editor.spec.ts` (SE-CHROME-8.1, SE-CHROME-2.1).
+Verification: `src/model/structure.test.ts`, `src/model/editing.test.ts`, `src/editor/editor-workspace.test.tsx`, `e2e/full-editor.spec.ts` (SE-CHROME-8.1, SE-CHROME-2.1).
 
 ## SE-CHROME-3 - Search and keyboard ownership
 
