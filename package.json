@@ -134,7 +134,7 @@
     "@changesets/cli": "^3.0.3",
     "@cloudflare/oxlint-config": "0.2.0",
     "@eslint/js": "^10.0.1",
-    "@flamboyantengineer/ui-components": "git+https://github.com/FlamboyantEngineer/ui-components.git#20c2ad97cc710af6c77954f10551f9b2b8b34ac8",
+    "@flamboyantengineer/ui-components": "git+https://github.com/FlamboyantEngineer/ui-components.git#24e09d2489592b8ee34d13fd2b8f1c04f07b007d",
     "@oxlint/plugins": "1.96.0",
     "@playwright/test": "^1.64.1",
     "@stryker-mutator/core": "10.1.1",
